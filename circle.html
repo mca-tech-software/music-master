@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Circle of Fifths Test — Music Master</title>
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-wrap">
+      <div class="brand-title">🎯 Circle of Fifths Key Signature Test</div>
+      <div class="symbol-legend">Start on C Major (0 sharps/flats) · Click any Major or Minor pie wedge to test yourself</div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-sm" id="cof-standalone-audio">🔊 Enable Audio</button>
+      <a href="index.html" class="btn btn-sm" style="text-decoration:none;">← Back to Music Master</a>
+      <button type="button" class="btn btn-sm" onclick="window.close()">✕ Close Window</button>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div id="cof-standalone-root"></div>
+  </main>
+
+  <script src="js/theme.js"></script>
+  <script src="js/theory.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/circle.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var aBtn = document.getElementById('cof-standalone-audio');
+      var soundOn = true;
+      try {
+        var raw = localStorage.getItem('piano_chord_master_v5');
+        if (raw) {
+          var saved = JSON.parse(raw);
+          if (typeof saved.soundEnabled === 'boolean') soundOn = saved.soundEnabled;
+        }
+      } catch (e) {}
+      var syncBtn = function () {
+        window.PianoAudio.setEnabled(soundOn);
+        aBtn.textContent = soundOn ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+        aBtn.classList.toggle('ready', soundOn);
+      };
+      syncBtn();
+      aBtn.addEventListener('click', function () {
+        soundOn = !soundOn;
+        syncBtn();
+      });
+      document.body.addEventListener('pointerdown', function () {
+        if (soundOn) window.PianoAudio.unlock();
+      }, { once: true });
+      window.mountCircleOfFifths(document.getElementById('cof-standalone-root'));
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#090d1a"/>
+    </linearGradient>
+    <linearGradient id="noteGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="55%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="8"/>
+  <circle cx="256" cy="248" r="176" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="6"/>
+  <path d="M 116 196 A 148 148 0 0 0 116 300" fill="none" stroke="url(#waveGrad)" stroke-width="14" stroke-linecap="round" opacity="0.65"/>
+  <path d="M 396 196 A 148 148 0 0 1 396 300" fill="none" stroke="url(#waveGrad)" stroke-width="14" stroke-linecap="round" opacity="0.65"/>
+  <path d="M 84 168 A 184 184 0 0 0 84 328" fill="none" stroke="url(#waveGrad)" stroke-width="10" stroke-linecap="round" opacity="0.35"/>
+  <path d="M 428 168 A 184 184 0 0 1 428 328" fill="none" stroke="url(#waveGrad)" stroke-width="10" stroke-linecap="round" opacity="0.35"/>
+  <g fill="url(#noteGrad)">
+    <polygon points="214,132 346,104 346,144 214,172"/>
+    <rect x="214" y="138" width="24" height="178" rx="8"/>
+    <rect x="322" y="112" width="24" height="176" rx="8"/>
+    <ellipse cx="196" cy="316" rx="44" ry="32" transform="rotate(-18 196 316)"/>
+    <ellipse cx="304" cy="288" rx="44" ry="32" transform="rotate(-18 304 288)"/>
+  </g>
+  <rect x="176" y="396" width="44" height="16" rx="8" fill="#38bdf8" opacity="0.9"/>
+  <rect x="234" y="396" width="44" height="16" rx="8" fill="#a855f7" opacity="0.9"/>
+  <rect x="292" y="396" width="44" height="16" rx="8" fill="#22c55e" opacity="0.9"/>
+</svg>
