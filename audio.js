@@ -92,6 +92,10 @@
       ordered.forEach((m, i) => {
         playTone(c, m, now + i * 0.075, duration, vol);
       });
+    } else if (style === 'strum') {
+      ordered.forEach((m, i) => {
+        playTone(c, m, now + i * 0.036, duration, vol);
+      });
     } else if (style === 'pulse') {
       const hits = opts.beats || 4;
       const step = Math.max(0.22, duration / hits);

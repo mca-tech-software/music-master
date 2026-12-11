@@ -9,6 +9,7 @@
 
     init() {
       this.piano = new global.PianoKeyboard(document.getElementById('rev-piano'), {
+        mode: 'exact',
         onKeyClick: (midi) => {
           if (this.selectedNotes.has(midi)) this.selectedNotes.delete(midi);
           else this.selectedNotes.add(midi);

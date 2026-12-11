@@ -1,480 +1,744 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Movie Night (Android)</title>
-
-  <!-- Android Chrome PWA Support -->
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#11121a" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=6" />
-  <link rel="manifest" href="manifest.json?v=6" />
-
-  <link rel="stylesheet" href="styles.css?v=6" />
-  <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
-  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Music Master">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f172a">
+  <title>Music Master</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=27">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=27">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=27">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=27">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=27">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=27">
+  <link rel="manifest" href="manifest.json?v=27">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Compact Phone Header -->
-    <header class="app-header">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=6" alt="" />
-        </div>
-        <div class="brand-text">
-          <h1>Movie Night</h1>
-          <p class="subtitle">Tonight's feature &amp; show tracker</p>
-        </div>
-      </div>
-      <div class="header-actions">
-        <button id="btn-install-pwa" class="btn btn-primary btn-sm hidden" type="button">📲 Install</button>
-        <button id="btn-backup-open" class="btn btn-ghost btn-sm" type="button" title="Backup &amp; Restore">
-          💾 Backup
-        </button>
-      </div>
-    </header>
-
-    <main class="main-content">
-      <!-- TAB 1: TONIGHT'S PICK -->
-      <section id="tab-pick" class="tab-panel active" role="tabpanel">
-        <div class="card pick-controls-card">
-          <div class="control-group">
-            <span class="control-label">Category</span>
-            <div id="pick-category-pills" class="pill-row"></div>
-          </div>
-
-          <div class="control-group">
-            <span class="control-label">Streaming Platform</span>
-            <select id="pick-platform-filter" class="select" aria-label="Filter roll by streaming platform"></select>
-          </div>
-
-          <div class="control-group">
-            <span class="control-label">Filter Preference</span>
-            <div id="pick-filter-pills" class="pill-row">
-              <button class="pill active" data-filter-mode="all" type="button">All Movies</button>
-              <button class="pill" data-filter-mode="no-filter" type="button">✓ No Filter</button>
-              <button class="pill" data-filter-mode="requires-filter" type="button">🛡️ Requires Filter</button>
-            </div>
-          </div>
-
-          <div class="pool-status">
-            <span id="pool-count-text">Loading movies…</span>
-          </div>
-        </div>
-
-        <!-- Reel Stage -->
-        <div class="card stage-card">
-          <div id="reel-window" class="reel-window">
-            <div id="reel-idle" class="reel-state">
-              <div class="reel-icon">🍿</div>
-              <h2>Ready for Movie Night?</h2>
-              <p>Pick a category above (or All Categories) and roll the reel.</p>
-            </div>
-
-            <div id="reel-spinning" class="reel-state hidden">
-              <div class="reel-spinner-label">Rolling from your library…</div>
-              <div id="reel-flash-title" class="reel-flash-title">…</div>
-              <div id="reel-flash-meta" class="reel-flash-meta"></div>
-            </div>
-
-            <div id="reel-result" class="reel-state hidden">
-              <div class="result-eyebrow">★ TONIGHT'S FEATURE ★</div>
-              <h2 id="result-title" class="result-title"></h2>
-              <div class="result-badges">
-                <span id="result-category" class="badge badge-category"></span>
-                <span id="result-platform" class="badge badge-platform hidden"></span>
-                <button id="result-filter-toggle" class="badge badge-clickable" type="button" title="Tap to toggle filter requirement"></button>
-              </div>
-              <div class="result-actions">
-                <button id="btn-mark-watched" class="btn btn-success btn-full" type="button">
-                  ✅ Mark as Watched
-                </button>
-                <button id="btn-roll-again" class="btn btn-secondary btn-full" type="button">
-                  🎲 Roll Again
-                </button>
-              </div>
-            </div>
-
-            <div id="reel-empty" class="reel-state hidden">
-              <div class="reel-icon">🎞️</div>
-              <h2 id="reel-empty-title">No Unwatched Movies Match</h2>
-              <p id="reel-empty-desc">Try switching categories, changing the platform or filter preference, or resetting your Watched List.</p>
-            </div>
-          </div>
-
-          <div class="roll-cta-wrap">
-            <button id="btn-roll" class="btn btn-primary btn-xl btn-full" type="button">
-              🎲 Roll for a Movie!
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 2: MOVIE LIBRARY -->
-      <section id="tab-library" class="tab-panel" role="tabpanel">
-        <!-- Sample Banner -->
-        <div id="sample-banner" class="sample-banner hidden">
-          <span>✨ Starter sample movies are loaded so you can try the app right away.</span>
-          <button id="btn-clear-samples" class="btn btn-ghost btn-sm" type="button">Clear Samples</button>
-        </div>
-
-        <!-- Library Top Actions -->
-        <div class="card library-toolbar">
-          <div class="toolbar-row">
-            <button id="btn-open-add" class="btn btn-primary" type="button">➕ Add Movie</button>
-            <button id="btn-open-import" class="btn btn-secondary" type="button">📥 Import</button>
-            <button id="btn-open-categories" class="btn btn-ghost" type="button">🏷️ Lists</button>
-          </div>
-
-          <div class="toolbar-filters">
-            <input id="library-search" class="input" type="search" placeholder="Search unwatched titles…" autocomplete="off" />
-            <div class="filter-select-row">
-              <select id="library-cat-filter" class="select" aria-label="Filter library by category"></select>
-              <select id="library-platform-filter" class="select" aria-label="Filter library by streaming platform"></select>
-            </div>
-            <select id="library-req-filter" class="select" aria-label="Filter library by filter requirement">
-              <option value="all">All Filter Statuses</option>
-              <option value="no-filter">✓ No Filter Needed</option>
-              <option value="requires-filter">🛡️ Requires Filter</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Unwatched Movies List -->
-        <div id="library-list" class="movie-grid"></div>
-        <div id="library-empty" class="card empty-state hidden">
-          <p>No unwatched movies match your current search or filter.</p>
-        </div>
-      </section>
-
-      <!-- TAB 3: WATCHED LIST -->
-      <section id="tab-watched" class="tab-panel" role="tabpanel">
-        <div class="card watched-summary-card">
-          <div class="watched-summary-top">
-            <div>
-              <h2>Watch Progress</h2>
-              <p id="watched-progress-text" class="muted">0 of 0 movies watched</p>
-            </div>
-            <button id="btn-open-reset" class="btn btn-danger btn-full" type="button">🔄 Start Over (Reset Watched)</button>
-          </div>
-          <div class="progress-track" aria-hidden="true">
-            <div id="watched-progress-bar" class="progress-fill" style="width: 0%"></div>
-          </div>
-          <div class="toolbar-filters" style="margin-top: 12px;">
-            <input id="watched-search" class="input" type="search" placeholder="Search watched titles…" autocomplete="off" />
-            <div class="filter-select-row">
-              <select id="watched-cat-filter" class="select" aria-label="Filter watched list by category"></select>
-              <select id="watched-platform-filter" class="select" aria-label="Filter watched list by streaming platform"></select>
-            </div>
-          </div>
-        </div>
-
-        <div id="watched-list" class="movie-grid"></div>
-        <div id="watched-empty" class="card empty-state hidden">
-          <p>No watched movies yet. Mark a movie as watched after rolling to see it here!</p>
-        </div>
-      </section>
-
-      <!-- TAB 4: SHOWS -->
-      <section id="tab-shows" class="tab-panel" role="tabpanel">
-        <div class="card shows-toolbar">
-          <form id="form-quick-add-show" class="shows-add-stack">
-            <div class="shows-add-form">
-              <input id="quick-show-name" class="input" type="text" placeholder="Add a TV show by name…" autocomplete="off" required />
-              <button type="submit" class="btn btn-primary">➕ Add</button>
-            </div>
-            <select id="quick-show-platform" class="select" aria-label="Streaming platform for new show"></select>
-          </form>
-
-          <div class="toolbar-filters" style="margin-top: 10px;">
-            <div class="filter-select-row">
-              <input id="shows-search" class="input" type="search" placeholder="Search shows…" autocomplete="off" />
-              <select id="shows-platform-filter" class="select" aria-label="Filter shows by streaming platform"></select>
-            </div>
-          </div>
-          <p class="shows-hint">Tip: Tapping <strong>+</strong> on Season automatically resets Episode back to 1.</p>
-        </div>
-
-        <div id="shows-list" class="shows-list"></div>
-        <div id="shows-empty" class="card empty-state hidden">
-          <p>No shows match yet. Add a TV show above to track its Platform, Season, and Episode!</p>
-        </div>
-      </section>
-    </main>
-
-    <footer class="app-footer">
-      <span>Movie Night Android • v6</span>
-    </footer>
+  <div id="pwa-update-banner" class="pwa-update-banner" style="display:none;">
+    <span>✨ A new version of Music Master is ready.</span>
+    <button type="button" class="btn btn-sm btn-green" id="pwa-update-reload">Update Now</button>
   </div>
+  <header class="app-header">
+    <div class="brand-wrap">
+      <div class="brand-title"><img src="icon.svg" alt="" class="brand-icon"> Music Master</div>
+      <div class="symbol-legend">° = Diminished · ø = Half-Dim (m7♭5) · + = Augmented · Δ = Major 7/9</div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-green" id="btn-cof">🎯 Circle of Fifths Test</button>
+      <button type="button" class="btn" id="btn-settings" aria-label="Settings" title="Sound, Notation & Color Palette">⚙️ Settings</button>
+    </div>
+  </header>
 
-  <!-- Android Sticky Bottom Navigation Bar (4 thumb-friendly tabs) -->
-  <nav class="bottom-nav" role="tablist" aria-label="Movie Night Sections">
-    <button class="tab-btn active" data-tab="pick" role="tab" aria-selected="true" type="button">
-      <span class="tab-icon" aria-hidden="true">🎲</span>
-      <span class="tab-label">Pick</span>
-    </button>
-    <button class="tab-btn" data-tab="library" role="tab" aria-selected="false" type="button">
-      <span class="tab-icon" aria-hidden="true">🎞️</span>
-      <span class="tab-label">Library <span id="badge-unwatched" class="tab-badge">0</span></span>
-    </button>
-    <button class="tab-btn" data-tab="watched" role="tab" aria-selected="false" type="button">
-      <span class="tab-icon" aria-hidden="true">✅</span>
-      <span class="tab-label">Watched <span id="badge-watched" class="tab-badge">0</span></span>
-    </button>
-    <button class="tab-btn" data-tab="shows" role="tab" aria-selected="false" type="button">
-      <span class="tab-icon" aria-hidden="true">📺</span>
-      <span class="tab-label">Shows <span id="badge-shows" class="tab-badge">0</span></span>
-    </button>
+  <nav class="tab-bar" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="tab-deck-flashcards">1. Flashcards</button>
+    <button type="button" class="tab-btn" data-tab="tab-flashcards">2. Chord Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-reverse">3. Reverse Finder</button>
+    <button type="button" class="tab-btn" data-tab="tab-slash">4. Slash Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-jazz">5. Jazz Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-decks">6. My Decks</button>
+    <button type="button" class="tab-btn" data-tab="tab-harmony">7. Harmony</button>
+    <button type="button" class="tab-btn" data-tab="tab-vocal">8. Vocal Coach</button>
   </nav>
 
-  <!-- MODAL: ADD / EDIT MOVIE -->
-  <div id="modal-movie" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-movie-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modal-movie-title">Add Movie</h3>
-        <button class="icon-btn modal-close" data-close="modal-movie" type="button" aria-label="Close">✕</button>
-      </div>
-      <form id="form-movie" class="modal-body">
-        <input type="hidden" id="movie-id-input" />
-        <label class="field">
-          <span>Movie Title</span>
-          <input id="movie-title-input" class="input" type="text" required placeholder="e.g., Rear Window" autocomplete="off" />
-        </label>
-        <label class="field">
-          <span>Category</span>
-          <select id="movie-category-input" class="select" required></select>
-        </label>
-        <label class="field">
-          <span>Streaming Platform</span>
-          <select id="movie-platform-input" class="select"></select>
-        </label>
-        <div class="field">
-          <span>Content Filter Requirement</span>
-          <div class="segmented-control" id="movie-filter-segment">
-            <button type="button" class="seg-btn active" data-value="false">✓ No Filter Needed</button>
-            <button type="button" class="seg-btn" data-value="true">🛡️ Requires Filter</button>
+  <main class="main-container">
+    <!-- TAB 1: FLIPPING DECK FLASHCARDS -->
+    <section id="tab-deck-flashcards" class="tab-panel active">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row-flex">
+            <label class="small muted" for="df-deck-select"><strong>Study Deck:</strong></label>
+            <select id="df-deck-select" class="select-input"></select>
+            <label class="small muted" for="df-keysig-select"><strong>Key Sig:</strong></label>
+            <select id="df-keysig-select" class="select-input" title="Lock this deck to a single song key signature, or use Auto (Per Chord)"></select>
+            <span class="badge" id="df-counter">Card 1 of 4</span>
+          </div>
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm active-pill" id="df-voicing-mode" title="Show LH Root in Bass Clef + RH Chord in Treble Clef, or only the exact stored chord notes">Staff: Grand (LH + RH)</button>
+            <button type="button" class="btn btn-sm" id="df-keysig-label-toggle" title="Show or hide the key signature name on the front of the card">Key Sig Label: OFF</button>
+            <button type="button" class="btn btn-sm" id="df-front-labels">Front Note Labels: OFF</button>
           </div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost modal-close" data-close="modal-movie">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Movie</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
-  <!-- MODAL: EDIT SHOW -->
-  <div id="modal-show" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-show-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modal-show-title">Edit Show</h3>
-        <button class="icon-btn modal-close" data-close="modal-show" type="button" aria-label="Close">✕</button>
-      </div>
-      <form id="form-edit-show" class="modal-body">
-        <input type="hidden" id="show-id-input" />
-        <label class="field">
-          <span>Show Name</span>
-          <input id="show-title-input" class="input" type="text" required autocomplete="off" />
-        </label>
-        <label class="field">
-          <span>Streaming Platform</span>
-          <select id="show-platform-input" class="select"></select>
-        </label>
-        <div class="show-edit-numbers">
-          <label class="field">
-            <span>Season</span>
-            <input id="show-season-input" class="input" type="number" min="1" step="1" required />
-          </label>
-          <label class="field">
-            <span>Episode</span>
-            <input id="show-episode-input" class="input" type="number" min="1" step="1" required />
-          </label>
-        </div>
-        <div class="modal-footer show-modal-footer">
-          <button id="btn-delete-show" type="button" class="btn btn-danger btn-sm">🗑️ Delete</button>
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="btn btn-ghost modal-close" data-close="modal-show">Cancel</button>
-            <button type="submit" class="btn btn-primary">Save</button>
+        <!-- 3D Flippable Flashcard -->
+        <div class="flip-scene" id="df-flip-scene" title="Tap card to flip">
+          <div class="flip-card" id="df-flip-card">
+            <!-- FRONT: Bass & Treble Clef -->
+            <div class="flip-face flip-face-front">
+              <div class="row-between">
+                <div class="row-flex">
+                  <span class="badge" id="df-front-clef-hint">Grand Staff · Bass &amp; Treble Clefs</span>
+                  <span class="badge" id="df-front-keysig-badge" style="display:none;color:#fbbf24;">Key: F Minor (4♭)</span>
+                </div>
+                <span class="small muted">FRONT · Read the Notes</span>
+              </div>
+              <div class="flip-staff-wrap" id="df-front-staff"></div>
+              <div class="flip-tap-hint">👆 Tap anywhere on this card to flip and reveal the chord</div>
+            </div>
+
+            <!-- BACK: Chord Symbol & Notation -->
+            <div class="flip-face flip-face-back">
+              <div class="row-between" style="width:100%;">
+                <span class="badge">BACK · Chord Notation</span>
+                <span class="small muted">Tap card to flip back ↻</span>
+              </div>
+              <div>
+                <div class="flip-back-symbol" id="df-back-symbol">Fm7</div>
+                <div class="flip-back-name" id="df-back-name">F Minor 7</div>
+                <div class="flip-back-notes" id="df-back-notes">Bass: F3 | Treble: F4 – A♭4 – C5 – E♭5</div>
+                <div class="small muted" id="df-back-formula">Formula: 1 - ♭3 - 5 - ♭7</div>
+              </div>
+              <div class="flip-tap-hint">Instrument highlighted below · Tap card to flip back</div>
+            </div>
           </div>
         </div>
-      </form>
-    </div>
-  </div>
 
-  <!-- MODAL: MULTI-FORMAT IMPORT -->
-  <div id="modal-import" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
-    <div class="modal-card modal-lg">
-      <div class="modal-header">
-        <h3 id="modal-import-title">Import Movies</h3>
-        <button class="icon-btn modal-close" data-close="modal-import" type="button" aria-label="Close">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="import-tabs">
-          <button type="button" class="import-tab active" data-import-mode="file">📁 Upload File</button>
-          <button type="button" class="import-tab" data-import-mode="paste">📋 Paste List</button>
+        <div class="row-between" style="margin:12px 0;">
+          <div class="row-flex">
+            <button type="button" class="btn" id="df-prev">◀ Prev</button>
+            <button type="button" class="btn btn-primary" id="df-flip-btn">🔄 Flip to Answer</button>
+            <button type="button" class="btn" id="df-next">Next ▶</button>
+          </div>
+          <div class="row-flex">
+            <button type="button" class="btn btn-green" id="df-play-block">▶ Play Chord</button>
+            <button type="button" class="btn" id="df-play-arp">▶ Arpeggio</button>
+            <button type="button" class="btn btn-sm" id="df-shuffle">🔀 Shuffle</button>
+            <button type="button" class="btn btn-sm" id="df-reset-order">↺ Reset Order</button>
+          </div>
         </div>
 
-        <div class="import-defaults">
-          <label class="field">
-            <span>Default Category (if missing)</span>
-            <select id="import-default-category" class="select"></select>
-          </label>
-          <label class="field">
-            <span>Default Platform (if missing)</span>
-            <select id="import-default-platform" class="select"></select>
-          </label>
-          <label class="field">
-            <span>Default Filter (if missing)</span>
-            <select id="import-default-filter" class="select">
-              <option value="false">✓ No Filter Needed</option>
-              <option value="true">🛡️ Requires Filter</option>
+        <div id="df-piano"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHORD BUILDER -->
+    <section id="tab-flashcards" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Chord Builder Filters (Deselected by Default)</h2>
+          <div class="row-flex">
+            <span class="badge" id="fc-deck-counter">Filter Matches: 0</span>
+            <span class="badge" id="fc-active-deck-badge" title="Currently selected deck in 6. My Decks">Target Deck: Loading...</span>
+            <button type="button" class="btn btn-sm" id="fc-review-only">★ Review Pile (0)</button>
+          </div>
+        </div>
+
+        <!-- Keys Grid -->
+        <div class="filter-section">
+          <div class="filter-head">
+            <div class="filter-label">12 Keys <span class="badge" id="fc-keys-count">0 / 12</span></div>
+            <div class="filter-controls">
+              <button type="button" class="btn btn-sm" id="fc-keys-all">Select All</button>
+              <button type="button" class="btn btn-sm" id="fc-keys-clear">Clear All</button>
+              <button type="button" class="btn btn-sm" id="fc-keys-toggle">Hide Grid</button>
+            </div>
+          </div>
+          <div id="fc-keys-grid" class="chip-grid"></div>
+        </div>
+
+        <!-- Chord Types Grid -->
+        <div class="filter-section">
+          <div class="filter-head">
+            <div class="filter-label">26 Chord Types <span class="badge" id="fc-types-count">0 / 26</span></div>
+            <div class="filter-controls">
+              <button type="button" class="btn btn-sm" id="fc-types-all">Select All</button>
+              <button type="button" class="btn btn-sm" id="fc-types-clear">Clear All</button>
+              <button type="button" class="btn btn-sm" id="fc-types-toggle">Hide Grid</button>
+            </div>
+          </div>
+          <div id="fc-types-grid" class="chip-grid wide"></div>
+        </div>
+
+        <!-- Slash / Bass Voicings Grid (Single-Select) -->
+        <div class="filter-section">
+          <div class="filter-head">
+            <div class="filter-label">Slash / Bass Voicing (Single Select) <span class="badge" id="fc-voicings-count">Default: Root</span></div>
+            <div class="filter-controls">
+              <button type="button" class="btn btn-sm" id="fc-voicings-clear">Reset to Root</button>
+              <button type="button" class="btn btn-sm" id="fc-voicings-toggle">Hide Grid</button>
+            </div>
+          </div>
+          <div id="fc-voicings-grid" class="chip-grid voicings"></div>
+        </div>
+      </div>
+
+      <!-- Flashcard Study Stage -->
+      <div class="card">
+        <div class="row-between">
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm active-pill" id="fc-dir-n2c">Notes → Chord</button>
+            <button type="button" class="btn btn-sm" id="fc-dir-c2n">Chord → Build It</button>
+          </div>
+          <div class="row-flex">
+            <button type="button" class="btn btn-primary btn-sm" id="fc-play">▶ Play Chord</button>
+            <button type="button" class="btn btn-sm" id="fc-mark-review">☆ Mark for Review</button>
+            <select id="fc-add-beats" class="select-input" style="min-height:32px;padding:4px 8px;font-size:0.82rem;" title="Beats when adding to My Decks">
+              <option value="2">2 beats</option>
+              <option value="4" selected>4 beats</option>
+              <option value="6">6 beats</option>
+              <option value="8">8 beats</option>
             </select>
-          </label>
-        </div>
-
-        <div id="import-panel-file" class="import-panel">
-          <div class="dropzone" id="import-dropzone">
-            <input id="import-file-input" class="sr-file-input" type="file" />
-            <div class="dropzone-icon">📄</div>
-            <div class="dropzone-title">Choose a .TXT, .CSV, .XLSX, or .XLS file</div>
-            <div class="dropzone-sub">Auto-detects Title, Category, Requires Filter, and Platform. Rows categorized as "Show" go to the Shows tab; duplicates are skipped.</div>
-            <button id="btn-choose-import-file" type="button" class="btn btn-primary btn-sm" style="margin-top: 12px;">
-              📂 Browse Phone Files
-            </button>
-          </div>
-          <div class="template-row">
-            <span class="muted">Examples:</span>
-            <button id="btn-sample-csv" type="button" class="btn btn-ghost btn-sm">⬇ Sample CSV</button>
-            <button id="btn-sample-txt" type="button" class="btn btn-ghost btn-sm">⬇ Sample TXT</button>
+            <button type="button" class="btn btn-green btn-sm" id="fc-add-deck">+ Add to Deck</button>
           </div>
         </div>
 
-        <div id="import-panel-paste" class="import-panel hidden">
-          <label class="field">
-            <span>Paste titles (Title, Category, Requires Filter, Platform)</span>
-            <textarea id="import-paste-input" class="textarea" rows="6" placeholder="Casablanca, Classic, No, Prime Video&#10;White Christmas, Christmas Movies, No, Fandango&#10;Mission: Impossible - Dead Reckoning, Action, Yes, Paramount+"></textarea>
-          </label>
-          <button id="btn-parse-paste" type="button" class="btn btn-secondary btn-full">Preview Pasted List</button>
+        <div class="stage-display">
+          <div class="big-chord" id="fc-prompt">Select at least 1 Key & 1 Chord Type above</div>
+          <div class="chord-sub" id="fc-sub"></div>
+          <div class="feedback-banner" id="fc-feedback"></div>
         </div>
 
-        <div id="import-preview-section" class="import-preview hidden">
-          <div class="preview-header">
-            <strong id="import-preview-summary">0 movies ready</strong>
-            <span id="import-dup-note" class="muted"></span>
+        <div id="fc-piano"></div>
+
+        <div class="row-between" style="margin-top:10px;">
+          <div class="row-flex">
+            <button type="button" class="btn" id="fc-prev">◀ Prev</button>
+            <button type="button" class="btn btn-primary" id="fc-toggle-ans">Show / Hide Answer</button>
+            <button type="button" class="btn btn-green" id="fc-check" style="display:none;">✔ Check Answer</button>
+            <button type="button" class="btn" id="fc-clear-keys" style="display:none;">Clear Keys</button>
+            <button type="button" class="btn" id="fc-shuffle">🔀 Shuffle</button>
           </div>
-          <div class="preview-table-wrap">
-            <table class="preview-table">
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Category</th>
-                  <th>Platform</th>
-                  <th>Filter</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="import-preview-body"></tbody>
-            </table>
+          <button type="button" class="btn" id="fc-next">Next Card ▶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REVERSE FINDER -->
+    <section id="tab-reverse" class="tab-panel">
+      <div class="card">
+        <div class="stage-display">
+          <div class="big-chord" id="rev-title">Tap keys below to identify any chord</div>
+          <div class="chord-sub" id="rev-detail"></div>
+          <div class="small muted" id="rev-alts"></div>
+        </div>
+        <div id="rev-piano"></div>
+        <div class="row-between" style="margin-top:10px;">
+          <div class="row-flex">
+            <button type="button" class="btn btn-primary" id="rev-play">▶ Play Selected</button>
+            <button type="button" class="btn" id="rev-clear">Clear Keys</button>
+          </div>
+          <button type="button" class="btn btn-green" id="rev-add-deck">+ Add to Current Deck</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SLASH BUILDER -->
+    <section id="tab-slash" class="tab-panel">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row-flex" id="sl-presets"><span class="small muted">Presets:</span></div>
+          <div class="row-flex">
+            <span class="small muted">Bass Octave:</span>
+            <button type="button" class="btn btn-sm" id="sl-oct2">Oct 2</button>
+            <button type="button" class="btn btn-sm active-pill" id="sl-oct3">Oct 3</button>
+          </div>
+        </div>
+
+        <div class="stage-display">
+          <div class="big-chord" id="sl-title">E♭/G</div>
+          <div class="chord-sub" id="sl-sub"></div>
+          <div class="small muted" id="sl-status" style="color:#4ade80;"></div>
+        </div>
+
+        <div id="sl-piano"></div>
+
+        <div class="row-between" style="margin:10px 0;">
+          <button type="button" class="btn btn-primary" id="sl-play">▶ Play Slash Chord</button>
+          <div class="row-flex">
+            <button type="button" class="btn btn-amber" id="sl-save-review">☆ Save to Review Pile</button>
+            <button type="button" class="btn btn-green" id="sl-add-deck">+ Add to Current Deck</button>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">Upper Chord Root</div>
+          <div id="sl-root-grid" class="chip-grid"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">Upper Chord Quality</div>
+          <div id="sl-type-grid" class="chip-grid wide"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">Bass Note (with Harmonic Role)</div>
+          <div id="sl-bass-grid" class="chip-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: JAZZ BUILDER -->
+    <section id="tab-jazz" class="tab-panel">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:8px;">
+          <div class="row-flex" id="jz-quick-presets"><span class="small muted">Jazz Presets:</span></div>
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm" id="jz-oct2">Bass Oct 2</button>
+            <button type="button" class="btn btn-sm" id="jz-oct3">Bass Oct 3</button>
+            <button type="button" class="btn btn-sm" id="jz-staff-labels">Staff Labels: ON</button>
+          </div>
+        </div>
+
+        <div class="stage-display">
+          <div class="big-chord" id="jz-title">Dm9</div>
+          <div class="chord-sub" id="jz-sub"></div>
+          <div class="small" id="jz-status" style="color:#4ade80;"></div>
+        </div>
+
+        <div class="staff-box" id="jz-staff-svg"></div>
+        <div id="jz-piano"></div>
+
+        <div class="row-between" style="margin:10px 0;">
+          <div class="row-flex">
+            <button type="button" class="btn btn-primary" id="jz-play-full">▶ Full Voicing</button>
+            <button type="button" class="btn" id="jz-play-arp">▶ Arpeggio</button>
+            <button type="button" class="btn btn-amber" id="jz-play-lh">LH Bass Only</button>
+            <button type="button" class="btn" id="jz-play-rh">RH Treble Only</button>
+          </div>
+          <button type="button" class="btn btn-green" id="jz-add-deck">+ Add to Current Deck</button>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">Key / Root</div>
+          <div id="jz-root-grid" class="chip-grid"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">Jazz Chord Family</div>
+          <div id="jz-fam-grid" class="chip-grid wide"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">Left Hand — Open Bass Clef Voicing</div>
+          <div id="jz-bass-grid" class="chip-grid voicings"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-head">
+            <div class="filter-label">Right Hand — Harmonic Treble Clef</div>
+            <div class="filter-controls" id="jz-treble-presets"></div>
+          </div>
+          <div id="jz-treble-tones" class="chip-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: MY DECKS / SONG PLAYER -->
+    <section id="tab-decks" class="tab-panel">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row-flex">
+            <select id="dk-select" class="select-input"></select>
+            <button type="button" class="btn btn-sm" id="dk-new">+ New</button>
+            <button type="button" class="btn btn-sm" id="dk-rename">Rename</button>
+            <button type="button" class="btn btn-sm" id="dk-dup">Duplicate</button>
+            <button type="button" class="btn btn-sm btn-danger" id="dk-del">Delete</button>
+          </div>
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm" id="dk-save-json">💾 Save Deck (.json)</button>
+            <button type="button" class="btn btn-sm" id="dk-export-all">📦 Export All (.json)</button>
+            <button type="button" class="btn btn-sm" id="dk-import-btn">📂 Load / Import (.json)</button>
+            <button type="button" class="btn btn-sm" id="dk-copypaste-btn">📋 Copy / Paste Backup</button>
+            <input type="file" id="dk-import-file" accept=".json,application/json" style="display:none;">
+          </div>
+        </div>
+
+        <div class="stage-display">
+          <div class="big-chord" id="dk-now-title">1/4: Dm9</div>
+          <div class="chord-sub" id="dk-now-sub"></div>
+          <div class="beat-bar" id="dk-beat-bar"></div>
+        </div>
+
+        <div id="dk-piano"></div>
+
+        <div class="row-between" style="margin-top:10px;">
+          <div class="row-flex">
+            <button type="button" class="btn" id="dk-prev">◀ Prev Chord</button>
+            <button type="button" class="btn btn-green" id="dk-play-song">▶ Play Song</button>
+            <button type="button" class="btn" id="dk-next">Next Chord ▶</button>
+          </div>
+          <div class="row-flex">
+            <label class="small muted">Tempo:</label>
+            <button type="button" class="btn btn-sm" id="dk-bpm-down" aria-label="Decrease Tempo" title="Decrease 1 BPM">▼</button>
+            <input type="range" id="dk-bpm" min="40" max="180" value="90" style="width:110px;">
+            <button type="button" class="btn btn-sm" id="dk-bpm-up" aria-label="Increase Tempo" title="Increase 1 BPM">▲</button>
+            <span class="badge" id="dk-bpm-val">90 BPM</span>
+            <select id="dk-style" class="select-input">
+              <option value="block">Block Chord</option>
+              <option value="arp">Arpeggio Roll</option>
+              <option value="pulse">Rhythmic Pulse</option>
+            </select>
+            <button type="button" class="btn btn-sm active-pill" id="dk-loop">Loop: ON</button>
+            <button type="button" class="btn btn-sm active-pill" id="dk-autostep">Auto-play Step: ON</button>
           </div>
         </div>
       </div>
 
-      <div class="modal-footer">
-        <button type="button" class="btn btn-ghost modal-close" data-close="modal-import">Cancel</button>
-        <button id="btn-confirm-import" type="button" class="btn btn-primary" disabled>Import 0 Movies</button>
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Chord Sequence (Tap Any Card to Jump)</h3>
+        <div id="dk-seq-strip" class="seq-strip"></div>
+
+        <div class="filter-section" style="margin-top:12px;">
+          <div class="filter-label" style="margin-bottom:8px;">Append Chord to Active Deck</div>
+          <div class="row-flex">
+            <select id="dk-add-root" class="select-input"></select>
+            <select id="dk-add-type" class="select-input"></select>
+            <select id="dk-add-bass" class="select-input"></select>
+            <select id="dk-add-beats" class="select-input">
+              <option value="2">2 beats</option>
+              <option value="4" selected>4 beats</option>
+              <option value="6">6 beats</option>
+              <option value="8">8 beats</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="dk-add-btn">+ Append Chord</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: HARMONY (BARBERSHOP / VOCAL LINEUP: DUET, TRIO, QUARTET) -->
+    <section id="tab-harmony" class="tab-panel">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row-flex">
+            <span class="small muted">Ensemble:</span>
+            <button type="button" class="btn btn-sm" id="hm-ens-duet">Duet (2)</button>
+            <button type="button" class="btn btn-sm active-pill" id="hm-ens-trio">Trio (3)</button>
+            <button type="button" class="btn btn-sm" id="hm-ens-quartet">Quartet (4)</button>
+          </div>
+          <div class="row-flex">
+            <span class="small muted">Scale:</span>
+            <button type="button" class="btn btn-sm active-pill" id="hm-mode-maj">Major</button>
+            <button type="button" class="btn btn-sm" id="hm-mode-min">Minor</button>
+            <button type="button" class="btn btn-sm active-pill" id="hm-reg-barbershop">Barbershop Range</button>
+            <button type="button" class="btn btn-sm" id="hm-reg-treble">Treble (+1 Oct)</button>
+            <button type="button" class="btn btn-sm" id="hm-staff-labels">Staff Labels: ON</button>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-head">
+            <div class="filter-label">Select Singers / Vocal Parts <span class="badge" id="hm-lineup-badge">Trio (3 singers)</span></div>
+          </div>
+          <div id="hm-singer-grid" class="chip-grid voicings" style="margin-bottom:8px;"></div>
+          <div class="row-flex" id="hm-lineup-presets"></div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">Select Key</div>
+          <div id="hm-key-grid" class="chip-grid"></div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-head">
+            <div class="filter-label">Harmony Style</div>
+            <div class="row-flex">
+              <span class="small muted">Lead / Melody Note:</span>
+              <button type="button" class="btn btn-sm active-pill" id="hm-inv-0">Root</button>
+              <button type="button" class="btn btn-sm" id="hm-inv-1">3rd</button>
+              <button type="button" class="btn btn-sm" id="hm-inv-2">5th</button>
+            </div>
+          </div>
+          <div id="hm-style-grid" class="chip-grid voicings"></div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">Diatonic Harmony Chords in Key (Tap to Audition)</div>
+          <div id="hm-chord-grid" class="chip-grid wide"></div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-head">
+            <div class="filter-label">Common Harmony Progressions</div>
+            <button type="button" class="btn btn-sm btn-danger" id="hm-stop-prog" style="display:none;">■ Stop Progression</button>
+          </div>
+          <div id="hm-prog-bar" class="row-flex"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stage-display">
+          <div class="big-chord" id="hm-title">C (I in C Major)</div>
+          <div class="chord-sub" id="hm-sub"></div>
+          <div class="small" id="hm-status" style="color:#4ade80;"></div>
+        </div>
+
+        <div id="hm-parts-grid" class="harmony-parts-grid"></div>
+
+        <div class="row-between" style="margin:10px 0;">
+          <div class="row-flex">
+            <button type="button" class="btn btn-primary" id="hm-play-all">▶ Play All Parts</button>
+            <button type="button" class="btn" id="hm-play-arp">▶ Arpeggio (Bottom → Top)</button>
+          </div>
+          <button type="button" class="btn btn-green" id="hm-add-deck">+ Add Harmony Chord to Deck</button>
+        </div>
+
+        <div class="staff-box" id="hm-staff-svg"></div>
+        <div id="hm-piano"></div>
+      </div>
+    </section>
+
+    <!-- TAB 7: VOCAL COACH (SINGING EXERCISES, RANGE, RHYTHM & PITCH ANALYZER) -->
+    <section id="tab-vocal" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🎤 Vocal Coach Setup</h2>
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm" id="vc-guide-btn">💡 Pitch Locking Guide</button>
+            <span class="badge" id="vc-score-badge">Pitch Hits: 0/0</span>
+          </div>
+        </div>
+
+        <div id="vc-coach-guide" class="coach-guide-card" style="display:none;">
+          <div class="row-between" style="margin-bottom:6px;">
+            <strong>💡 How to Lock In Your Pitch (Without Overshooting Sharp)</strong>
+            <button type="button" class="btn btn-sm" id="vc-guide-close">✕ Hide</button>
+          </div>
+          <ul class="coach-guide-list">
+            <li><strong>Why flat turns into sharp (overshooting):</strong> When a note reads flat, most singers squeeze their throat or push louder to raise it—which jumps straight past center into sharp. Instead, keep your throat relaxed and make tiny adjustments with <em>airflow speed</em> and <em>vowel placement</em>.</li>
+            <li><strong>To gently nudge a flat note up into green:</strong> Lift the back of your mouth slightly (like the start of a gentle yawn), brighten the vowel a touch (imagine a tiny inner smile behind the cheekbones), and send a slightly steadier, faster stream of air from your lower ribs—without getting louder.</li>
+            <li><strong>To gently settle a sharp note down:</strong> Drop your jaw a millimeter, relax your tongue flat behind your bottom teeth, and warm the vowel slightly (think a softer "aw" or "oo" shade) while easing off breath pressure.</li>
+            <li><strong>The 3-Step Micro-Lock Drill:</strong> Switch to <strong>Sustained Pitch Hold</strong>, tap a comfortable note on the piano, and hold it on an easy <em>"oo"</em> or <em>"mm"</em> hum. Deliberately glide slightly flat, then use only a tiny breath-lift to creep the needle slowly into the green center and hold it steady for 3 seconds.</li>
+            <li><strong>"Land from above":</strong> Hear the target note in your head for a split second before singing, and aim to land lightly <em>on top</em> of the pitch rather than scooping up from underneath.</li>
+          </ul>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-head">
+            <div class="filter-label">1. Your Vocal Range</div>
+            <div class="row-flex">
+              <label class="small muted" for="vc-range-low">Low:</label>
+              <select id="vc-range-low" class="select-input"></select>
+              <label class="small muted" for="vc-range-high">High:</label>
+              <select id="vc-range-high" class="select-input"></select>
+            </div>
+          </div>
+          <div class="row-flex" id="vc-range-presets"></div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">2. Starting Key</div>
+          <div id="vc-key-grid" class="chip-grid"></div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:6px;">3. Singing Exercise</div>
+          <div id="vc-ex-grid" class="chip-grid voicings"></div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-label" style="margin-bottom:8px;">4. Rhythm, Beat &amp; Accompaniment</div>
+          <div class="row-flex">
+            <label class="small muted" for="vc-bpm">Tempo:</label>
+            <button type="button" class="btn btn-sm" id="vc-bpm-down" aria-label="Decrease Tempo" title="Decrease 1 BPM">▼</button>
+            <input type="range" id="vc-bpm" min="40" max="160" value="84" style="width:120px;">
+            <button type="button" class="btn btn-sm" id="vc-bpm-up" aria-label="Increase Tempo" title="Increase 1 BPM">▲</button>
+            <span class="badge" id="vc-bpm-val">84 BPM</span>
+            <select id="vc-timesig" class="select-input" title="Time Signature">
+              <option value="4/4" selected>4/4 Time</option>
+              <option value="3/4">3/4 Time</option>
+              <option value="2/4">2/4 Time</option>
+              <option value="6/8">6/8 Time</option>
+            </select>
+            <select id="vc-rhythm" class="select-input" title="Note Rhythm">
+              <option value="quarter" selected>Quarter Notes (1 beat)</option>
+              <option value="eighth">Eighth Notes (½ beat)</option>
+              <option value="half">Half Notes (2 beats)</option>
+              <option value="whole">Sustained (4 beats)</option>
+            </select>
+            <button type="button" class="btn btn-sm active-pill" id="vc-metronome">Metronome: ON</button>
+            <button type="button" class="btn btn-sm active-pill" id="vc-guide">Guide Piano: ON</button>
+            <button type="button" class="btn btn-sm" id="vc-autostep">Auto-Step Range: OFF (1 Key)</button>
+            <button type="button" class="btn btn-sm active-pill" id="vc-direction" title="Direction for Next Key and Auto-Step">Direction: ▲ Ascending</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Pitch Analyzer & Exercise Stage -->
+      <div class="card">
+        <div class="row-between" style="margin-bottom:8px;">
+          <div class="row-flex">
+            <button type="button" class="btn btn-green" id="vc-start-stop">▶ Start Exercise</button>
+            <button type="button" class="btn btn-amber" id="vc-pause-resume" style="display:none;">⏸ Pause</button>
+            <button type="button" class="btn" id="vc-play-ref">🔊 Hear Target Note</button>
+            <button type="button" class="btn btn-sm" id="vc-step-down">−½ Step</button>
+            <button type="button" class="btn btn-sm" id="vc-step-up">+½ Step</button>
+          </div>
+          <button type="button" class="btn btn-primary" id="vc-mic-btn">🎤 Start Pitch Analyzer</button>
+        </div>
+
+        <div class="small muted" id="vc-ex-desc" style="text-align:center;margin-bottom:6px;"></div>
+        <div class="beat-bar" id="vc-beat-bar"></div>
+
+        <div class="mic-level-row">
+          <span class="small muted">Mic Input Level:</span>
+          <div class="mic-level-track"><div class="mic-level-fill" id="vc-mic-level-fill"></div></div>
+          <span class="small muted" id="vc-mic-level-txt" style="min-width:74px;text-align:right;">Mic Off</span>
+        </div>
+
+        <div class="tuner-grid">
+          <div class="tuner-box">
+            <div class="small muted">TARGET NOTE</div>
+            <div class="tuner-note" id="vc-target-note" style="color:var(--bass);">C3</div>
+            <div class="small muted" id="vc-target-hz">130.8 Hz</div>
+          </div>
+          <div class="tuner-box" id="vc-sung-box">
+            <div class="small muted">YOUR VOICE (DETECTED)</div>
+            <div class="tuner-note" id="vc-sung-note" style="color:var(--accent);">—</div>
+            <div class="small muted" id="vc-sung-hz">Mic Off</div>
+          </div>
+        </div>
+
+        <div class="tuner-meter-wrap">
+          <div class="tuner-scale-labels">
+            <span>♭ Flat (-75¢)</span>
+            <span>Close</span>
+            <span>✔ In Tune</span>
+            <span>Close</span>
+            <span>♯ Sharp (+75¢)</span>
+          </div>
+          <div class="tuner-track">
+            <div class="tuner-center-mark"></div>
+            <div class="tuner-needle" id="vc-needle"></div>
+          </div>
+          <div class="tuner-legend">
+            <span><i style="background:#22c55e;"></i>On Pitch</span>
+            <span><i style="background:#a3e635;"></i>Very Close</span>
+            <span><i style="background:#f59e0b;"></i>Slightly Off</span>
+            <span><i style="background:#ef4444;"></i>Off Pitch</span>
+          </div>
+          <div class="feedback-banner" id="vc-pitch-verdict" style="text-align:center;"></div>
+          <div class="feedback-banner" id="vc-mic-status" style="text-align:center;font-size:0.84rem;font-weight:600;">Pitch Analyzer is off. Tap Start Pitch Analyzer to check your singing pitch live.</div>
+          <div class="small muted" id="vc-mic-diag" style="text-align:center;font-size:0.75rem;margin-top:2px;"></div>
+        </div>
+
+        <!-- Exercise Results Summary (auto-displayed after sequence completes) -->
+        <div id="vc-results-card" class="results-card" style="display:none;">
+          <div class="row-between" style="margin-bottom:8px;">
+            <h3 class="card-title">📊 Exercise Results</h3>
+            <div class="row-flex">
+              <button type="button" class="btn btn-sm btn-green" id="vc-results-retry">▶ Run Again</button>
+              <button type="button" class="btn btn-sm btn-primary" id="vc-results-next">Next Key ▶</button>
+              <button type="button" class="btn btn-sm" id="vc-results-close">✕ Dismiss</button>
+            </div>
+          </div>
+          <div id="vc-results-body"></div>
+        </div>
+
+        <div id="vc-piano"></div>
+      </div>
+    </section>
+  </main>
+  <footer class="app-footer">Music Master · v27</footer>
+
+  <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
+  <div class="modal-overlay" id="cof-modal">
+    <div class="modal-box fullscreen">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h2 class="card-title">🎯 Circle of Fifths Key Signature Test</h2>
+        <div class="row-flex">
+          <button type="button" class="btn btn-sm" id="cof-modal-popout">↗ Open in New Window</button>
+          <button type="button" class="btn btn-sm btn-danger" id="cof-modal-close">✕ Close Window</button>
+        </div>
+      </div>
+      <div id="cof-modal-body" style="flex:1;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- Copy / Paste JSON Backup Modal -->
+  <div class="modal-overlay" id="backup-modal">
+    <div class="modal-box">
+      <div class="row-between">
+        <h3 class="card-title">Copy / Paste JSON Backup</h3>
+        <button type="button" class="btn btn-sm" id="backup-close">✕ Close</button>
+      </div>
+      <p class="small muted">Copy this JSON to save a backup anywhere, or paste a saved backup here and click Import.</p>
+      <textarea id="backup-textarea" class="modal-textarea"></textarea>
+      <div class="row-between">
+        <span class="small" id="backup-msg" style="color:#4ade80;"></span>
+        <div class="row-flex">
+          <button type="button" class="btn" id="backup-copy">📋 Copy JSON</button>
+          <button type="button" class="btn btn-green" id="backup-apply">📥 Import Pasted JSON</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: MANAGE CATEGORIES & PLATFORMS -->
-  <div id="modal-categories" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-cat-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modal-cat-title">Categories &amp; Platforms</h3>
-        <button class="icon-btn modal-close" data-close="modal-categories" type="button" aria-label="Close">✕</button>
+  <!-- Unified Settings Modal (Sound, Notation, Color Palette) -->
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal-box">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h3 class="card-title">⚙️ Settings</h3>
+        <button type="button" class="btn btn-sm" id="settings-close">✕ Close</button>
       </div>
-      <div class="modal-body">
-        <div class="manage-tabs">
-          <button type="button" class="import-tab active" data-manage-mode="categories">🏷️ Categories</button>
-          <button type="button" class="import-tab" data-manage-mode="platforms">📡 Platforms</button>
-        </div>
 
-        <div id="manage-panel-categories">
-          <form id="form-add-category" class="inline-form">
-            <input id="new-category-input" class="input" type="text" placeholder="New category (e.g., Mystery)" autocomplete="off" required />
-            <button type="submit" class="btn btn-primary">Add</button>
-          </form>
-          <ul id="categories-manage-list" class="category-list"></ul>
+      <div class="settings-section">
+        <div class="settings-row">
+          <div>
+            <strong>Audio Playback</strong>
+            <div class="small muted">Mute or unmute piano &amp; chord sounds across the app</div>
+          </div>
+          <button type="button" class="btn audio-btn ready" id="btn-audio">🔊 Sound: ON</button>
         </div>
-
-        <div id="manage-panel-platforms" class="hidden">
-          <form id="form-add-platform" class="inline-form">
-            <input id="new-platform-input" class="input" type="text" placeholder="New platform (e.g., Netflix)" autocomplete="off" required />
-            <button type="submit" class="btn btn-primary">Add</button>
-          </form>
-          <ul id="platforms-manage-list" class="category-list"></ul>
+        <div class="settings-row">
+          <div>
+            <strong>Chord Notation</strong>
+            <div class="small muted">Switch between jazz symbols (° ø + Δ) and text (dim aug maj)</div>
+          </div>
+          <button type="button" class="btn" id="btn-notation">Notation: Symbols (° ø + Δ)</button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <strong>Instrument Display</strong>
+            <div class="small muted">Choose Piano or Guitar fretboard across all 8 tabs (with Capo &amp; Left-Handed flip)</div>
+          </div>
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm active-pill" id="btn-inst-piano">🎹 Piano</button>
+            <button type="button" class="btn btn-sm" id="btn-inst-guitar">🎸 Guitar</button>
+            <button type="button" class="btn btn-sm" id="btn-guitar-lh">Left-Handed Flip: OFF</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div>
+            <strong>App Updates (v27)</strong>
+            <div class="small muted" id="pwa-update-status">Offline-ready PWA for Android, iPhone &amp; iPad</div>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
         </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-primary modal-close" data-close="modal-categories">Done</button>
+
+      <div class="settings-section" style="margin-top:12px;">
+        <div class="row-between" style="margin-bottom:4px;">
+          <strong>🎨 Color Palette</strong>
+          <span class="badge" id="settings-palette-label">Default</span>
+        </div>
+        <p class="small muted" style="margin:0 0 8px;">Pick a seasonal or studio theme—saved automatically and included in Export All backups.</p>
+        <div id="palette-grid" class="palette-grid"></div>
+        <div class="custom-color-bar">
+          <div class="row-flex">
+            <label for="palette-custom-color" class="small"><strong>Custom Background:</strong></label>
+            <input type="color" id="palette-custom-color" class="color-input" value="#1e3a5f">
+            <button type="button" class="btn btn-sm btn-primary" id="palette-custom-apply">Apply Color</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="palette-reset">Reset to Default</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: START OVER / RESET WATCHED -->
-  <div id="modal-reset" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modal-reset-title">Start Over (Reset Watched)</h3>
-        <button class="icon-btn modal-close" data-close="modal-reset" type="button" aria-label="Close">✕</button>
-      </div>
-      <div class="modal-body">
-        <p class="muted" style="margin-bottom: 14px;">
-          Move watched movies back into your unwatched roll. None of your movies will be deleted.
-        </p>
-        <label class="field">
-          <span>Which movies would you like to reset?</span>
-          <select id="reset-scope-select" class="select"></select>
-        </label>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-ghost modal-close" data-close="modal-reset">Cancel</button>
-        <button id="btn-confirm-reset" type="button" class="btn btn-danger">Reset to Unwatched</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: BACKUP & RESTORE -->
-  <div id="modal-backup" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-backup-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modal-backup-title">Backup &amp; Restore</h3>
-        <button class="icon-btn modal-close" data-close="modal-backup" type="button" aria-label="Close">✕</button>
-      </div>
-      <div class="modal-body">
-        <p class="muted" style="margin-bottom: 16px;">
-          Your movies, TV shows, categories, and platforms are saved automatically on this phone. Export a JSON backup anytime to keep a spare copy.
-        </p>
-        <div class="backup-actions">
-          <button id="btn-export-json" type="button" class="btn btn-primary btn-full">⬇ Export JSON Backup</button>
-          <button id="btn-choose-backup-file" type="button" class="btn btn-secondary btn-full">⬆ Restore JSON Backup File</button>
-          <input id="input-restore-json" class="sr-file-input" type="file" />
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-ghost modal-close" data-close="modal-backup">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Notification -->
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-
-  <!-- App Modules (flat in root folder for reliable GitHub Pages upload) -->
-  <script src="storage.js?v=6"></script>
-  <script src="importer.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="theme.js"></script>
+  <script src="theory.js"></script>
+  <script src="audio.js"></script>
+  <script src="guitar.js"></script>
+  <script src="piano.js"></script>
+  <script src="deck-flashcards.js"></script>
+  <script src="flashcards.js"></script>
+  <script src="reverse.js"></script>
+  <script src="slash.js"></script>
+  <script src="jazz.js"></script>
+  <script src="decks.js"></script>
+  <script src="circle.js"></script>
+  <script src="harmony.js"></script>
+  <script src="vocal.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

@@ -211,6 +211,7 @@
       this.piano = new global.PianoKeyboard(document.getElementById('vc-piano'), {
         lowOct: 2,
         highOct: 5,
+        mode: 'exact',
         onKeyClick: (midi) => this.onPianoKeyTap(midi)
       });
       this.populateRangeSelects();

@@ -294,7 +294,7 @@
           subEl.textContent = `Answer: ${noteNames} — tap Show/Hide Answer to hide and try again.`;
         } else {
           const userArr = Array.from(this.userNotes).sort((a, b) => a - b);
-          this.piano.setNotes(userArr, userArr.length ? userArr[0] : null, preferFlat);
+          this.piano.setNotes(userArr, userArr.length ? userArr[0] : null, preferFlat, { mode: 'exact' });
           subEl.textContent = `Card ${this.idx + 1} of ${this.deck.length}  ·  Tap keys on the piano, then click Check Answer.`;
         }
       }
