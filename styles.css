@@ -1385,18 +1385,36 @@ button, select, input, textarea {
   opacity: 0.35;
 }
 
-/* PWA Update Banner */
+/* PWA Update Banner (Auto-Detected GitHub Build) */
 .pwa-update-banner {
-  background: linear-gradient(90deg, #0369a1 0%, #0284c7 100%);
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: linear-gradient(90deg, #0c4a6e 0%, #0284c7 100%);
   color: #fff;
-  padding: 8px 14px;
-  font-size: 0.85rem;
+  padding: 9px 14px;
+  padding-top: calc(9px + env(safe-area-inset-top, 0px));
+  font-size: 0.86rem;
   font-weight: 700;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  border-bottom: 1px solid var(--accent);
+  gap: 10px;
+  border-bottom: 2px solid var(--accent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.pwa-update-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pwa-update-dismiss {
+  background: rgba(15, 23, 42, 0.35);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+  min-width: 30px;
+  padding: 4px 8px;
 }
 
 /* Safe-area bottom padding for iPhone / Android gesture bars */
@@ -1559,4 +1577,83 @@ button, select, input, textarea {
   .modal-box {
     padding: 14px 12px;
   }
+}
+
+/* Circle of Fifths Peek Reference Panel (v30) */
+.cof-peek-panel {
+  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: left;
+}
+
+.cof-peek-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--bass);
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cof-peek-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cof-peek-row {
+  display: grid;
+  grid-template-columns: 82px 40px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.cof-peek-row:hover {
+  border-color: var(--border);
+}
+.cof-peek-row.active {
+  border-color: var(--green);
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.cof-peek-key {
+  white-space: nowrap;
+}
+
+.cof-peek-count {
+  display: inline-block;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: #475569;
+}
+.cof-peek-count.sharp { background: #0284c7; }
+.cof-peek-count.flat  { background: #b45309; }
+
+.cof-peek-notes {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cof-peek-alt {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 2px;
 }

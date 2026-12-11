@@ -376,29 +376,191 @@
     // Final sync so Flashcards badge always matches the loaded active deck
     try { global.FlashcardsModule.syncActiveDeckLabel(); } catch (e) {}
 
-    // Service Worker Registration & Manual Update Check (Android Chrome / iOS / iPadOS)
+    // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
+    const verMeta = document.querySelector('meta[name="app-version"]');
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 30) : 30;
+
     const updateBanner = document.getElementById('pwa-update-banner');
+    const updateBannerText = document.getElementById('pwa-update-banner-text');
     const updateReloadBtn = document.getElementById('pwa-update-reload');
+    const updateDismissBtn = document.getElementById('pwa-update-dismiss');
     const checkUpdatesBtn = document.getElementById('btn-check-updates');
+    const settingsUpdateNowBtn = document.getElementById('btn-settings-update-now');
     const updateStatusEl = document.getElementById('pwa-update-status');
+
     let swReg = null;
     let swRefreshing = false;
+    let detectedRemoteVersion = null;
+    let bannerDismissedForVersion = null;
+    let lastAutoCheckAt = 0;
+    let checkInFlight = false;
 
-    const showUpdateReady = () => {
-      if (updateBanner) updateBanner.style.display = 'flex';
-      if (updateStatusEl) updateStatusEl.textContent = 'New version ready — tap Update Now to reload.';
+    const formatTimeNow = () => {
+      try {
+        return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      } catch (e) {
+        return '';
+      }
+    };
+
+    const parseVersionFromHtml = (htmlText) => {
+      if (!htmlText) return null;
+      try {
+        const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+        const m = doc.querySelector('meta[name="app-version"]');
+        if (m) {
+          const v = parseInt(m.getAttribute('content'), 10);
+          if (!Number.isNaN(v)) return v;
+        }
+        const f = doc.querySelector('.app-footer');
+        if (f && f.textContent) {
+          const fm = f.textContent.match(/v(\d+)/i);
+          if (fm) return parseInt(fm[1], 10);
+        }
+      } catch (e) {}
+      const fallback = htmlText.match(/Music Master\s*·\s*v(\d+)/i);
+      return fallback ? parseInt(fallback[1], 10) : null;
+    };
+
+    const showUpdateAvailable = (remoteVer, forceShowBanner) => {
+      const targetVer = remoteVer || detectedRemoteVersion;
+      if (targetVer && targetVer > LOCAL_VERSION) {
+        detectedRemoteVersion = targetVer;
+      }
+      const label = detectedRemoteVersion
+        ? `✨ New build available: Music Master v${detectedRemoteVersion} (you have v${LOCAL_VERSION})`
+        : `✨ A new build of Music Master is ready (you have v${LOCAL_VERSION})`;
+
+      if (updateBannerText) updateBannerText.textContent = label;
+      if (updateBanner && (forceShowBanner || bannerDismissedForVersion !== (detectedRemoteVersion || 'sw'))) {
+        updateBanner.style.display = 'flex';
+      }
+      if (updateStatusEl) {
+        updateStatusEl.textContent = detectedRemoteVersion
+          ? `Update available: v${detectedRemoteVersion} is ready (running v${LOCAL_VERSION}).`
+          : `Update ready to install (running v${LOCAL_VERSION}).`;
+      }
+      if (settingsUpdateNowBtn) {
+        settingsUpdateNowBtn.style.display = '';
+        settingsUpdateNowBtn.textContent = detectedRemoteVersion ? `⬇ Update to v${detectedRemoteVersion}` : '⬇ Update Now';
+      }
+    };
+
+    const applyUpdateNow = async () => {
+      if (updateReloadBtn) {
+        updateReloadBtn.disabled = true;
+        updateReloadBtn.textContent = 'Updating...';
+      }
+      if (settingsUpdateNowBtn) {
+        settingsUpdateNowBtn.disabled = true;
+        settingsUpdateNowBtn.textContent = 'Updating...';
+      }
+      if (updateStatusEl) updateStatusEl.textContent = 'Installing latest build...';
+
+      // Clear cached app assets (never touches localStorage decks/settings)
+      try {
+        if ('caches' in global) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+      } catch (e) {}
+
+      // Activate waiting service worker if present
+      try {
+        if (swReg) {
+          await swReg.update().catch(() => {});
+          if (swReg.waiting) {
+            swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        }
+      } catch (e) {}
+
+      // Reload cleanly with cache-busting parameter so GitHub Pages serves fresh files
+      setTimeout(() => {
+        try {
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.set('updated', String(detectedRemoteVersion || Date.now()));
+          window.location.replace(nextUrl.toString());
+        } catch (e) {
+          window.location.reload();
+        }
+      }, 220);
+    };
+
+    // Strip temporary ?updated= query parameter after reload so URL stays clean
+    try {
+      const curUrl = new URL(window.location.href);
+      if (curUrl.searchParams.has('updated')) {
+        curUrl.searchParams.delete('updated');
+        window.history.replaceState({}, document.title, curUrl.toString());
+      }
+    } catch (e) {}
+
+    const checkForGitHubUpdate = async (isManual) => {
+      if (checkInFlight) return;
+      const now = Date.now();
+      if (!isManual && (now - lastAutoCheckAt) < 120000) return; // throttle auto-checks to once per 2 min
+      lastAutoCheckAt = now;
+      checkInFlight = true;
+
+      if (isManual) {
+        if (checkUpdatesBtn) {
+          checkUpdatesBtn.disabled = true;
+          checkUpdatesBtn.textContent = 'Checking...';
+        }
+        if (updateStatusEl) updateStatusEl.textContent = 'Checking GitHub for new builds...';
+      }
+
+      try {
+        // 1. Trigger Service Worker update check in parallel
+        if (swReg) {
+          swReg.update().catch(() => {});
+        }
+
+        // 2. Fetch live index.html from GitHub Pages bypassing all caches
+        const res = await fetch(`./index.html?update_check=${Date.now()}`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' }
+        });
+
+        if (res && res.ok) {
+          const html = await res.text();
+          const remoteVer = parseVersionFromHtml(html);
+
+          if (remoteVer && remoteVer > LOCAL_VERSION) {
+            showUpdateAvailable(remoteVer, isManual);
+          } else if (swReg && swReg.waiting) {
+            showUpdateAvailable(null, isManual);
+          } else if (isManual && updateStatusEl) {
+            const t = formatTimeNow();
+            updateStatusEl.textContent = `Up to date — running v${LOCAL_VERSION}${t ? ` (checked ${t})` : ''}.`;
+          }
+        } else if (isManual && updateStatusEl) {
+          updateStatusEl.textContent = `Could not reach GitHub right now (running v${LOCAL_VERSION}).`;
+        }
+      } catch (err) {
+        if (isManual && updateStatusEl) {
+          updateStatusEl.textContent = `Offline — cannot check GitHub right now (running v${LOCAL_VERSION}).`;
+        }
+      } finally {
+        checkInFlight = false;
+        if (isManual && checkUpdatesBtn) {
+          checkUpdatesBtn.disabled = false;
+          checkUpdatesBtn.textContent = '🔄 Check for Updates';
+        }
+      }
     };
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').then((reg) => {
         swReg = reg;
-        if (reg.waiting) showUpdateReady();
+        if (reg.waiting) showUpdateAvailable(null, false);
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if (!nw) return;
           nw.addEventListener('statechange', () => {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              showUpdateReady();
+              showUpdateAvailable(null, false);
             }
           });
         });
@@ -411,37 +573,24 @@
       });
     }
 
-    if (updateReloadBtn) {
-      updateReloadBtn.addEventListener('click', () => {
-        if (swReg && swReg.waiting) {
-          swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        } else {
-          window.location.reload();
-        }
+    if (updateReloadBtn) updateReloadBtn.addEventListener('click', applyUpdateNow);
+    if (settingsUpdateNowBtn) settingsUpdateNowBtn.addEventListener('click', applyUpdateNow);
+    if (updateDismissBtn) {
+      updateDismissBtn.addEventListener('click', () => {
+        bannerDismissedForVersion = detectedRemoteVersion || 'sw';
+        if (updateBanner) updateBanner.style.display = 'none';
       });
+    }
+    if (checkUpdatesBtn) {
+      checkUpdatesBtn.addEventListener('click', () => checkForGitHubUpdate(true));
     }
 
-    if (checkUpdatesBtn) {
-      checkUpdatesBtn.addEventListener('click', () => {
-        if (!swReg) {
-          if (updateStatusEl) updateStatusEl.textContent = 'Reloading to check for latest version...';
-          window.location.reload();
-          return;
-        }
-        if (updateStatusEl) updateStatusEl.textContent = 'Checking for updates...';
-        swReg.update().then(() => {
-          if (swReg.waiting) {
-            showUpdateReady();
-          } else {
-            setTimeout(() => {
-              if (swReg.waiting) showUpdateReady();
-              else if (updateStatusEl) updateStatusEl.textContent = 'You are on the latest version (v27).';
-            }, 900);
-          }
-        }).catch(() => {
-          if (updateStatusEl) updateStatusEl.textContent = 'Offline — using cached v27.';
-        });
-      });
-    }
+    // Automatic checks: on launch (1.5s), when returning to the app, and every 15 minutes
+    setTimeout(() => checkForGitHubUpdate(false), 1500);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkForGitHubUpdate(false);
+    });
+    window.addEventListener('focus', () => checkForGitHubUpdate(false));
+    setInterval(() => checkForGitHubUpdate(false), 15 * 60 * 1000);
   });
 })(window);

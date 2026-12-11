@@ -1,4 +1,4 @@
-/* Mode 1: Flashcards — Visible Deselected Grids with Hide/Show, Single-Select Voicing, Stay-on-Card, Review Pile */
+/* Mode 1: Chord Builder — Single-Select Key, Chord Type & Voicing, Review Pile */
 (function (global) {
   'use strict';
 
@@ -11,9 +11,9 @@
   ];
 
   const FlashcardsModule = {
-    selectedKeys: new Set(),
-    selectedTypes: new Set(),
-    selectedVoicing: null, // single-select; null defaults to 'root'
+    selectedKey: null,     // single-select: 0..11 or null
+    selectedType: null,    // single-select: chordId or null
+    selectedVoicing: null, // single-select: null defaults to 'root'
     gridVisible: { keys: true, types: true, voicings: true },
     direction: 'notes_to_chord', // or 'chord_to_notes'
     useReviewOnly: false,
@@ -34,13 +34,8 @@
     },
 
     bindControls() {
-      document.getElementById('fc-keys-all').addEventListener('click', () => {
-        for (let i = 0; i < 12; i++) this.selectedKeys.add(i);
-        this.renderFilterGrids();
-        this.rebuildDeck();
-      });
       document.getElementById('fc-keys-clear').addEventListener('click', () => {
-        this.selectedKeys.clear();
+        this.selectedKey = null;
         this.renderFilterGrids();
         this.rebuildDeck();
       });
@@ -50,13 +45,8 @@
         document.getElementById('fc-keys-grid').classList.toggle('hidden', !this.gridVisible.keys);
       });
 
-      document.getElementById('fc-types-all').addEventListener('click', () => {
-        global.Theory.CHORD_TYPES.forEach(c => this.selectedTypes.add(c.id));
-        this.renderFilterGrids();
-        this.rebuildDeck();
-      });
       document.getElementById('fc-types-clear').addEventListener('click', () => {
-        this.selectedTypes.clear();
+        this.selectedType = null;
         this.renderFilterGrids();
         this.rebuildDeck();
       });
@@ -115,25 +105,26 @@
     renderFilterGrids() {
       const useSym = global.AppState.useSymbols;
 
-      // Keys Grid
+      // Keys Grid (Single-Select)
       const kGrid = document.getElementById('fc-keys-grid');
       kGrid.innerHTML = '';
       global.Theory.DISPLAY_KEYS.forEach((label, pc) => {
+        const isSelected = this.selectedKey === pc;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'chip' + (this.selectedKeys.has(pc) ? ' selected' : '');
+        b.className = 'chip' + (isSelected ? ' selected' : '');
         b.textContent = label;
         b.addEventListener('click', () => {
-          if (this.selectedKeys.has(pc)) this.selectedKeys.delete(pc);
-          else this.selectedKeys.add(pc);
+          this.selectedKey = isSelected ? null : pc;
           this.renderFilterGrids();
           this.rebuildDeck();
         });
         kGrid.appendChild(b);
       });
-      document.getElementById('fc-keys-count').textContent = `${this.selectedKeys.size} / 12`;
+      document.getElementById('fc-keys-count').textContent =
+        this.selectedKey !== null ? global.Theory.DISPLAY_KEYS[this.selectedKey] : 'None';
 
-      // Chord Types Grid (grouped)
+      // Chord Types Grid (Single-Select, grouped)
       const tGrid = document.getElementById('fc-types-grid');
       tGrid.innerHTML = '';
       let lastGroup = '';
@@ -145,20 +136,22 @@
           tGrid.appendChild(gLbl);
           lastGroup = c.group;
         }
+        const isSelected = this.selectedType === c.id;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'chip' + (this.selectedTypes.has(c.id) ? ' selected' : '');
+        b.className = 'chip' + (isSelected ? ' selected' : '');
         b.textContent = global.Theory.chipLabelForChord(c, useSym);
         b.title = c.name;
         b.addEventListener('click', () => {
-          if (this.selectedTypes.has(c.id)) this.selectedTypes.delete(c.id);
-          else this.selectedTypes.add(c.id);
+          this.selectedType = isSelected ? null : c.id;
           this.renderFilterGrids();
           this.rebuildDeck();
         });
         tGrid.appendChild(b);
       });
-      document.getElementById('fc-types-count').textContent = `${this.selectedTypes.size} / ${global.Theory.CHORD_TYPES.length}`;
+      const activeType = this.selectedType ? global.Theory.CHORD_BY_ID[this.selectedType] : null;
+      document.getElementById('fc-types-count').textContent =
+        activeType ? global.Theory.chipLabelForChord(activeType, useSym) : 'None';
 
       // Voicings Grid (Single-Select)
       const vGrid = document.getElementById('fc-voicings-grid');
@@ -187,10 +180,6 @@
       if (vId === 'inv2' && ivs.length >= 3) return (rootPc + ivs[2]) % 12;
       if (vId === 'inv3' && ivs.length >= 4) return (rootPc + ivs[3]) % 12;
       if (vId === 'slash') {
-        // Real Jazz Slash external bass (never duplicates 1st/2nd/3rd inversion):
-        // - Minor-3rd chords (e.g., Fm7 -> Fm7/Bb = Bb9sus4, Dm7 -> Dm7/G = G9sus4): use 4th (+5)
-        // - Sus2 chords (which already contain +2): use 4th (+5)
-        // - Major / Dominant / Sus4 / Aug chords (e.g., F -> F/G = G9sus4, C -> C/D): use 2nd (+2)
         const hasMinor3 = ivs.includes(3);
         const hasSus2 = ivs.includes(2);
         const offset = (hasMinor3 || hasSus2) ? 5 : 2;
@@ -207,24 +196,29 @@
       if (this.useReviewOnly) {
         this.deck = global.AppState.reviewPile.map(c => Object.assign({}, c));
       } else {
-        const keys = Array.from(this.selectedKeys);
-        const types = Array.from(this.selectedTypes);
-        const voicing = this.selectedVoicing || 'root';
         const list = [];
-        keys.forEach(k => {
-          types.forEach(t => {
-            const bassPc = this._bassForVoicing(k, t, voicing);
-            if (voicing !== 'root' && bassPc === null) return;
-            list.push({ rootPc: k, chordId: t, bassPc });
-          });
-        });
+        if (this.selectedKey !== null && this.selectedType !== null) {
+          const voicing = this.selectedVoicing || 'root';
+          const bassPc = this._bassForVoicing(this.selectedKey, this.selectedType, voicing);
+          if (voicing === 'root' || bassPc !== null) {
+            list.push({ rootPc: this.selectedKey, chordId: this.selectedType, bassPc });
+          }
+        }
         this.deck = list;
       }
 
       this.idx = 0;
       this.answerShown = false;
       this.userNotes.clear();
-      document.getElementById('fc-deck-counter').textContent = `Filter Matches: ${this.deck.length}`;
+      const counterEl = document.getElementById('fc-deck-counter');
+      if (this.useReviewOnly) {
+        counterEl.textContent = `Review Pile: ${this.deck.length}`;
+      } else if (this.deck.length) {
+        const c = this.deck[0];
+        counterEl.textContent = `Active: ${global.Theory.formatChordName(c.rootPc, c.chordId, c.bassPc, global.AppState.useSymbols)}`;
+      } else {
+        counterEl.textContent = 'No Chord Selected';
+      }
       this.setFeedback('', '');
       this.renderCard();
     },
@@ -252,13 +246,13 @@
       if (!this.deck.length) {
         if (this.useReviewOnly) {
           promptEl.textContent = 'Your Review Pile is empty';
-          subEl.textContent = 'Mark any flashcard with ☆ Mark for Review to practice it here.';
-        } else if (this.selectedKeys.size && this.selectedTypes.size && this.selectedVoicing === 'inv3') {
+          subEl.textContent = 'Mark any chord with ☆ Mark for Review to practice it here.';
+        } else if (this.selectedKey !== null && this.selectedType !== null && this.selectedVoicing === 'inv3') {
           promptEl.textContent = '3rd Inversion requires a 4-note chord';
-          subEl.textContent = 'Pick a 6th, 7th, 9th, or 13th chord (or switch voicing) to generate cards.';
+          subEl.textContent = 'Pick a 6th, 7th, 9th, or 13th chord (or switch voicing) to build this chord.';
         } else {
-          promptEl.textContent = 'Select at least 1 Key & 1 Chord Type above';
-          subEl.textContent = 'All filters start deselected so you practice only what you pick.';
+          promptEl.textContent = 'Select a Key & a Chord Type above';
+          subEl.textContent = 'Pick 1 Key and 1 Chord Type (tapping a new option automatically switches to it).';
         }
         revBtn.textContent = '☆ Mark for Review';
         this.piano.setNotes([], null, false);
@@ -284,7 +278,7 @@
           subEl.textContent = `Card ${this.idx + 1} of ${this.deck.length}  ·  ${noteNames}  ·  Formula: ${global.Theory.getFormula(card.chordId)}`;
         } else {
           promptEl.textContent = `Identify Chord (${this.idx + 1} / ${this.deck.length})`;
-          subEl.textContent = 'Look at the highlighted keys (or tap ▶ Play Chord), then click Show Answer.';
+          subEl.textContent = 'Look at the highlighted notes (or tap ▶ Play Chord), then click Show Answer.';
         }
       } else {
         promptEl.textContent = `Build: ${name}`;
@@ -295,7 +289,7 @@
         } else {
           const userArr = Array.from(this.userNotes).sort((a, b) => a - b);
           this.piano.setNotes(userArr, userArr.length ? userArr[0] : null, preferFlat, { mode: 'exact' });
-          subEl.textContent = `Card ${this.idx + 1} of ${this.deck.length}  ·  Tap keys on the piano, then click Check Answer.`;
+          subEl.textContent = `Card ${this.idx + 1} of ${this.deck.length}  ·  Tap notes on the instrument, then click Check Answer.`;
         }
       }
     },
@@ -311,7 +305,7 @@
     checkBuild() {
       if (!this.deck.length || this.direction !== 'chord_to_notes') return;
       if (!this.userNotes.size) {
-        this.setFeedback('Tap the keys for this chord first.', 'warn');
+        this.setFeedback('Tap the notes for this chord first.', 'warn');
         return;
       }
       const card = this.deck[this.idx];
@@ -325,11 +319,11 @@
         if (card.bassPc !== null && card.bassPc !== undefined && (userArr[0] % 12) !== card.bassPc) {
           this.setFeedback('Right chord tones, but check your lowest bass note!', 'warn');
         } else {
-          this.setFeedback('Correct! Stay here to replay or click Next Card ▶ when ready.', 'ok');
+          this.setFeedback('Correct! Stay here to replay or pick another chord when ready.', 'ok');
           global.PianoAudio.playNotes(userArr, { duration: 1.4 });
         }
       } else {
-        this.setFeedback('Not quite — adjust your keys or tap Show / Hide Answer to inspect.', 'err');
+        this.setFeedback('Not quite — adjust your notes or tap Show / Hide Answer to inspect.', 'err');
       }
     },
 
@@ -399,7 +393,7 @@
 
     addCurrentToMyDeck() {
       if (!this.deck.length) {
-        this.setFeedback('Select at least 1 Key & 1 Chord Type above first to create a chord.', 'warn');
+        this.setFeedback('Select a Key & a Chord Type above first to create a chord.', 'warn');
         return;
       }
       const card = this.deck[this.idx];
@@ -418,7 +412,7 @@
 
     refreshNotation() {
       this.renderFilterGrids();
-      this.renderCard();
+      this.rebuildDeck();
     }
   };
 

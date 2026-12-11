@@ -8,20 +8,24 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
+  <meta name="app-version" content="30">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=27">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=27">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=27">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=27">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=27">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=27">
-  <link rel="manifest" href="manifest.json?v=27">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=30">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=30">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=30">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=30">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=30">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=30">
+  <link rel="manifest" href="manifest.json?v=30">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="pwa-update-banner" class="pwa-update-banner" style="display:none;">
-    <span>✨ A new version of Music Master is ready.</span>
-    <button type="button" class="btn btn-sm btn-green" id="pwa-update-reload">Update Now</button>
+  <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" style="display:none;">
+    <span id="pwa-update-banner-text">✨ A new build of Music Master is available.</span>
+    <div class="pwa-update-actions">
+      <button type="button" class="btn btn-sm btn-green" id="pwa-update-reload">⬇ Update Now</button>
+      <button type="button" class="btn btn-sm pwa-update-dismiss" id="pwa-update-dismiss" aria-label="Dismiss update banner" title="Dismiss">✕</button>
+    </div>
   </div>
   <header class="app-header">
     <div class="brand-wrap">
@@ -29,7 +33,7 @@
       <div class="symbol-legend">° = Diminished · ø = Half-Dim (m7♭5) · + = Augmented · Δ = Major 7/9</div>
     </div>
     <div class="header-actions">
-      <button type="button" class="btn btn-green" id="btn-cof">🎯 Circle of Fifths Test</button>
+      <button type="button" class="btn btn-green" id="btn-cof">🎯 Circle of Fifths</button>
       <button type="button" class="btn" id="btn-settings" aria-label="Settings" title="Sound, Notation & Color Palette">⚙️ Settings</button>
     </div>
   </header>
@@ -119,34 +123,32 @@
     <section id="tab-flashcards" class="tab-panel">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Chord Builder Filters (Deselected by Default)</h2>
+          <h2 class="card-title">Chord Builder (Single Select)</h2>
           <div class="row-flex">
-            <span class="badge" id="fc-deck-counter">Filter Matches: 0</span>
+            <span class="badge" id="fc-deck-counter">No Chord Selected</span>
             <span class="badge" id="fc-active-deck-badge" title="Currently selected deck in 6. My Decks">Target Deck: Loading...</span>
             <button type="button" class="btn btn-sm" id="fc-review-only">★ Review Pile (0)</button>
           </div>
         </div>
 
-        <!-- Keys Grid -->
+        <!-- Keys Grid (Single-Select) -->
         <div class="filter-section">
           <div class="filter-head">
-            <div class="filter-label">12 Keys <span class="badge" id="fc-keys-count">0 / 12</span></div>
+            <div class="filter-label">Key (Single Select) <span class="badge" id="fc-keys-count">None</span></div>
             <div class="filter-controls">
-              <button type="button" class="btn btn-sm" id="fc-keys-all">Select All</button>
-              <button type="button" class="btn btn-sm" id="fc-keys-clear">Clear All</button>
+              <button type="button" class="btn btn-sm" id="fc-keys-clear">Clear</button>
               <button type="button" class="btn btn-sm" id="fc-keys-toggle">Hide Grid</button>
             </div>
           </div>
           <div id="fc-keys-grid" class="chip-grid"></div>
         </div>
 
-        <!-- Chord Types Grid -->
+        <!-- Chord Types Grid (Single-Select) -->
         <div class="filter-section">
           <div class="filter-head">
-            <div class="filter-label">26 Chord Types <span class="badge" id="fc-types-count">0 / 26</span></div>
+            <div class="filter-label">Chord Type (Single Select) <span class="badge" id="fc-types-count">None</span></div>
             <div class="filter-controls">
-              <button type="button" class="btn btn-sm" id="fc-types-all">Select All</button>
-              <button type="button" class="btn btn-sm" id="fc-types-clear">Clear All</button>
+              <button type="button" class="btn btn-sm" id="fc-types-clear">Clear</button>
               <button type="button" class="btn btn-sm" id="fc-types-toggle">Hide Grid</button>
             </div>
           </div>
@@ -187,7 +189,7 @@
         </div>
 
         <div class="stage-display">
-          <div class="big-chord" id="fc-prompt">Select at least 1 Key & 1 Chord Type above</div>
+          <div class="big-chord" id="fc-prompt">Select a Key & a Chord Type above</div>
           <div class="chord-sub" id="fc-sub"></div>
           <div class="feedback-banner" id="fc-feedback"></div>
         </div>
@@ -628,13 +630,13 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v27</footer>
+  <footer class="app-footer">Music Master · v30</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
     <div class="modal-box fullscreen">
       <div class="row-between" style="margin-bottom:12px;">
-        <h2 class="card-title">🎯 Circle of Fifths Key Signature Test</h2>
+        <h2 class="card-title">🎯 Circle of Fifths</h2>
         <div class="row-flex">
           <button type="button" class="btn btn-sm" id="cof-modal-popout">↗ Open in New Window</button>
           <button type="button" class="btn btn-sm btn-danger" id="cof-modal-close">✕ Close Window</button>
@@ -699,10 +701,13 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v27)</strong>
-            <div class="small muted" id="pwa-update-status">Offline-ready PWA for Android, iPhone &amp; iPad</div>
+            <strong>App Updates (v30)</strong>
+            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v30</div>
           </div>
-          <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
+            <button type="button" class="btn btn-sm btn-green" id="btn-settings-update-now" style="display:none;">⬇ Update Now</button>
+          </div>
         </div>
       </div>
 

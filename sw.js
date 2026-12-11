@@ -1,5 +1,5 @@
-/* Music Master Service Worker — v27 (Flat-Root, Android Chrome & Offline Ready) */
-const CACHE_NAME = 'music-master-cache-v27';
+/* Music Master Service Worker — v30 (Flat-Root, Android Chrome, Offline & Auto-Update Ready) */
+const CACHE_NAME = 'music-master-cache-v30';
 const PRECACHE_URLS = [
   './',
   './app.js',
@@ -65,6 +65,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Always bypass cache for live GitHub version-check probes
+  if (url.searchParams.has('update_check') || req.cache === 'no-store') {
+    event.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
+
   const isHtml = req.mode === 'navigate' ||
     (req.headers.get('accept') || '').includes('text/html') ||
     url.pathname.endsWith('.html') ||
@@ -86,7 +92,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: cache-first with network fallback & cache update
+  // Static assets: cache-first with network fallback & background cache refresh
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       const networkFetch = fetch(req).then((res) => {

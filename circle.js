@@ -85,6 +85,7 @@
       placed: [], // { slotIdx, letter, acc: 'sharp'|'flat', midi }
       selectedLetters: new Set(),
       showAnswer: false,
+      peek: false,
       mastered: new Set(),
       feedback: { msg: '', cls: '' }
     };
@@ -92,6 +93,22 @@
     function currentKeyData() {
       const base = WHEEL[state.wedgeIdx];
       return (base.alt && state.useAlt[state.wedgeIdx]) ? base.alt : base;
+    }
+
+    function accidentalsFor(kd) {
+      if (!kd || kd.type === 'none' || kd.count === 0) {
+        return { type: 'none', count: 0, shortBadge: '0', listText: 'None (0♯ / 0♭)', letters: [] };
+      }
+      const sym = kd.type === 'sharp' ? '♯' : '♭';
+      const order = kd.type === 'sharp' ? SHARP_ORDER : FLAT_ORDER;
+      const letters = order.slice(0, kd.count);
+      return {
+        type: kd.type,
+        count: kd.count,
+        shortBadge: `${kd.count}${sym}`,
+        listText: letters.map(l => l + sym).join(' '),
+        letters
+      };
     }
 
     function expectedAccidentals() {
@@ -164,8 +181,8 @@
     }
 
     function renderWheelSvg() {
-      const cx = 190, cy = 190;
-      let svg = `<svg viewBox="0 0 380 380" width="100%" style="max-width:370px;height:auto;display:block;margin:0 auto;">`;
+      const cx = 212, cy = 212;
+      let svg = `<svg viewBox="0 0 424 424" width="100%" style="max-width:400px;height:auto;display:block;margin:0 auto;">`;
       for (let i = 0; i < 12; i++) {
         const a1 = i * 30 - 15;
         const a2 = i * 30 + 15;
@@ -190,12 +207,55 @@
         svg += `<text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="15" font-weight="800" fill="${majTxt}" style="pointer-events:none">${kd.maj}${majDone}</text>`;
         svg += `<path data-wedge="${i}" data-ring="minor" d="${pIn}" fill="${minFill}" stroke="#334155" stroke-width="1.6" style="cursor:pointer"/>`;
         svg += `<text x="${nx}" y="${ny + 4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${minTxt}" style="pointer-events:none">${kd.min}${minDone}</text>`;
+
+        if (state.peek) {
+          const acc = accidentalsFor(kd);
+          const [px, py] = polar(cx, cy, 195, i * 30);
+          const badgeFill = acc.type === 'sharp' ? '#0284c7' : (acc.type === 'flat' ? '#b45309' : '#334155');
+          svg += `<circle cx="${px}" cy="${py}" r="14" fill="${badgeFill}" stroke="#e2e8f0" stroke-width="1" style="pointer-events:none"/>`;
+          svg += `<text x="${px}" y="${py + 4}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" style="pointer-events:none">${acc.shortBadge}</text>`;
+        }
       }
+      const curAcc = accidentalsFor(currentKeyData());
       svg += `<circle cx="${cx}" cy="${cy}" r="54" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>`;
-      svg += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="#22c55e">${currentKeyData()[state.ring === 'major' ? 'maj' : 'min']}</text>`;
-      svg += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="10" fill="#94a3b8">${state.ring.toUpperCase()}</text>`;
+      svg += `<text x="${cx}" y="${cy - (state.peek ? 10 : 4)}" text-anchor="middle" font-size="13" font-weight="800" fill="#22c55e">${currentKeyData()[state.ring === 'major' ? 'maj' : 'min']}</text>`;
+      svg += `<text x="${cx}" y="${cy + (state.peek ? 6 : 14)}" text-anchor="middle" font-size="10" fill="#94a3b8">${state.ring.toUpperCase()}</text>`;
+      if (state.peek) {
+        svg += `<text x="${cx}" y="${cy + 23}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fbbf24">${curAcc.shortBadge === '0' ? '0 ♯/♭' : curAcc.shortBadge}</text>`;
+      }
       svg += `</svg>`;
       return svg;
+    }
+
+    function renderPeekTable() {
+      if (!state.peek) return '';
+      const rows = WHEEL.map((base, idx) => {
+        const kd = (base.alt && state.useAlt[idx]) ? base.alt : base;
+        const acc = accidentalsFor(kd);
+        const isActive = state.wedgeIdx === idx;
+        let altLine = '';
+        if (base.alt) {
+          const other = state.useAlt[idx] ? base : base.alt;
+          const oAcc = accidentalsFor(other);
+          altLine = `<div class="cof-peek-alt">Enharmonic: ${other.maj} / ${other.min} · ${oAcc.shortBadge} (${oAcc.listText})</div>`;
+        }
+        return `
+          <div class="cof-peek-row${isActive ? ' active' : ''}" data-peek-wedge="${idx}">
+            <div class="cof-peek-key"><strong>${kd.maj}</strong> <span class="muted">/ ${kd.min}</span></div>
+            <span class="cof-peek-count ${acc.type}">${acc.shortBadge === '0' ? '0' : acc.shortBadge}</span>
+            <div class="cof-peek-notes">${acc.listText}${altLine}</div>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="cof-peek-panel">
+          <div class="cof-peek-head">
+            <span>👁 All Keys &amp; Accidentals (Tap any row to select)</span>
+            <span class="small muted">Order: ♯ F-C-G-D-A-E-B · ♭ B-E-A-D-G-C-F</span>
+          </div>
+          <div class="cof-peek-list">${rows}</div>
+        </div>
+      `;
     }
 
     function renderScoreSvg() {
@@ -281,8 +341,11 @@
         <div class="cof-layout">
           <div class="cof-wheel-wrap">
             <div class="row-between" style="margin-bottom:8px;">
-              <strong>Circle of Fifths (Hidden Counts)</strong>
-              <span class="badge">${state.mastered.size} / 24 mastered</span>
+              <strong>${state.peek ? 'Circle of Fifths (Peeking)' : 'Circle of Fifths'}</strong>
+              <div class="row-flex" style="gap:6px;">
+                <button type="button" class="btn btn-sm ${state.peek ? 'btn-amber' : ''}" id="cof-peek" title="Show or hide all keys and their sharps/flats">${state.peek ? '👁 Peek: ON' : '👁 Peek'}</button>
+                <span class="badge">${state.mastered.size} / 24 mastered</span>
+              </div>
             </div>
             <div id="cof-wheel-box">${renderWheelSvg()}</div>
             <div class="row-flex" style="justify-content:center;margin-top:10px;">
@@ -295,6 +358,7 @@
               <button type="button" class="btn btn-sm ${state.ring === 'minor' ? 'btn-green' : ''}" id="cof-ring-min">Minor Ring</button>
               ${hasAlt ? `<button type="button" class="btn btn-sm btn-amber" id="cof-enharmonic">Toggle Enharmonic (${WHEEL[state.wedgeIdx].maj}/${WHEEL[state.wedgeIdx].alt.maj})</button>` : ''}
             </div>
+            ${renderPeekTable()}
           </div>
 
           <div class="cof-score-panel">
@@ -356,6 +420,16 @@
       rootEl.querySelectorAll('[data-wedge]').forEach(el => {
         el.addEventListener('click', () => {
           selectWedge(Number(el.getAttribute('data-wedge')), el.getAttribute('data-ring'));
+        });
+      });
+
+      rootEl.querySelector('#cof-peek').addEventListener('click', () => {
+        state.peek = !state.peek;
+        render();
+      });
+      rootEl.querySelectorAll('[data-peek-wedge]').forEach(el => {
+        el.addEventListener('click', () => {
+          selectWedge(Number(el.getAttribute('data-peek-wedge')));
         });
       });
 
