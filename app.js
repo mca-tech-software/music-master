@@ -4,19 +4,115 @@
 
   const STORAGE_KEY = 'piano_chord_master_v5';
 
-  function showDiagnostic(msg) {
+  const diagnosticEntries = [];
+
+  function buildDiagnosticReport() {
+    const verMeta = document.querySelector('meta[name="app-version"]');
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v41';
+    const activeTabBtn = document.querySelector('.tab-btn.active');
+    const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
+    const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
+    const lines = [
+      `Music Master Diagnostic Report (${ver})`,
+      `Active Tab: ${activeTab} | Instrument: ${inst}`,
+      `Time: ${new Date().toISOString()}`,
+      `Device: ${navigator.userAgent}`,
+      '---'
+    ];
+    diagnosticEntries.forEach((entry, idx) => {
+      lines.push(`[${idx + 1}] ${entry.summary}`);
+      if (entry.stack) lines.push(entry.stack);
+    });
+    return lines.join('\n');
+  }
+
+  function copyTextReliable(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    return new Promise((resolve, reject) => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) resolve();
+        else reject(new Error('Copy failed'));
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function showDiagnostic(msg, stack) {
+    const summary = String(msg || 'Unknown error');
+    const cleanStack = stack ? String(stack).trim().slice(0, 800) : '';
+    if (!diagnosticEntries.length || diagnosticEntries[0].summary !== summary) {
+      diagnosticEntries.unshift({ summary, stack: cleanStack });
+      if (diagnosticEntries.length > 5) diagnosticEntries.pop();
+    }
+
     let bar = document.getElementById('pcm-error-bar');
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'pcm-error-bar';
-      bar.style.cssText = 'background:#7f1d1d;color:#fecaca;padding:10px 16px;font-size:0.86rem;font-weight:700;border-bottom:1px solid #ef4444;';
+      bar.className = 'pcm-error-bar';
+      bar.innerHTML = `
+        <div class="pcm-error-text" id="pcm-error-text"></div>
+        <div class="pcm-error-actions">
+          <button type="button" class="btn btn-sm pcm-error-copy" id="pcm-error-copy">📋 Copy Error</button>
+          <button type="button" class="btn btn-sm pcm-error-close" id="pcm-error-close" aria-label="Dismiss error" title="Dismiss">✕</button>
+        </div>
+      `;
       document.body.prepend(bar);
+
+      const copyBtn = bar.querySelector('#pcm-error-copy');
+      copyBtn.addEventListener('click', () => {
+        const report = buildDiagnosticReport();
+        copyTextReliable(report).then(() => {
+          copyBtn.textContent = '✔ Copied!';
+          setTimeout(() => { copyBtn.textContent = '📋 Copy Error'; }, 2000);
+        }).catch(() => {
+          window.prompt('Copy this diagnostic report:', report);
+        });
+      });
+
+      const closeBtn = bar.querySelector('#pcm-error-close');
+      closeBtn.addEventListener('click', () => {
+        bar.style.display = 'none';
+      });
     }
-    bar.textContent = 'Diagnostic: ' + msg;
+
+    bar.style.display = 'flex';
+    const txtEl = bar.querySelector('#pcm-error-text');
+    if (txtEl) {
+      const countTag = diagnosticEntries.length > 1 ? ` (+${diagnosticEntries.length - 1} more)` : '';
+      txtEl.textContent = 'Diagnostic: ' + summary + countTag;
+    }
   }
 
   global.addEventListener('error', (e) => {
-    showDiagnostic(`${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`);
+    const file = (e.filename || '').split('/').pop();
+    const loc = file ? `${file}:${e.lineno}${e.colno ? ':' + e.colno : ''}` : `line ${e.lineno || '?'}`;
+    const stack = (e.error && e.error.stack) ? e.error.stack : '';
+    showDiagnostic(`${e.message} (${loc})`, stack);
+  });
+
+  global.addEventListener('unhandledrejection', (e) => {
+    const reason = e && e.reason;
+    const msg = reason && reason.message ? reason.message : String(reason || 'Unhandled promise rejection');
+    const stack = (reason && reason.stack) ? reason.stack : '';
+    showDiagnostic(`Async Error: ${msg}`, stack);
   });
 
   function defaultDecks() {
@@ -419,7 +515,7 @@
       try {
         if (mod && typeof mod.init === 'function') mod.init();
       } catch (err) {
-        showDiagnostic(`${name} failed to initialize: ${err.message}`);
+        showDiagnostic(`${name} failed to initialize: ${err.message}`, err && err.stack);
       }
     });
 
@@ -429,7 +525,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 40) : 40;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 41) : 41;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

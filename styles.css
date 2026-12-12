@@ -1735,3 +1735,51 @@ body.is-dragging-card {
   background: var(--accent);
   transition: width 0.1s linear, background-color 0.2s ease;
 }
+
+/* Diagnostic Error Bar with Copy Button (v41) */
+.pcm-error-bar {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: #7f1d1d;
+  color: #fecaca;
+  padding: 9px 14px;
+  padding-top: calc(9px + env(safe-area-inset-top, 0px));
+  font-size: 0.84rem;
+  font-weight: 700;
+  border-bottom: 2px solid #ef4444;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.pcm-error-text {
+  flex: 1;
+  min-width: 200px;
+  user-select: text;
+  -webkit-user-select: text;
+  word-break: break-word;
+}
+.pcm-error-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.pcm-error-copy {
+  background: #991b1b;
+  border-color: #fca5a5;
+  color: #fff;
+}
+.pcm-error-copy:hover {
+  background: #b91c1c;
+}
+.pcm-error-close {
+  background: rgba(0, 0, 0, 0.28);
+  border-color: rgba(254, 202, 202, 0.4);
+  color: #fecaca;
+  min-width: 30px;
+  padding: 4px 8px;
+}

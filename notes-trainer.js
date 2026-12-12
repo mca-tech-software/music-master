@@ -101,7 +101,8 @@
     pendingNextOnPause: false,
     rangeId: 'full',          // 'full' | 'treble' | 'bass' | 'ledger' | 'guitar'
     includeAccidentals: false,
-    exactOctave: false,       // OFF (unengaged) = any octave of right note name is correct; ON (filled) = exact octave required
+    exactOctave: false,
+    showCGuides: true,       // OFF (unengaged) = any octave of right note name is correct; ON (filled) = exact octave required
     waitForAnswer: false,     // ON = wait indefinitely for answer; OFF = wait noteTimeSec (1s..60s) per note
     noteTimeSec: 60,          // 1..120 seconds (starts at 1 min; +/- steps by 15s; slider adjusts in between)
     currentNote: null,        // { midi, clef, preferFlat } or null when blank
@@ -215,6 +216,15 @@
         this.syncOptionButtons();
       });
 
+      const cGuidesBtn = document.getElementById('nt-c-guides');
+      if (cGuidesBtn) {
+        cGuidesBtn.addEventListener('click', () => {
+          this.showCGuides = !this.showCGuides;
+          this.syncOptionButtons();
+          this.renderStaff();
+        });
+      }
+
       const applyNoteTime = (nextSec) => {
         const val = Math.max(1, Math.min(120, Math.round(Number(nextSec) || 60)));
         this.noteTimeSec = val;
@@ -288,6 +298,12 @@
       if (octBtn) {
         octBtn.classList.toggle('active-pill', this.exactOctave);
         octBtn.textContent = this.exactOctave ? 'Exact Octave: ON' : 'Exact Octave: OFF';
+      }
+
+      const cGuidesBtn = document.getElementById('nt-c-guides');
+      if (cGuidesBtn) {
+        cGuidesBtn.classList.toggle('active-pill', this.showCGuides);
+        cGuidesBtn.textContent = this.showCGuides ? 'C1–C7 Guides: ON' : 'C1–C7 Guides: OFF';
       }
 
       const waitBtn = document.getElementById('nt-wait-btn');
@@ -649,6 +665,9 @@
       const stepPx = 5.2;
       const trebleBottomY = 124; // E4 (step 30) -> F5 (38)=82.4, C7 (49)=25.2, C4 (28)=134.4
       const bassBottomY   = 224; // G2 (step 18) -> A3 (26)=182.4, C4 (28)=172.0, C1 (7)=281.2
+      const leftBarX = 42;
+      const rightBarX = this.showCGuides ? 474 : (W - 22);
+      const nx = this.showCGuides ? 268 : 286;
 
       const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
       const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
@@ -656,26 +675,68 @@
       let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:540px;height:auto;display:block;margin:0 auto;">`;
 
       const topLineY = trebleBottomY - 8 * stepPx;
-      s += `<line x1="42" y1="${topLineY}" x2="42" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.6"/>`;
-      s += `<line x1="${W - 22}" y1="${topLineY}" x2="${W - 22}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2"/>`;
+      s += `<line x1="${leftBarX}" y1="${topLineY}" x2="${leftBarX}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.6"/>`;
+      s += `<line x1="${rightBarX}" y1="${topLineY}" x2="${rightBarX}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2"/>`;
 
       for (let i = 0; i < 5; i++) {
         const y = trebleBottomY - i * (stepPx * 2);
-        s += `<line x1="42" y1="${y}" x2="${W - 22}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
+        s += `<line x1="${leftBarX}" y1="${y}" x2="${rightBarX}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
       }
       for (let i = 0; i < 5; i++) {
         const y = bassBottomY - i * (stepPx * 2);
-        s += `<line x1="42" y1="${y}" x2="${W - 22}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
+        s += `<line x1="${leftBarX}" y1="${y}" x2="${rightBarX}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
       }
 
       s += `<text x="52" y="${trebleBottomY - 5}" font-size="50" fill="#0f172a" font-family="serif">𝄞</text>`;
       s += `<text x="52" y="${bassBottomY - 11}" font-size="40" fill="#0f172a" font-family="serif">𝄢</text>`;
 
+      // C1–C7 Octave Reference Indicators next to the staff & off-staff ledger zones
+      if (this.showCGuides) {
+        const c4Y = this.currentNote
+          ? (this.currentNote.clef === 'bass' ? yForBass(28) : yForTreble(28))
+          : Math.round((yForTreble(28) + yForBass(28)) / 2);
+
+        const cMarkers = [
+          { label: 'C7', y: yForTreble(49), offStaff: true,  clef: 'treble' },
+          { label: 'C6', y: yForTreble(42), offStaff: true,  clef: 'treble' },
+          { label: 'C5', y: yForTreble(35), offStaff: false, clef: 'treble' },
+          { label: 'C4', y: c4Y,            offStaff: true,  clef: 'mid'    },
+          { label: 'C3', y: yForBass(21),   offStaff: false, clef: 'bass'   },
+          { label: 'C2', y: yForBass(14),   offStaff: true,  clef: 'bass'   },
+          { label: 'C1', y: yForBass(7),    offStaff: true,  clef: 'bass'   }
+        ];
+
+        const noteY = this.currentNote
+          ? (this.currentNote.clef === 'treble'
+              ? yForTreble(midiToStaffPos(this.currentNote.midi, this.currentNote.preferFlat).step)
+              : yForBass(midiToStaffPos(this.currentNote.midi, this.currentNote.preferFlat).step))
+          : null;
+
+        cMarkers.forEach((m) => {
+          const isNear = noteY !== null && Math.abs(noteY - m.y) <= (stepPx * 4.5);
+          const strokeCol = isNear ? '#0284c7' : '#94a3b8';
+          const pillFill  = isNear ? '#0284c7' : (m.offStaff ? '#e2e8f0' : '#f1f5f9');
+          const pillStroke = isNear ? '#0369a1' : '#94a3b8';
+          const textCol   = isNear ? '#ffffff' : '#334155';
+
+          if (m.offStaff) {
+            // Subtle dotted reference line from note column across to the C label
+            s += `<line x1="${nx + 24}" y1="${m.y}" x2="${rightBarX + 8}" y2="${m.y}" stroke="${strokeCol}" stroke-width="${isNear ? '1.3' : '1'}" stroke-dasharray="3 4" opacity="${isNear ? '0.85' : '0.55'}"/>`;
+          } else {
+            // Short tick right beside the barline for in-staff C5 and C3
+            s += `<line x1="${rightBarX}" y1="${m.y}" x2="${rightBarX + 8}" y2="${m.y}" stroke="${strokeCol}" stroke-width="1.3"/>`;
+          }
+
+          // Rounded octave indicator badge (C1..C7)
+          s += `<rect x="${rightBarX + 9}" y="${m.y - 8.5}" width="32" height="17" rx="5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="1"/>`;
+          s += `<text x="${rightBarX + 25}" y="${m.y + 3.8}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${textCol}">${m.label}</text>`;
+        });
+      }
+
       if (this.currentNote) {
         const { midi, clef, preferFlat } = this.currentNote;
         const pos = midiToStaffPos(midi, preferFlat);
         const y = clef === 'treble' ? yForTreble(pos.step) : yForBass(pos.step);
-        const nx = 286;
         const color = this.noteState === 'wrong' ? '#dc2626' : '#0284c7';
 
         const minLine = clef === 'treble' ? 30 : 18;
@@ -705,7 +766,7 @@
           s += `<line x1="${nx + 7.5}" y1="${y - 2}" x2="${nx + 7.5}" y2="${y - 34}" stroke="#0f172a" stroke-width="1.9"/>`;
         }
       } else if (!this.running) {
-        s += `<text x="290" y="158" text-anchor="middle" font-size="13.5" font-weight="700" fill="#64748b">Blank Grand Staff (C1–C7) — Tap ▶ Start Trainer to begin</text>`;
+        s += `<text x="${nx}" y="158" text-anchor="middle" font-size="13.5" font-weight="700" fill="#64748b">Blank Grand Staff (C1–C7) — Tap ▶ Start Trainer to begin</text>`;
       }
 
       s += '</svg>';
