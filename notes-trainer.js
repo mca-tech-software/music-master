@@ -96,6 +96,9 @@
 
   const NotesTrainerModule = {
     running: false,
+    paused: false,
+    remainingMsOnPause: null,
+    pendingNextOnPause: false,
     rangeId: 'full',          // 'full' | 'treble' | 'bass' | 'ledger' | 'guitar'
     includeAccidentals: false,
     exactOctave: false,       // OFF (unengaged) = any octave of right note name is correct; ON (filled) = exact octave required
@@ -151,10 +154,25 @@
         else this.start();
       });
 
+      const pauseBtn = document.getElementById('nt-pause-resume');
+      if (pauseBtn) {
+        pauseBtn.addEventListener('click', () => {
+          if (!this.running) return;
+          if (this.paused) this.resume();
+          else this.pause();
+        });
+      }
+
       document.getElementById('nt-skip').addEventListener('click', () => {
         if (!this.running) {
           this.start();
           return;
+        }
+        if (this.paused) {
+          this.paused = false;
+          this.remainingMsOnPause = null;
+          this.pendingNextOnPause = false;
+          this._syncPauseBtn();
         }
         this._clearTimers();
         this.spawnNextNote();
@@ -170,7 +188,14 @@
 
       document.getElementById('nt-range').addEventListener('change', (e) => {
         this.rangeId = e.target.value;
+        this._ensureKeyboardCoversPool();
         if (this.running) {
+          if (this.paused) {
+            this.paused = false;
+            this.remainingMsOnPause = null;
+            this.pendingNextOnPause = false;
+            this._syncPauseBtn();
+          }
           this._clearTimers();
           this.spawnNextNote();
         }
@@ -196,16 +221,20 @@
           this.waitForAnswer = false;
         }
         this.syncOptionButtons();
-        if (this.running && this.currentNote) {
+        if (this.running && !this.paused && this.currentNote) {
           this.armNoteTimeout();
+        } else if (this.running && this.paused && this.currentNote) {
+          this.remainingMsOnPause = this.waitForAnswer ? null : (this.noteTimeSec * 1000);
         }
       });
 
       document.getElementById('nt-wait-btn').addEventListener('click', () => {
         this.waitForAnswer = !this.waitForAnswer;
         this.syncOptionButtons();
-        if (this.running && this.currentNote) {
+        if (this.running && !this.paused && this.currentNote) {
           this.armNoteTimeout();
+        } else if (this.running && this.paused && this.currentNote) {
+          this.remainingMsOnPause = this.waitForAnswer ? null : (this.noteTimeSec * 1000);
         }
       });
 
@@ -302,26 +331,100 @@
       return pool.length ? pool : [60];
     },
 
+    _ensureKeyboardCoversPool() {
+      if (!this.piano || typeof this.piano.ensureMidiVisible !== 'function') return;
+      const pool = this.getCandidatePool();
+      if (pool.length) {
+        this.piano.ensureMidiVisible([pool[0], pool[pool.length - 1]], true);
+      }
+    },
+
+    _syncPauseBtn() {
+      const pauseBtn = document.getElementById('nt-pause-resume');
+      if (!pauseBtn) return;
+      if (!this.running) {
+        pauseBtn.style.display = 'none';
+        pauseBtn.textContent = '⏸ Pause';
+        pauseBtn.classList.add('btn-amber');
+        pauseBtn.classList.remove('btn-green');
+        return;
+      }
+      pauseBtn.style.display = '';
+      if (this.paused) {
+        pauseBtn.textContent = '▶ Resume';
+        pauseBtn.classList.remove('btn-amber');
+        pauseBtn.classList.add('btn-green');
+      } else {
+        pauseBtn.textContent = '⏸ Pause';
+        pauseBtn.classList.add('btn-amber');
+        pauseBtn.classList.remove('btn-green');
+      }
+    },
+
     start() {
       this.running = true;
+      this.paused = false;
+      this.remainingMsOnPause = null;
+      this.pendingNextOnPause = false;
       this._clearTimers();
 
       const btn = document.getElementById('nt-start-stop');
       btn.textContent = '■ Stop Trainer';
       btn.classList.remove('btn-green');
       btn.classList.add('btn-danger');
+      this._syncPauseBtn();
 
+      this._ensureKeyboardCoversPool();
       this.setFeedback('Watch the Grand Staff — tap the matching key or fret!', '');
       this.piano.setNotes([], null, false, { mode: 'exact' });
       this.spawnNextNote();
     },
 
+    pause() {
+      if (!this.running || this.paused) return;
+      this.paused = true;
+      if (this.currentNote && !this.waitForAnswer && this.noteDeadline > 0) {
+        this.remainingMsOnPause = Math.max(250, this.noteDeadline - performance.now());
+      } else {
+        this.remainingMsOnPause = null;
+      }
+      this.pendingNextOnPause = !this.currentNote;
+      this._clearTimers();
+      this._syncPauseBtn();
+      this.setFeedback('⏸ Paused — tap ▶ Resume to continue.', 'warn');
+    },
+
+    resume() {
+      if (!this.running || !this.paused) return;
+      this.paused = false;
+      const rem = this.remainingMsOnPause;
+      const needNext = this.pendingNextOnPause || !this.currentNote;
+      this.remainingMsOnPause = null;
+      this.pendingNextOnPause = false;
+      this._syncPauseBtn();
+
+      if (needNext) {
+        this.setFeedback('Resumed — watch the Grand Staff!', '');
+        this.spawnNextNote();
+      } else {
+        this.setFeedback('Resumed — tap the matching key or fret!', '');
+        if (this.piano && typeof this.piano.ensureMidiVisible === 'function') {
+          this.piano.ensureMidiVisible(this.currentNote.midi, true);
+        }
+        this.armNoteTimeout(rem);
+      }
+    },
+
     stop() {
       this.running = false;
+      this.paused = false;
+      this.remainingMsOnPause = null;
+      this.pendingNextOnPause = false;
       this._clearTimers();
       this.currentNote = null;
       this.noteState = 'idle';
       this._updateCountdownUI(null);
+      this._syncPauseBtn();
 
       const btn = document.getElementById('nt-start-stop');
       if (btn) {
@@ -361,30 +464,35 @@
       const preferFlat = !NATURAL_PCS.has(midi % 12) ? (Math.random() < 0.5) : false;
       this.currentNote = { midi, clef, preferFlat };
       this.noteState = 'active';
-      if (this.piano) this.piano.setNotes([], null, preferFlat, { mode: 'exact' });
+      if (this.piano) {
+        if (typeof this.piano.ensureMidiVisible === 'function') {
+          this.piano.ensureMidiVisible(midi, false);
+        }
+        this.piano.setNotes([], null, preferFlat, { mode: 'exact' });
+      }
       this.renderStaff();
       this.armNoteTimeout();
     },
 
-    armNoteTimeout() {
+    armNoteTimeout(customMs) {
       clearTimeout(this.timeoutTimer);
       clearInterval(this.countdownInterval);
       this.timeoutTimer = null;
       this.countdownInterval = null;
 
-      if (!this.running || !this.currentNote || this.waitForAnswer) {
-        this._updateCountdownUI(null);
+      if (!this.running || this.paused || !this.currentNote || this.waitForAnswer) {
+        if (!this.paused) this._updateCountdownUI(null);
         return;
       }
 
-      const totalMs = this.noteTimeSec * 1000;
-      this.noteDeadline = performance.now() + totalMs;
-      this._updateCountdownUI(totalMs);
+      const durMs = (typeof customMs === 'number' && customMs > 0) ? customMs : (this.noteTimeSec * 1000);
+      this.noteDeadline = performance.now() + durMs;
+      this._updateCountdownUI(durMs);
 
       this.countdownInterval = setInterval(() => {
-        if (!this.running || !this.currentNote || this.waitForAnswer) {
+        if (!this.running || this.paused || !this.currentNote || this.waitForAnswer) {
           clearInterval(this.countdownInterval);
-          this._updateCountdownUI(null);
+          if (!this.paused) this._updateCountdownUI(null);
           return;
         }
         const rem = Math.max(0, this.noteDeadline - performance.now());
@@ -394,7 +502,7 @@
       this.timeoutTimer = setTimeout(() => {
         clearInterval(this.countdownInterval);
         this._updateCountdownUI(null);
-        if (!this.running || !this.currentNote || this.waitForAnswer) return;
+        if (!this.running || this.paused || !this.currentNote || this.waitForAnswer) return;
 
         const missedName = global.Theory.midiToName(this.currentNote.midi, this.currentNote.preferFlat);
         this.wrongCount++;
@@ -425,7 +533,7 @@
     },
 
     handlePlayedMidi(playedMidi, source) {
-      if (!this.running || !this.currentNote || this.noteState === 'correct') return;
+      if (!this.running || this.paused || !this.currentNote || this.noteState === 'correct') return;
 
       const target = this.currentNote;
       const targetName = this.exactOctave
@@ -695,7 +803,7 @@
         lvlTxt.textContent = rms >= threshold ? 'Listening ✔' : 'Quiet';
       }
 
-      if (this.running && this.currentNote && this.noteState !== 'correct') {
+      if (this.running && !this.paused && this.currentNote && this.noteState !== 'correct') {
         const freq = detectPitchYin(activeBuf, this.micCtx.sampleRate, rms, threshold);
         if (freq > 0) {
           const detectedMidi = Math.round(69 + 12 * Math.log2(freq / 440));

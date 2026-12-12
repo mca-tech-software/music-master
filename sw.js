@@ -1,5 +1,5 @@
-/* Music Master Service Worker — v36 (Flat-Root, Offline & Strictly Opt-In Updates) */
-const CACHE_NAME = 'music-master-cache-v36';
+/* Music Master Service Worker — v37 (Flat-Root, Offline & Strictly Opt-In Updates) */
+const CACHE_NAME = 'music-master-cache-v37';
 const PRECACHE_URLS = [
   './',
   './app.js',
@@ -31,7 +31,7 @@ const PRECACHE_URLS = [
 ];
 
 self.addEventListener('install', (event) => {
-  // Precache v36 without calling skipWaiting() so running apps NEVER auto-upgrade without user consent.
+  // Precache v37 without calling skipWaiting() so running apps NEVER auto-upgrade without user consent.
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(PRECACHE_URLS))

@@ -319,12 +319,42 @@
 
       const all = [...this.activeNotes, ...this.bassNotes];
       if (all.length) {
-        const minOct = Math.max(1, Math.floor(Math.min(...all) / 12) - 1);
-        const maxOct = Math.min(6, Math.floor(Math.max(...all) / 12) - 1);
-        if (minOct < this.lowOct) this.lowOct = minOct;
-        if (maxOct > this.highOct) this.highOct = maxOct;
+        this.ensureMidiVisible(all, false);
       }
       this.render();
+    }
+
+    ensureMidiVisible(midiInput, shouldRender) {
+      const list = Array.isArray(midiInput) ? midiInput : [midiInput];
+      const valid = list.filter(m => typeof m === 'number' && !Number.isNaN(m));
+      if (!valid.length) return false;
+
+      let changed = false;
+      const minMidi = Math.min(...valid);
+      const maxMidi = Math.max(...valid);
+
+      const startMidi = (this.lowOct + 1) * 12;
+      const endMidi = (this.highOct + 2) * 12; // includes top C of highOct + 1
+
+      if (minMidi < startMidi) {
+        const nextLow = Math.max(1, Math.floor(minMidi / 12) - 1);
+        if (nextLow < this.lowOct) {
+          this.lowOct = nextLow;
+          changed = true;
+        }
+      }
+      if (maxMidi > endMidi) {
+        const nextHigh = Math.min(6, Math.floor((maxMidi - 1) / 12) - 1);
+        if (nextHigh > this.highOct) {
+          this.highOct = nextHigh;
+          changed = true;
+        }
+      }
+
+      if (changed && shouldRender !== false) {
+        this.render();
+      }
+      return changed;
     }
 
     render() {
