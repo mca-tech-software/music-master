@@ -16,9 +16,29 @@
     return { step: oct * 7 + stepInOct, acc };
   }
 
+  const MIC_SENS_THRESHOLDS = [0.028, 0.022, 0.017, 0.012, 0.008, 0.0055, 0.0038, 0.0025, 0.0016, 0.0010];
+
+  function getMicRmsThreshold() {
+    const lvl = (global.AppState && typeof global.AppState.notesMicSensitivity === 'number')
+      ? Math.max(1, Math.min(10, Math.round(global.AppState.notesMicSensitivity)))
+      : 5;
+    return MIC_SENS_THRESHOLDS[lvl - 1];
+  }
+
   function formatDuration(sec) {
-    const s = Math.max(1, Math.min(60, Math.round(Number(sec) || 15)));
-    return s === 60 ? '1 min (60s)' : `${s}s`;
+    const s = Math.max(1, Math.min(120, Math.round(Number(sec) || 15)));
+    if (s < 60) return `${s}s`;
+    if (s === 60) return '1 min (60s)';
+    if (s === 120) return '2 min (120s)';
+    return `1m ${s - 60}s`;
+  }
+
+  function formatCountdown(secsLeft) {
+    const s = Math.max(0, Math.ceil(secsLeft));
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}:${String(rem).padStart(2, '0')}`;
   }
 
   function computeRms(buf) {
@@ -28,8 +48,8 @@
   }
 
   // YIN Pitch Detection for optional real piano / guitar Live Mic input
-  function detectPitchYin(buf, sampleRate, rms) {
-    if (rms < 0.008) return -1;
+  function detectPitchYin(buf, sampleRate, rms, rmsThreshold) {
+    if (rms < (rmsThreshold || 0.008)) return -1;
     const half = Math.floor(buf.length / 2);
     const minLag = Math.max(16, Math.floor(sampleRate / 1200));
     const maxLag = Math.min(half - 2, Math.ceil(sampleRate / 62));
@@ -169,7 +189,7 @@
 
       const speedSlider = document.getElementById('nt-speed');
       speedSlider.addEventListener('input', (e) => {
-        const val = Math.max(1, Math.min(60, Math.round(Number(e.target.value) || 15)));
+        const val = Math.max(1, Math.min(120, Math.round(Number(e.target.value) || 15)));
         this.noteTimeSec = val;
         // Moving the time slider automatically switches off Wait For Answer so the chosen time applies right away
         if (this.waitForAnswer) {
@@ -251,7 +271,7 @@
       fill.style.width = `${pct.toFixed(1)}%`;
       fill.style.background = pct < 25 ? '#ef4444' : (pct < 50 ? '#f59e0b' : 'var(--accent)');
       const secsLeft = Math.max(0, Math.ceil(remainingMs / 1000));
-      badge.textContent = `⏱ ${secsLeft}s left`;
+      badge.textContent = `⏱ ${formatCountdown(secsLeft)} left`;
       badge.style.display = 'inline-block';
     },
 
@@ -607,6 +627,8 @@
           btn.classList.add('btn-danger');
           btn.classList.remove('btn-primary');
         }
+        const lvlRow = document.getElementById('nt-mic-level-row');
+        if (lvlRow) lvlRow.style.display = 'flex';
         this.setFeedback('Live Mic active — play a note on your piano or guitar!', 'ok');
         this._micLoop();
       } catch (err) {
@@ -636,6 +658,10 @@
         btn.textContent = '🎤 Live Mic: OFF';
         btn.classList.remove('btn-danger');
       }
+      const lvlRow = document.getElementById('nt-mic-level-row');
+      if (lvlRow) lvlRow.style.display = 'none';
+      const fill = document.getElementById('nt-mic-level-fill');
+      if (fill) fill.style.width = '0%';
     },
 
     _micLoop() {
@@ -660,8 +686,17 @@
         }
       }
 
+      const threshold = getMicRmsThreshold();
+      const lvlFill = document.getElementById('nt-mic-level-fill');
+      const lvlTxt = document.getElementById('nt-mic-level-txt');
+      if (lvlFill && lvlTxt) {
+        const pct = Math.min(100, Math.round(Math.sqrt(Math.max(0, rms)) * 280));
+        lvlFill.style.width = `${pct}%`;
+        lvlTxt.textContent = rms >= threshold ? 'Listening ✔' : 'Quiet';
+      }
+
       if (this.running && this.currentNote && this.noteState !== 'correct') {
-        const freq = detectPitchYin(activeBuf, this.micCtx.sampleRate, rms);
+        const freq = detectPitchYin(activeBuf, this.micCtx.sampleRate, rms, threshold);
         if (freq > 0) {
           const detectedMidi = Math.round(69 + 12 * Math.log2(freq / 440));
           this.recentMidis.push(detectedMidi);

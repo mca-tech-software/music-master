@@ -52,6 +52,7 @@
     guitarCapoKey: '',
     guitarLeftHanded: false,
     guitarLabelMode: 'both',
+    notesMicSensitivity: 5,
     activeDeckIdx: 0,
     reviewPile: [],
     decks: defaultDecks(),
@@ -115,6 +116,9 @@
         if (typeof parsed.guitarCapoKey === 'string') this.guitarCapoKey = parsed.guitarCapoKey;
         if (typeof parsed.guitarLeftHanded === 'boolean') this.guitarLeftHanded = parsed.guitarLeftHanded;
         if (typeof parsed.guitarLabelMode === 'string') this.guitarLabelMode = parsed.guitarLabelMode;
+        if (typeof parsed.notesMicSensitivity === 'number') {
+          this.notesMicSensitivity = Math.max(1, Math.min(10, Math.round(parsed.notesMicSensitivity)));
+        }
         if (Array.isArray(parsed.reviewPile)) this.reviewPile = parsed.reviewPile;
         if (Array.isArray(parsed.decks) && parsed.decks.length) this.decks = parsed.decks;
         if (typeof parsed.activeDeckIdx === 'number' && parsed.activeDeckIdx >= 0 && parsed.activeDeckIdx < this.decks.length) {
@@ -136,6 +140,7 @@
           guitarCapoKey: this.guitarCapoKey,
           guitarLeftHanded: this.guitarLeftHanded,
           guitarLabelMode: this.guitarLabelMode,
+          notesMicSensitivity: this.notesMicSensitivity,
           activeDeckIdx: this.activeDeckIdx,
           reviewPile: this.reviewPile,
           decks: this.decks
@@ -153,7 +158,8 @@
         guitarCapo: this.guitarCapo,
         guitarCapoKey: this.guitarCapoKey,
         guitarLeftHanded: Boolean(this.guitarLeftHanded),
-        guitarLabelMode: this.guitarLabelMode
+        guitarLabelMode: this.guitarLabelMode,
+        notesMicSensitivity: this.notesMicSensitivity
       };
     },
 
@@ -185,6 +191,10 @@
       }
       if (typeof settings.guitarLabelMode === 'string') {
         this.guitarLabelMode = settings.guitarLabelMode;
+      }
+      if (typeof settings.notesMicSensitivity === 'number') {
+        this.notesMicSensitivity = Math.max(1, Math.min(10, Math.round(settings.notesMicSensitivity)));
+        if (typeof global.syncMicSensitivityUI === 'function') global.syncMicSensitivityUI();
       }
       if (typeof global.syncInstrumentUI === 'function') global.syncInstrumentUI();
       if (global.PianoKeyboard && typeof global.PianoKeyboard.syncAll === 'function') {
@@ -300,6 +310,32 @@
       });
     }
 
+    // Settings Modal: Notes Trainer Mic Sensitivity (1 = Low .. 5 = Balanced .. 10 = High)
+    const micSensSlider = document.getElementById('settings-mic-sens');
+    const micSensVal = document.getElementById('settings-mic-sens-val');
+    const micSensDesc = (v) => {
+      if (v <= 2) return `${v} (Low)`;
+      if (v <= 4) return `${v} (Moderate)`;
+      if (v <= 6) return `${v} (Balanced)`;
+      if (v <= 8) return `${v} (Sensitive)`;
+      return `${v} (High)`;
+    };
+    const syncMicSensitivityUI = () => {
+      const v = Math.max(1, Math.min(10, Math.round(AppState.notesMicSensitivity || 5)));
+      if (micSensSlider) micSensSlider.value = String(v);
+      if (micSensVal) micSensVal.textContent = micSensDesc(v);
+    };
+    global.syncMicSensitivityUI = syncMicSensitivityUI;
+    syncMicSensitivityUI();
+
+    if (micSensSlider) {
+      micSensSlider.addEventListener('input', (e) => {
+        AppState.notesMicSensitivity = Math.max(1, Math.min(10, Math.round(Number(e.target.value) || 5)));
+        AppState.save();
+        syncMicSensitivityUI();
+      });
+    }
+
     document.body.addEventListener('pointerdown', () => {
       if (AppState.soundEnabled) global.PianoAudio.unlock();
     }, { once: true });
@@ -379,7 +415,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 35) : 35;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 36) : 36;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');
@@ -391,6 +427,7 @@
 
     let swReg = null;
     let swRefreshing = false;
+    let userInitiatedUpdate = false;
     let detectedRemoteVersion = null;
     let bannerDismissedForVersion = null;
     let lastAutoCheckAt = 0;
@@ -448,6 +485,7 @@
     };
 
     const applyUpdateNow = async () => {
+      userInitiatedUpdate = true;
       if (updateReloadBtn) {
         updateReloadBtn.disabled = true;
         updateReloadBtn.textContent = 'Updating...';
@@ -568,7 +606,8 @@
       }).catch(() => {});
 
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (swRefreshing) return;
+        // Strictly opt-in: only reload when the user explicitly clicked Update Now
+        if (!userInitiatedUpdate || swRefreshing) return;
         swRefreshing = true;
         window.location.reload();
       });

@@ -1,5 +1,5 @@
-/* Music Master Service Worker — v35 (Flat-Root, Android Chrome, Offline & Auto-Update Ready) */
-const CACHE_NAME = 'music-master-cache-v35';
+/* Music Master Service Worker — v36 (Flat-Root, Offline & Strictly Opt-In Updates) */
+const CACHE_NAME = 'music-master-cache-v36';
 const PRECACHE_URLS = [
   './',
   './app.js',
@@ -31,11 +31,11 @@ const PRECACHE_URLS = [
 ];
 
 self.addEventListener('install', (event) => {
+  // Precache v36 without calling skipWaiting() so running apps NEVER auto-upgrade without user consent.
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(PRECACHE_URLS))
-      .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting())
+      .catch(() => {})
   );
 });
 
@@ -64,45 +64,25 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Always bypass cache for live GitHub version-check probes
-  if (url.searchParams.has('update_check') || req.cache === 'no-store') {
+  // Always bypass cache for live GitHub version checks or user-initiated update reloads
+  if (url.searchParams.has('update_check') || url.searchParams.has('updated') || req.cache === 'no-store') {
     event.respondWith(fetch(req, { cache: 'no-store' }));
     return;
   }
 
-  const isHtml = req.mode === 'navigate' ||
-    (req.headers.get('accept') || '').includes('text/html') ||
-    url.pathname.endsWith('.html') ||
-    url.pathname.endsWith('/');
-
-  if (isHtml) {
-    // Network-first for HTML so new GitHub Pages deploys always load fresh
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
+  // Strictly cache-first for all app files (including index.html) so the installed build
+  // stays locked until the user explicitly chooses "Update Now" in the banner or Settings.
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
           if (res && res.status === 200) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+            cache.put(req, res.clone());
           }
           return res;
-        })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
-    );
-    return;
-  }
-
-  // Static assets: cache-first with network fallback & background cache refresh
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const networkFetch = fetch(req).then((res) => {
-        if (res && res.status === 200) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-        }
-        return res;
-      }).catch(() => cached);
-
-      return cached || networkFetch;
-    })
+        }).catch(() => cache.match('./index.html'));
+      })
+    )
   );
 });
