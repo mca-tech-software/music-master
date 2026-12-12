@@ -379,7 +379,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 34) : 34;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 35) : 35;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

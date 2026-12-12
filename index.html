@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="34">
+  <meta name="app-version" content="35">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=34">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=34">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=34">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=34">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=34">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=34">
-  <link rel="manifest" href="manifest.json?v=34">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=35">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=35">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=35">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=35">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=35">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=35">
+  <link rel="manifest" href="manifest.json?v=35">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -205,27 +205,22 @@
                 <option value="guitar">Guitar Range (E2–E5)</option>
               </select>
               <button type="button" class="btn btn-sm" id="nt-accidentals">Accidentals: Naturals Only</button>
-              <button type="button" class="btn btn-sm" id="nt-octave-mode" title="Match exact octave or any octave with the same note name">Match: Exact Octave</button>
+              <button type="button" class="btn btn-sm" id="nt-octave-mode" title="OFF: any octave of the right note name is correct. ON: must match the exact octave.">Exact Octave: OFF</button>
             </div>
             <div class="row-flex">
-              <label class="small muted" for="nt-speed"><strong>Appear Speed:</strong></label>
-              <input type="range" id="nt-speed" min="0.3" max="5.0" step="0.1" value="1.2" style="width:105px;">
-              <span class="badge" id="nt-speed-val">1.2s</span>
-              <button type="button" class="btn btn-sm" data-nt-speed="0.4">0.4s</button>
-              <button type="button" class="btn btn-sm" data-nt-speed="1.2">1.2s</button>
-              <button type="button" class="btn btn-sm" data-nt-speed="2.5">2.5s</button>
-              <button type="button" class="btn btn-sm" data-nt-speed="4.0">4.0s</button>
-              <select id="nt-timeout" class="select-input" title="Optional time limit per note">
-                <option value="0" selected>Wait for Answer</option>
-                <option value="3">Limit: 3s</option>
-                <option value="5">Limit: 5s</option>
-                <option value="8">Limit: 8s</option>
-              </select>
+              <div class="row-flex" id="nt-timer-slider-wrap">
+                <label class="small muted" for="nt-speed"><strong>Note Timer:</strong></label>
+                <input type="range" id="nt-speed" min="1" max="60" step="1" value="15" style="width:140px;">
+                <span class="badge" id="nt-speed-val">15s</span>
+              </div>
+              <button type="button" class="btn btn-sm" id="nt-wait-btn" title="When ON, waits indefinitely for you to answer each note with no timer">Wait For Answer: OFF</button>
+              <span class="badge" id="nt-countdown-badge" style="display:none;">⏱ 15s left</span>
             </div>
           </div>
         </div>
 
         <div class="staff-box" id="nt-staff-svg"></div>
+        <div class="nt-timer-track"><div class="nt-timer-fill" id="nt-timer-fill"></div></div>
         <div class="feedback-banner" id="nt-feedback" style="text-align:center;margin-bottom:6px;">Blank Grand Staff — tap ▶ Start Trainer, then hit the matching key or guitar fret.</div>
         <div id="nt-piano"></div>
       </div>
@@ -661,7 +656,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v34</footer>
+  <footer class="app-footer">Music Master · v35</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -732,8 +727,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v34)</strong>
-            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v34</div>
+            <strong>App Updates (v35)</strong>
+            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v35</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>

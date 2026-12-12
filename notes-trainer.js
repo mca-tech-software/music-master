@@ -16,6 +16,11 @@
     return { step: oct * 7 + stepInOct, acc };
   }
 
+  function formatDuration(sec) {
+    const s = Math.max(1, Math.min(60, Math.round(Number(sec) || 15)));
+    return s === 60 ? '1 min (60s)' : `${s}s`;
+  }
+
   function computeRms(buf) {
     let sum = 0;
     for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
@@ -73,14 +78,16 @@
     running: false,
     rangeId: 'full',          // 'full' | 'treble' | 'bass' | 'ledger' | 'guitar'
     includeAccidentals: false,
-    anyOctave: false,         // false = exact octave (guitar accepts written +12), true = pitch name any octave
-    delaySec: 1.2,            // how fast next note appears (0.3s .. 5.0s)
-    timeoutSec: 0,            // 0 = Wait for answer; 3, 5, 8 = optional per-note timeout
+    exactOctave: false,       // OFF (unengaged) = any octave of right note name is correct; ON (filled) = exact octave required
+    waitForAnswer: false,     // ON = wait indefinitely for answer; OFF = wait noteTimeSec (1s..60s) per note
+    noteTimeSec: 15,          // 1..60 seconds to wait for each note when waitForAnswer is OFF
     currentNote: null,        // { midi, clef, preferFlat } or null when blank
     lastMidi: null,
     noteState: 'idle',        // 'idle' | 'active' | 'correct' | 'wrong'
     nextTimer: null,
     timeoutTimer: null,
+    countdownInterval: null,
+    noteDeadline: 0,
     wrongFlashTimer: null,
 
     // Score tracking
@@ -129,8 +136,7 @@
           this.start();
           return;
         }
-        clearTimeout(this.nextTimer);
-        clearTimeout(this.timeoutTimer);
+        this._clearTimers();
         this.spawnNextNote();
       });
 
@@ -145,8 +151,7 @@
       document.getElementById('nt-range').addEventListener('change', (e) => {
         this.rangeId = e.target.value;
         if (this.running) {
-          clearTimeout(this.nextTimer);
-          clearTimeout(this.timeoutTimer);
+          this._clearTimers();
           this.spawnNextNote();
         }
       });
@@ -157,28 +162,28 @@
         e.target.textContent = this.includeAccidentals ? 'Accidentals: ♯ / ♭ ON' : 'Accidentals: Naturals Only';
       });
 
-      document.getElementById('nt-octave-mode').addEventListener('click', (e) => {
-        this.anyOctave = !this.anyOctave;
-        e.target.classList.toggle('active-pill', this.anyOctave);
-        e.target.textContent = this.anyOctave ? 'Match: Any Octave' : 'Match: Exact Octave';
+      document.getElementById('nt-octave-mode').addEventListener('click', () => {
+        this.exactOctave = !this.exactOctave;
+        this.syncOptionButtons();
       });
 
       const speedSlider = document.getElementById('nt-speed');
-      const speedVal = document.getElementById('nt-speed-val');
-      const setSpeed = (val) => {
-        const clamped = Math.max(0.3, Math.min(5.0, Math.round(Number(val) * 10) / 10));
-        this.delaySec = clamped;
-        speedSlider.value = String(clamped);
-        speedVal.textContent = `${clamped.toFixed(1)}s`;
-        this.syncSpeedPresets();
-      };
-      speedSlider.addEventListener('input', (e) => setSpeed(e.target.value));
-      document.querySelectorAll('[data-nt-speed]').forEach(btn => {
-        btn.addEventListener('click', () => setSpeed(btn.getAttribute('data-nt-speed')));
+      speedSlider.addEventListener('input', (e) => {
+        const val = Math.max(1, Math.min(60, Math.round(Number(e.target.value) || 15)));
+        this.noteTimeSec = val;
+        // Moving the time slider automatically switches off Wait For Answer so the chosen time applies right away
+        if (this.waitForAnswer) {
+          this.waitForAnswer = false;
+        }
+        this.syncOptionButtons();
+        if (this.running && this.currentNote) {
+          this.armNoteTimeout();
+        }
       });
 
-      document.getElementById('nt-timeout').addEventListener('change', (e) => {
-        this.timeoutSec = Number(e.target.value) || 0;
+      document.getElementById('nt-wait-btn').addEventListener('click', () => {
+        this.waitForAnswer = !this.waitForAnswer;
+        this.syncOptionButtons();
         if (this.running && this.currentNote) {
           this.armNoteTimeout();
         }
@@ -190,15 +195,67 @@
       });
     },
 
-    syncSpeedPresets() {
-      document.querySelectorAll('[data-nt-speed]').forEach(btn => {
-        const v = Number(btn.getAttribute('data-nt-speed'));
-        btn.classList.toggle('active-pill', Math.abs(v - this.delaySec) < 0.05);
-      });
+    syncOptionButtons() {
+      const octBtn = document.getElementById('nt-octave-mode');
+      if (octBtn) {
+        octBtn.classList.toggle('active-pill', this.exactOctave);
+        octBtn.textContent = this.exactOctave ? 'Exact Octave: ON' : 'Exact Octave: OFF';
+      }
+
+      const waitBtn = document.getElementById('nt-wait-btn');
+      if (waitBtn) {
+        waitBtn.classList.toggle('active-pill', this.waitForAnswer);
+        waitBtn.textContent = this.waitForAnswer ? 'Wait For Answer: ON' : 'Wait For Answer: OFF';
+      }
+
+      const speedSlider = document.getElementById('nt-speed');
+      const speedVal = document.getElementById('nt-speed-val');
+      const timerWrap = document.getElementById('nt-timer-slider-wrap');
+      if (speedSlider) speedSlider.value = String(this.noteTimeSec);
+      if (speedVal) {
+        speedVal.textContent = this.waitForAnswer ? '∞ (Waiting)' : formatDuration(this.noteTimeSec);
+      }
+      if (timerWrap) {
+        timerWrap.style.opacity = this.waitForAnswer ? '0.52' : '1';
+      }
+
+      if (this.waitForAnswer || !this.running || !this.currentNote) {
+        this._updateCountdownUI(null);
+      }
+    },
+
+    _clearTimers() {
+      clearTimeout(this.nextTimer);
+      clearTimeout(this.timeoutTimer);
+      clearInterval(this.countdownInterval);
+      clearTimeout(this.wrongFlashTimer);
+      this.nextTimer = null;
+      this.timeoutTimer = null;
+      this.countdownInterval = null;
+      this.wrongFlashTimer = null;
+    },
+
+    _updateCountdownUI(remainingMs) {
+      const fill = document.getElementById('nt-timer-fill');
+      const badge = document.getElementById('nt-countdown-badge');
+      if (!fill || !badge) return;
+
+      if (remainingMs === null || this.waitForAnswer || !this.running || !this.currentNote) {
+        fill.style.width = '0%';
+        badge.style.display = 'none';
+        return;
+      }
+
+      const totalMs = this.noteTimeSec * 1000;
+      const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+      fill.style.width = `${pct.toFixed(1)}%`;
+      fill.style.background = pct < 25 ? '#ef4444' : (pct < 50 ? '#f59e0b' : 'var(--accent)');
+      const secsLeft = Math.max(0, Math.ceil(remainingMs / 1000));
+      badge.textContent = `⏱ ${secsLeft}s left`;
+      badge.style.display = 'inline-block';
     },
 
     getCandidatePool() {
-      const isGuitar = global.AppState && global.AppState.instrument === 'guitar';
       let minM = 36; // C2 (2 ledger lines below bass)
       let maxM = 84; // C6 (2 ledger lines above treble)
 
@@ -206,11 +263,8 @@
         minM = 60; maxM = 84; // C4 – C6
       } else if (this.rangeId === 'bass') {
         minM = 36; maxM = 60; // C2 – C4
-      } else if (this.rangeId === 'guitar' || (this.rangeId === 'full' && isGuitar && !this.anyOctave)) {
-        // Playable guitar written/sounding span on grand staff (E2 – E5)
-        if (this.rangeId === 'guitar') {
-          minM = 40; maxM = 76;
-        }
+      } else if (this.rangeId === 'guitar') {
+        minM = 40; maxM = 76; // E2 – E5
       }
 
       const pool = [];
@@ -218,9 +272,9 @@
         const pc = m % 12;
         if (!this.includeAccidentals && !NATURAL_PCS.has(pc)) continue;
         if (this.rangeId === 'ledger') {
-          const isBelowBass = m <= 41;          // C2 – F2
+          const isBelowBass = m <= 41;            // C2 – F2
           const isMiddle    = m >= 59 && m <= 62; // B3 – D4
-          const isAboveTreb = m >= 79;          // G5 – C6
+          const isAboveTreb = m >= 79;            // G5 – C6
           if (!isBelowBass && !isMiddle && !isAboveTreb) continue;
         }
         pool.push(m);
@@ -230,9 +284,7 @@
 
     start() {
       this.running = true;
-      clearTimeout(this.nextTimer);
-      clearTimeout(this.timeoutTimer);
-      clearTimeout(this.wrongFlashTimer);
+      this._clearTimers();
 
       const btn = document.getElementById('nt-start-stop');
       btn.textContent = '■ Stop Trainer';
@@ -246,11 +298,10 @@
 
     stop() {
       this.running = false;
-      clearTimeout(this.nextTimer);
-      clearTimeout(this.timeoutTimer);
-      clearTimeout(this.wrongFlashTimer);
+      this._clearTimers();
       this.currentNote = null;
       this.noteState = 'idle';
+      this._updateCountdownUI(null);
 
       const btn = document.getElementById('nt-start-stop');
       if (btn) {
@@ -265,9 +316,7 @@
 
     spawnNextNote() {
       if (!this.running) return;
-      clearTimeout(this.nextTimer);
-      clearTimeout(this.timeoutTimer);
-      clearTimeout(this.wrongFlashTimer);
+      this._clearTimers();
 
       const pool = this.getCandidatePool();
       let midi = pool[Math.floor(Math.random() * pool.length)];
@@ -286,7 +335,6 @@
       } else if (midi > 60) {
         clef = 'treble';
       } else {
-        // Middle C (C4): alternate randomly between Treble and Bass clef!
         clef = Math.random() < 0.5 ? 'treble' : 'bass';
       }
 
@@ -300,29 +348,55 @@
 
     armNoteTimeout() {
       clearTimeout(this.timeoutTimer);
-      if (!this.running || !this.currentNote || !this.timeoutSec) return;
+      clearInterval(this.countdownInterval);
+      this.timeoutTimer = null;
+      this.countdownInterval = null;
+
+      if (!this.running || !this.currentNote || this.waitForAnswer) {
+        this._updateCountdownUI(null);
+        return;
+      }
+
+      const totalMs = this.noteTimeSec * 1000;
+      this.noteDeadline = performance.now() + totalMs;
+      this._updateCountdownUI(totalMs);
+
+      this.countdownInterval = setInterval(() => {
+        if (!this.running || !this.currentNote || this.waitForAnswer) {
+          clearInterval(this.countdownInterval);
+          this._updateCountdownUI(null);
+          return;
+        }
+        const rem = Math.max(0, this.noteDeadline - performance.now());
+        this._updateCountdownUI(rem);
+      }, 100);
+
       this.timeoutTimer = setTimeout(() => {
-        if (!this.running || !this.currentNote) return;
+        clearInterval(this.countdownInterval);
+        this._updateCountdownUI(null);
+        if (!this.running || !this.currentNote || this.waitForAnswer) return;
+
         const missedName = global.Theory.midiToName(this.currentNote.midi, this.currentNote.preferFlat);
         this.wrongCount++;
         this.streak = 0;
         global.PianoAudio.playBuzz();
         this.setFeedback(`⏱ Time's up — that note was ${missedName}`, 'err');
         this.updateScoreUI();
-        // Clear note and schedule next
+
         this.currentNote = null;
         this.noteState = 'idle';
         this.renderStaff();
-        this.nextTimer = setTimeout(() => this.spawnNextNote(), Math.round(this.delaySec * 1000));
-      }, this.timeoutSec * 1000);
+        this.nextTimer = setTimeout(() => this.spawnNextNote(), 850);
+      }, totalMs);
     },
 
     isMatch(playedMidi, targetMidi) {
-      if (this.anyOctave) {
+      // When Exact Octave is OFF (unengaged), any octave with the same note name is correct!
+      if (!this.exactOctave) {
         return ((playedMidi % 12) + 12) % 12 === ((targetMidi % 12) + 12) % 12;
       }
+      // When Exact Octave is ON (engaged), require exact MIDI pitch (or ±12 written guitar transposition in Guitar mode)
       if (playedMidi === targetMidi) return true;
-      // Guitar is a transposing instrument (written 1 octave higher than sounding pitch)
       const isGuitar = global.AppState && global.AppState.instrument === 'guitar';
       if (isGuitar && (playedMidi + 12 === targetMidi || playedMidi - 12 === targetMidi)) {
         return true;
@@ -334,12 +408,16 @@
       if (!this.running || !this.currentNote || this.noteState === 'correct') return;
 
       const target = this.currentNote;
-      const targetName = global.Theory.midiToName(target.midi, target.preferFlat);
-      const playedName = global.Theory.midiToName(playedMidi, target.preferFlat);
+      const targetName = this.exactOctave
+        ? global.Theory.midiToName(target.midi, target.preferFlat)
+        : global.Theory.pcName(target.midi % 12, target.preferFlat);
+      const playedName = this.exactOctave
+        ? global.Theory.midiToName(playedMidi, target.preferFlat)
+        : global.Theory.pcName(playedMidi % 12, target.preferFlat);
 
       if (this.isMatch(playedMidi, target.midi)) {
-        clearTimeout(this.timeoutTimer);
-        clearTimeout(this.wrongFlashTimer);
+        this._clearTimers();
+        this._updateCountdownUI(null);
         this.rightCount++;
         this.streak++;
         this.noteState = 'correct';
@@ -347,12 +425,12 @@
         global.PianoAudio.playChime();
         this.setFeedback(`✔ Correct! ${targetName}${this.streak >= 3 ? ` · 🔥 ${this.streak} in a row!` : ''}`, 'ok');
 
-        // Note disappears immediately after chime, then next random note appears at chosen speed
+        // Note disappears immediately after chime, then next random note appears cleanly
         this.currentNote = null;
         this.renderStaff();
         if (this.piano) this.piano.setNotes([], null, target.preferFlat, { mode: 'exact' });
 
-        this.nextTimer = setTimeout(() => this.spawnNextNote(), Math.round(this.delaySec * 1000));
+        this.nextTimer = setTimeout(() => this.spawnNextNote(), 650);
       } else {
         this.wrongCount++;
         this.streak = 0;
@@ -407,23 +485,19 @@
 
       let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:540px;height:auto;display:block;margin:0 auto;">`;
 
-      // Grand Staff Brace & Barlines
-      const topLineY = trebleBottomY - 8 * stepPx; // F5 = 66
+      const topLineY = trebleBottomY - 8 * stepPx;
       s += `<line x1="42" y1="${topLineY}" x2="42" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.6"/>`;
       s += `<line x1="${W - 22}" y1="${topLineY}" x2="${W - 22}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2"/>`;
 
-      // Treble 5 lines
       for (let i = 0; i < 5; i++) {
         const y = trebleBottomY - i * (stepPx * 2);
         s += `<line x1="42" y1="${y}" x2="${W - 22}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
       }
-      // Bass 5 lines
       for (let i = 0; i < 5; i++) {
         const y = bassBottomY - i * (stepPx * 2);
         s += `<line x1="42" y1="${y}" x2="${W - 22}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
       }
 
-      // Clef glyphs
       s += `<text x="52" y="${trebleBottomY - 6}" font-size="58" fill="#0f172a" font-family="serif">𝄞</text>`;
       s += `<text x="52" y="${bassBottomY - 13}" font-size="45" fill="#0f172a" font-family="serif">𝄢</text>`;
 
@@ -434,7 +508,6 @@
         const nx = 286;
         const color = this.noteState === 'wrong' ? '#dc2626' : '#0284c7';
 
-        // Ledger lines above / below / middle
         const minLine = clef === 'treble' ? 30 : 18;
         const maxLine = clef === 'treble' ? 38 : 26;
         if (pos.step < minLine) {
@@ -449,15 +522,12 @@
           }
         }
 
-        // Accidental if applicable
         if (pos.acc) {
           s += `<text x="${nx - 26}" y="${y + 7}" font-size="22" font-weight="800" fill="${color}">${pos.acc}</text>`;
         }
 
-        // Whole/quarter notehead (clean filled oval with stem)
         s += `<ellipse cx="${nx}" cy="${y}" rx="9.5" ry="6.8" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.3"/>`;
 
-        // Stem direction: down if on or above middle line of clef, up otherwise
         const midLine = clef === 'treble' ? 34 : 22;
         if (pos.step >= midLine) {
           s += `<line x1="${nx - 8.5}" y1="${y + 2}" x2="${nx - 8.5}" y2="${y + 38}" stroke="#0f172a" stroke-width="2"/>`;
@@ -615,7 +685,7 @@
     },
 
     render() {
-      this.syncSpeedPresets();
+      this.syncOptionButtons();
       this.updateScoreUI();
       this.renderStaff();
     }
