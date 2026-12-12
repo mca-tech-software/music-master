@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="41">
+  <meta name="app-version" content="42">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=41">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=41">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=41">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=41">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=41">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=41">
-  <link rel="manifest" href="manifest.json?v=41">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=42">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=42">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=42">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=42">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=42">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=42">
+  <link rel="manifest" href="manifest.json?v=42">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -66,6 +66,7 @@
             <button type="button" class="btn btn-sm active-pill" id="df-voicing-mode" title="Show LH Root in Bass Clef + RH Chord in Treble Clef, or only the exact stored chord notes">Staff: Grand (LH + RH)</button>
             <button type="button" class="btn btn-sm" id="df-keysig-label-toggle" title="Show or hide the key signature name on the front of the card">Key Sig Label: OFF</button>
             <button type="button" class="btn btn-sm" id="df-front-labels">Front Note Labels: OFF</button>
+            <button type="button" class="btn btn-sm active-pill" id="df-c-guides" title="Show C1–C7 octave markers next to the Grand Staff lines">C1–C7 Guides: ON</button>
           </div>
         </div>
 
@@ -392,6 +393,7 @@
             <button type="button" class="btn" id="dk-prev">◀ Prev Chord</button>
             <button type="button" class="btn btn-green" id="dk-play-song">▶ Play Song</button>
             <button type="button" class="btn" id="dk-next">Next Chord ▶</button>
+            <button type="button" class="btn btn-sm" id="dk-edit-btn" title="Edit the currently highlighted card">✏️ Edit Card</button>
           </div>
           <div class="row-flex">
             <label class="small muted">Tempo:</label>
@@ -407,6 +409,31 @@
             <button type="button" class="btn btn-sm active-pill" id="dk-loop">Loop: ON</button>
             <button type="button" class="btn btn-sm active-pill" id="dk-autostep">Auto-play Step: ON</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Inline Edit Highlighted Card Panel -->
+      <div id="dk-edit-panel" class="card" style="display:none;border-color:var(--accent);">
+        <div class="row-between" style="margin-bottom:8px;">
+          <strong id="dk-edit-heading">✏️ Edit Highlighted Card</strong>
+          <span class="small muted" id="dk-edit-custom-note" style="display:none;color:#fbbf24;">Saving replaces this card's custom Jazz/Harmony voicing with the selected chord.</span>
+        </div>
+        <div class="row-flex">
+          <label class="small muted" for="dk-edit-root">Root:</label>
+          <select id="dk-edit-root" class="select-input"></select>
+          <label class="small muted" for="dk-edit-type">Chord:</label>
+          <select id="dk-edit-type" class="select-input"></select>
+          <label class="small muted" for="dk-edit-bass">Slash Bass:</label>
+          <select id="dk-edit-bass" class="select-input"></select>
+          <label class="small muted" for="dk-edit-beats">Beats:</label>
+          <select id="dk-edit-beats" class="select-input">
+            <option value="2">2 beats</option>
+            <option value="4">4 beats</option>
+            <option value="6">6 beats</option>
+            <option value="8">8 beats</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-green" id="dk-edit-save">✔ Save Changes</button>
+          <button type="button" class="btn btn-sm" id="dk-edit-cancel">Cancel</button>
         </div>
       </div>
 
@@ -665,7 +692,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v41</footer>
+  <footer class="app-footer">Music Master · v42</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -746,8 +773,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v41)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v41</div>
+            <strong>App Updates (v42)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v42</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>

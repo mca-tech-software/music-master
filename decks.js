@@ -12,6 +12,7 @@
     style: 'block', // block | arp | pulse
     loop: true,
     autoStep: true,
+    editingOpen: false,
     piano: null,
     _dragTimer: null,
     _dragState: null,
@@ -56,6 +57,7 @@
         this.deckIdx = Number(e.target.value) || 0;
         global.AppState.activeDeckIdx = this.deckIdx;
         this.cardIdx = 0;
+        this.closeEditPanel();
         global.AppState.save();
         this.render();
       });
@@ -105,6 +107,19 @@
         if (this.playing) this.stopSong();
         else this.startSong();
       });
+
+      const editBtn = document.getElementById('dk-edit-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', () => this.toggleEditPanel());
+      }
+      const editSaveBtn = document.getElementById('dk-edit-save');
+      if (editSaveBtn) {
+        editSaveBtn.addEventListener('click', () => this.saveEditedCard());
+      }
+      const editCancelBtn = document.getElementById('dk-edit-cancel');
+      if (editCancelBtn) {
+        editCancelBtn.addEventListener('click', () => this.closeEditPanel());
+      }
 
       const setDeckBpm = (val) => {
         this.bpm = Math.max(40, Math.min(180, Number(val) || 90));
@@ -276,16 +291,97 @@
       return { name, midi, bass };
     },
 
+    closeEditPanel() {
+      this.editingOpen = false;
+      const panel = document.getElementById('dk-edit-panel');
+      if (panel) panel.style.display = 'none';
+      const btn = document.getElementById('dk-edit-btn');
+      if (btn) btn.classList.remove('active-pill');
+    },
+
+    populateEditDropdowns() {
+      const rSel = document.getElementById('dk-edit-root');
+      const tSel = document.getElementById('dk-edit-type');
+      const bSel = document.getElementById('dk-edit-bass');
+      if (!rSel || !tSel || !bSel) return;
+      const useSym = global.AppState.useSymbols;
+      rSel.innerHTML = '';
+      bSel.innerHTML = '<option value="">None (Root)</option>';
+      global.Theory.DISPLAY_KEYS.forEach((k, i) => {
+        rSel.innerHTML += `<option value="${i}">${k}</option>`;
+        bSel.innerHTML += `<option value="${i}">${k}</option>`;
+      });
+      tSel.innerHTML = '';
+      global.Theory.CHORD_TYPES.forEach(c => {
+        const lbl = global.Theory.chipLabelForChord(c, useSym);
+        tSel.innerHTML += `<option value="${c.id}">${lbl} — ${c.name}</option>`;
+      });
+    },
+
+    toggleEditPanel() {
+      const deck = global.AppState.decks[this.deckIdx];
+      if (!deck || !deck.cards.length) return;
+      if (this.editingOpen) {
+        this.closeEditPanel();
+        return;
+      }
+      this.stopSong();
+      this.cardIdx = Math.min(this.cardIdx, deck.cards.length - 1);
+      const card = deck.cards[this.cardIdx];
+      const { name } = this._cardDisplay(card);
+
+      this.populateEditDropdowns();
+      document.getElementById('dk-edit-root').value = String(card.rootPc || 0);
+      document.getElementById('dk-edit-type').value = card.chordId || 'maj';
+      const hasBass = card.bassPc !== null && card.bassPc !== undefined && card.bassPc !== card.rootPc;
+      document.getElementById('dk-edit-bass').value = hasBass ? String(card.bassPc) : '';
+      document.getElementById('dk-edit-beats').value = String(card.beats || 4);
+
+      const heading = document.getElementById('dk-edit-heading');
+      if (heading) heading.textContent = `✏️ Edit Card #${this.cardIdx + 1} (${name})`;
+
+      const customNote = document.getElementById('dk-edit-custom-note');
+      if (customNote) {
+        customNote.style.display = Array.isArray(card.customMidi) && card.customMidi.length ? '' : 'none';
+      }
+
+      this.editingOpen = true;
+      const panel = document.getElementById('dk-edit-panel');
+      if (panel) panel.style.display = 'block';
+      const btn = document.getElementById('dk-edit-btn');
+      if (btn) btn.classList.add('active-pill');
+    },
+
+    saveEditedCard() {
+      const deck = global.AppState.decks[this.deckIdx];
+      if (!deck || !deck.cards.length) return;
+      this.cardIdx = Math.min(this.cardIdx, deck.cards.length - 1);
+
+      const rootPc = Number(document.getElementById('dk-edit-root').value) || 0;
+      const chordId = document.getElementById('dk-edit-type').value || 'maj';
+      const bassVal = document.getElementById('dk-edit-bass').value;
+      const rawBass = bassVal === '' ? null : Number(bassVal);
+      const bassPc = (rawBass === rootPc) ? null : rawBass;
+      const beats = Number(document.getElementById('dk-edit-beats').value) || 4;
+
+      deck.cards[this.cardIdx] = { rootPc, chordId, bassPc, beats };
+      global.AppState.save();
+      this.closeEditPanel();
+      this.render(this.autoStep);
+    },
+
     step(delta) {
       const cards = global.AppState.decks[this.deckIdx].cards;
       if (!cards.length) return;
       this.cardIdx = (this.cardIdx + delta + cards.length) % cards.length;
+      this.closeEditPanel();
       this.render(this.autoStep);
     },
 
     startSong() {
       const cards = global.AppState.decks[this.deckIdx].cards;
       if (!cards.length) return;
+      this.closeEditPanel();
       this.playing = true;
       document.getElementById('dk-play-song').textContent = '■ Stop Song';
       document.getElementById('dk-play-song').classList.add('btn-danger');
@@ -541,6 +637,7 @@
         div.addEventListener('click', () => {
           if (Date.now() < this._suppressClickUntil) return;
           this.cardIdx = i;
+          this.closeEditPanel();
           this.render(this.autoStep);
         });
         div.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -582,7 +679,11 @@
       const titleEl = document.getElementById('dk-now-title');
       const subEl = document.getElementById('dk-now-sub');
 
+      const editBtn = document.getElementById('dk-edit-btn');
+      if (editBtn) editBtn.disabled = !deck.cards.length;
+
       if (!deck.cards.length) {
+        this.closeEditPanel();
         titleEl.textContent = 'Deck is empty';
         subEl.textContent = 'Use Add Chord below, or send chords from Flashcards (Reverse Finder), Chord Builder, or Jazz Builder.';
         if (this.piano) this.piano.setNotes([], null, false);

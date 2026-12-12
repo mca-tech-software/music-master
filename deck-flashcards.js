@@ -123,6 +123,7 @@
     includeBassRoot: true,
     showFrontLabels: false,
     showKeySigLabel: false,
+    showCGuides: true,
     editingOpen: false,
     mode: 'cards', // 'cards' | 'reverse'
     revSelectedNotes: new Set(),
@@ -232,6 +233,16 @@
         e.target.textContent = this.showFrontLabels ? 'Front Note Labels: ON' : 'Front Note Labels: OFF';
         this.renderCard();
       });
+
+      const cGuidesBtn = document.getElementById('df-c-guides');
+      if (cGuidesBtn) {
+        cGuidesBtn.addEventListener('click', (e) => {
+          this.showCGuides = !this.showCGuides;
+          e.target.classList.toggle('active-pill', this.showCGuides);
+          e.target.textContent = this.showCGuides ? 'C1–C7 Guides: ON' : 'C1–C7 Guides: OFF';
+          this.renderCard();
+        });
+      }
 
       document.getElementById('df-flip-scene').addEventListener('click', () => {
         if (!this.cards.length) return;
@@ -656,12 +667,33 @@
       const hasBass = v.bassNotes.length > 0;
       const showBoth = hasTreble && hasBass;
       const ks = v.ks;
+      const guidesOn = Boolean(this.showCGuides);
 
       const W = 540;
-      const stepPx = 5.8;
-      const H = showBoth ? 236 : 148;
-      const trebleBottomY = showBoth ? 94 : 104; // E4 (step 30)
-      const bassBottomY   = showBoth ? 194 : 104; // G2 (step 18)
+      const stepPx = guidesOn ? 5.0 : 5.8;
+      let H, trebleBottomY, bassBottomY;
+      if (guidesOn) {
+        if (showBoth) {
+          H = 296;
+          trebleBottomY = 118; // E4(30)=118 -> F5(38)=78, C7(49)=23, C4(28)=128
+          bassBottomY   = 216; // G2(18)=216 -> A3(26)=176, C4(28)=166, C1(7)=271
+        } else if (hasTreble) {
+          H = 178;
+          trebleBottomY = 136; // C7(49)=41, C6(42)=76, C5(35)=111, C4(28)=146
+          bassBottomY   = 136;
+        } else {
+          H = 178;
+          trebleBottomY = 82;
+          bassBottomY   = 82;  // C4(28)=32, C3(21)=67, C2(14)=102, C1(7)=137
+        }
+      } else {
+        H = showBoth ? 236 : 148;
+        trebleBottomY = showBoth ? 94 : 104;
+        bassBottomY   = showBoth ? 194 : 104;
+      }
+
+      const leftBarX = 36;
+      const rightBarX = guidesOn ? 474 : (W - 20);
 
       const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
       const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
@@ -671,45 +703,96 @@
       const topBarY = (hasTreble ? trebleBottomY : bassBottomY) - 4 * (stepPx * 2);
       const botBarY = hasBass ? bassBottomY : trebleBottomY;
 
-      s += `<line x1="36" y1="${topBarY}" x2="36" y2="${botBarY}" stroke="#0f172a" stroke-width="2.6"/>`;
-      s += `<line x1="${W - 20}" y1="${topBarY}" x2="${W - 20}" y2="${botBarY}" stroke="#0f172a" stroke-width="2"/>`;
+      s += `<line x1="${leftBarX}" y1="${topBarY}" x2="${leftBarX}" y2="${botBarY}" stroke="#0f172a" stroke-width="2.6"/>`;
+      s += `<line x1="${rightBarX}" y1="${topBarY}" x2="${rightBarX}" y2="${botBarY}" stroke="#0f172a" stroke-width="2"/>`;
 
       const drawKeySignature = (clef) => {
         if (!ks || ks.count === 0) return;
         const sym = ks.type === 'sharp' ? '♯' : '♭';
         const octMap = KEYSIG_OCT[clef][ks.type];
         const yFn = clef === 'treble' ? yForTreble : yForBass;
-        const startX = 96;
-        const spacing = 14;
+        const startX = 94;
+        const spacing = 13.5;
         ks.letters.forEach((letName, idx) => {
           const oct = octMap[letName];
           const step = oct * 7 + LETTER_IDX[letName];
           const y = yFn(step);
           const x = startX + idx * spacing;
-          const yOff = ks.type === 'sharp' ? 6.5 : 5.5;
-          s += `<text x="${x}" y="${y + yOff}" font-size="20" font-weight="800" fill="#0f172a" font-family="serif">${sym}</text>`;
+          const yOff = ks.type === 'sharp' ? 6.0 : 5.0;
+          s += `<text x="${x}" y="${y + yOff}" font-size="${guidesOn ? 18 : 20}" font-weight="800" fill="#0f172a" font-family="serif">${sym}</text>`;
         });
       };
 
       if (hasTreble) {
         for (let i = 0; i < 5; i++) {
           const y = trebleBottomY - i * (stepPx * 2);
-          s += `<line x1="36" y1="${y}" x2="${W - 20}" y2="${y}" stroke="#334155" stroke-width="1.25"/>`;
+          s += `<line x1="${leftBarX}" y1="${y}" x2="${rightBarX}" y2="${y}" stroke="#334155" stroke-width="1.25"/>`;
         }
-        s += `<text x="44" y="${trebleBottomY - 6}" font-size="56" fill="#0f172a" font-family="serif">𝄞</text>`;
+        s += `<text x="44" y="${trebleBottomY - 5}" font-size="${guidesOn ? 48 : 56}" fill="#0f172a" font-family="serif">𝄞</text>`;
         drawKeySignature('treble');
       }
 
       if (hasBass) {
         for (let i = 0; i < 5; i++) {
           const y = bassBottomY - i * (stepPx * 2);
-          s += `<line x1="36" y1="${y}" x2="${W - 20}" y2="${y}" stroke="#334155" stroke-width="1.25"/>`;
+          s += `<line x1="${leftBarX}" y1="${y}" x2="${rightBarX}" y2="${y}" stroke="#334155" stroke-width="1.25"/>`;
         }
-        s += `<text x="44" y="${bassBottomY - 12}" font-size="44" fill="#0f172a" font-family="serif">𝄢</text>`;
+        s += `<text x="44" y="${bassBottomY - 10}" font-size="${guidesOn ? 38 : 44}" fill="#0f172a" font-family="serif">𝄢</text>`;
         drawKeySignature('bass');
       }
 
-      const chordBaseX = Math.max(275, 112 + ks.count * 14 + 85);
+      const chordBaseX = Math.max(guidesOn ? 255 : 275, 110 + ks.count * 13.5 + 78);
+
+      // C1–C7 Octave Reference Indicators next to the staff & off-staff ledger zones
+      if (guidesOn) {
+        const noteYs = [];
+        v.trebleNotes.forEach(m => {
+          noteYs.push(yForTreble(midiToStaffPosWithKeySig(m, ks, v.preferFlat).step));
+        });
+        v.bassNotes.forEach(m => {
+          noteYs.push(yForBass(midiToStaffPosWithKeySig(m, ks, v.preferFlat).step));
+        });
+
+        const cMarkers = [];
+        if (hasTreble) {
+          cMarkers.push(
+            { label: 'C7', y: yForTreble(49), offStaff: true },
+            { label: 'C6', y: yForTreble(42), offStaff: true },
+            { label: 'C5', y: yForTreble(35), offStaff: false }
+          );
+        }
+        if (showBoth) {
+          cMarkers.push({ label: 'C4', y: Math.round((yForTreble(28) + yForBass(28)) / 2), offStaff: true });
+        } else if (hasTreble) {
+          cMarkers.push({ label: 'C4', y: yForTreble(28), offStaff: true });
+        } else if (hasBass) {
+          cMarkers.push({ label: 'C4', y: yForBass(28), offStaff: true });
+        }
+        if (hasBass) {
+          cMarkers.push(
+            { label: 'C3', y: yForBass(21), offStaff: false },
+            { label: 'C2', y: yForBass(14), offStaff: true },
+            { label: 'C1', y: yForBass(7),  offStaff: true }
+          );
+        }
+
+        cMarkers.forEach((m) => {
+          const isNear = noteYs.some(ny => Math.abs(ny - m.y) <= (stepPx * 4.2));
+          const strokeCol = isNear ? '#0284c7' : '#94a3b8';
+          const pillFill  = isNear ? '#0284c7' : (m.offStaff ? '#e2e8f0' : '#f1f5f9');
+          const pillStroke = isNear ? '#0369a1' : '#94a3b8';
+          const textCol   = isNear ? '#ffffff' : '#334155';
+
+          if (m.offStaff) {
+            s += `<line x1="${chordBaseX + 26}" y1="${m.y}" x2="${rightBarX + 8}" y2="${m.y}" stroke="${strokeCol}" stroke-width="${isNear ? '1.3' : '1'}" stroke-dasharray="3 4" opacity="${isNear ? '0.85' : '0.55'}"/>`;
+          } else {
+            s += `<line x1="${rightBarX}" y1="${m.y}" x2="${rightBarX + 8}" y2="${m.y}" stroke="${strokeCol}" stroke-width="1.3"/>`;
+          }
+
+          s += `<rect x="${rightBarX + 9}" y="${m.y - 8.5}" width="32" height="17" rx="5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="1"/>`;
+          s += `<text x="${rightBarX + 25}" y="${m.y + 3.8}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${textCol}">${m.label}</text>`;
+        });
+      }
 
       const drawClefNotes = (midiList, clef, color) => {
         const items = midiList
@@ -723,7 +806,7 @@
         items.forEach((it, idx) => {
           const y = clef === 'treble' ? yForTreble(it.step) : yForBass(it.step);
           shifted = (it.step - prevStep === 1 && !shifted);
-          const nx = chordBaseX + (shifted ? 15 : 0);
+          const nx = chordBaseX + (shifted ? 14 : 0);
           prevStep = it.step;
 
           const minLine = clef === 'treble' ? 30 : 18;
@@ -743,14 +826,14 @@
           if (it.acc) {
             const ax = chordBaseX - 22 - (accCol % 2) * 15;
             accCol++;
-            s += `<text x="${ax}" y="${y + 5.5}" font-size="18" font-weight="800" fill="${color}">${it.acc}</text>`;
+            s += `<text x="${ax}" y="${y + 5.5}" font-size="${guidesOn ? 16 : 18}" font-weight="800" fill="${color}">${it.acc}</text>`;
           }
 
-          s += `<ellipse cx="${nx}" cy="${y}" rx="8.2" ry="5.8" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.2"/>`;
+          s += `<ellipse cx="${nx}" cy="${y}" rx="${guidesOn ? 7.4 : 8.2}" ry="${guidesOn ? 5.2 : 5.8}" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.2"/>`;
 
           if (this.showFrontLabels) {
-            const lx = chordBaseX + 42 + (idx % 2) * 42;
-            s += `<text x="${lx}" y="${y + 4}" font-size="11.5" font-weight="700" fill="${color}">${global.Theory.midiToName(it.midi, v.preferFlat)}</text>`;
+            const lx = chordBaseX + 36 + (idx % 2) * 38;
+            s += `<text x="${lx}" y="${y + 4}" font-size="11" font-weight="700" fill="${color}">${global.Theory.midiToName(it.midi, v.preferFlat)}</text>`;
           }
         });
       };
