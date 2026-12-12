@@ -123,6 +123,7 @@
     includeBassRoot: true,
     showFrontLabels: false,
     showKeySigLabel: false,
+    editingOpen: false,
     piano: null,
 
     init() {
@@ -250,6 +251,23 @@
         e.stopPropagation();
         this.playCurrent('arp');
       });
+
+      const editBtn = document.getElementById('df-edit-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', () => this.toggleEditPanel());
+      }
+      const removeBtn = document.getElementById('df-remove-btn');
+      if (removeBtn) {
+        removeBtn.addEventListener('click', () => this.removeCurrentCard());
+      }
+      const editSaveBtn = document.getElementById('df-edit-save');
+      if (editSaveBtn) {
+        editSaveBtn.addEventListener('click', () => this.saveEditedCard());
+      }
+      const editCancelBtn = document.getElementById('df-edit-cancel');
+      if (editCancelBtn) {
+        editCancelBtn.addEventListener('click', () => this.closeEditPanel());
+      }
     },
 
     syncDecks(resetCards) {
@@ -296,19 +314,134 @@
       }
     },
 
-    _getSourceCards() {
+    _getSourceArray() {
       if (this.sourceKey === 'review') {
-        return (global.AppState.reviewPile || []).map(c => Object.assign({}, c));
+        return global.AppState.reviewPile || [];
       }
       const idx = Number((this.sourceKey || 'deck:0').split(':')[1]) || 0;
       const deck = global.AppState.decks[idx];
-      return (deck && Array.isArray(deck.cards)) ? deck.cards.map(c => Object.assign({}, c)) : [];
+      return (deck && Array.isArray(deck.cards)) ? deck.cards : [];
+    },
+
+    _getSourceCards() {
+      return this._getSourceArray().map((c, origIdx) => Object.assign({}, c, { _origIdx: origIdx }));
+    },
+
+    closeEditPanel() {
+      this.editingOpen = false;
+      const panel = document.getElementById('df-edit-panel');
+      if (panel) panel.style.display = 'none';
+      const btn = document.getElementById('df-edit-btn');
+      if (btn) btn.classList.remove('active-pill');
+    },
+
+    populateEditDropdowns() {
+      const rSel = document.getElementById('df-edit-root');
+      const tSel = document.getElementById('df-edit-type');
+      const bSel = document.getElementById('df-edit-bass');
+      if (!rSel || !tSel || !bSel) return;
+      const useSym = global.AppState.useSymbols;
+      rSel.innerHTML = '';
+      bSel.innerHTML = '<option value="">None (Root)</option>';
+      global.Theory.DISPLAY_KEYS.forEach((k, i) => {
+        rSel.innerHTML += `<option value="${i}">${k}</option>`;
+        bSel.innerHTML += `<option value="${i}">${k}</option>`;
+      });
+      tSel.innerHTML = '';
+      global.Theory.CHORD_TYPES.forEach(c => {
+        const lbl = global.Theory.chipLabelForChord(c, useSym);
+        tSel.innerHTML += `<option value="${c.id}">${lbl} — ${c.name}</option>`;
+      });
+    },
+
+    toggleEditPanel() {
+      if (!this.cards.length) return;
+      if (this.editingOpen) {
+        this.closeEditPanel();
+        return;
+      }
+      const card = this.cards[this.idx];
+      this.populateEditDropdowns();
+      document.getElementById('df-edit-root').value = String(card.rootPc || 0);
+      document.getElementById('df-edit-type').value = card.chordId || 'maj';
+      const hasBass = card.bassPc !== null && card.bassPc !== undefined && card.bassPc !== card.rootPc;
+      document.getElementById('df-edit-bass').value = hasBass ? String(card.bassPc) : '';
+      document.getElementById('df-edit-beats').value = String(card.beats || 4);
+      const customNote = document.getElementById('df-edit-custom-note');
+      if (customNote) {
+        customNote.style.display = Array.isArray(card.customMidi) && card.customMidi.length ? '' : 'none';
+      }
+      this.editingOpen = true;
+      const panel = document.getElementById('df-edit-panel');
+      if (panel) panel.style.display = 'block';
+      const btn = document.getElementById('df-edit-btn');
+      if (btn) btn.classList.add('active-pill');
+    },
+
+    saveEditedCard() {
+      if (!this.cards.length) return;
+      const card = this.cards[this.idx];
+      const srcArr = this._getSourceArray();
+      const origIdx = typeof card._origIdx === 'number' ? card._origIdx : this.idx;
+      if (origIdx < 0 || origIdx >= srcArr.length) return;
+
+      const rootPc = Number(document.getElementById('df-edit-root').value) || 0;
+      const chordId = document.getElementById('df-edit-type').value || 'maj';
+      const bassVal = document.getElementById('df-edit-bass').value;
+      const rawBass = bassVal === '' ? null : Number(bassVal);
+      const bassPc = (rawBass === rootPc) ? null : rawBass;
+      const beats = Number(document.getElementById('df-edit-beats').value) || 4;
+
+      const updated = { rootPc, chordId, bassPc, beats };
+      srcArr[origIdx] = updated;
+      this.cards[this.idx] = Object.assign({}, updated, { _origIdx: origIdx });
+
+      global.AppState.save();
+      this.closeEditPanel();
+      if (global.DecksModule && typeof global.DecksModule.render === 'function') {
+        global.DecksModule.render();
+      }
+      this.renderCard();
+    },
+
+    removeCurrentCard() {
+      if (!this.cards.length) return;
+      const card = this.cards[this.idx];
+      const v = this._resolveCardVoicing(card);
+      const srcLabel = this.sourceKey === 'review'
+        ? 'Review Pile'
+        : ((global.AppState.decks[Number(this.sourceKey.split(':')[1]) || 0] || {}).name || 'this deck');
+      if (!confirm(`Remove "${v.symbolName}" from ${srcLabel}?`)) return;
+
+      const srcArr = this._getSourceArray();
+      const origIdx = typeof card._origIdx === 'number' ? card._origIdx : this.idx;
+      if (origIdx >= 0 && origIdx < srcArr.length) {
+        srcArr.splice(origIdx, 1);
+      }
+
+      // Remove from current view & reindex remaining _origIdx values
+      this.cards.splice(this.idx, 1);
+      this.cards.forEach(c => {
+        if (typeof c._origIdx === 'number' && c._origIdx > origIdx) c._origIdx--;
+      });
+      if (this.idx >= this.cards.length) {
+        this.idx = Math.max(0, this.cards.length - 1);
+      }
+      this.flipped = false;
+      this.closeEditPanel();
+
+      global.AppState.save();
+      if (global.DecksModule && typeof global.DecksModule.render === 'function') {
+        global.DecksModule.render();
+      }
+      this.syncDecks(false);
     },
 
     loadCardsFromSource() {
       this.cards = this._getSourceCards();
       this.idx = 0;
       this.flipped = false;
+      this.closeEditPanel();
       this.renderCard();
     },
 
@@ -316,6 +449,7 @@
       if (!this.cards.length) return;
       this.idx = (this.idx + delta + this.cards.length) % this.cards.length;
       this.flipped = false;
+      this.closeEditPanel();
       this.renderCard();
     },
 
@@ -327,6 +461,7 @@
       }
       this.idx = 0;
       this.flipped = false;
+      this.closeEditPanel();
       this.renderCard();
     },
 
@@ -521,16 +656,25 @@
         counterEl.textContent = '0 cards';
         frontClefHint.textContent = 'Empty Deck';
         if (frontKeyBadge) frontKeyBadge.style.display = 'none';
-        frontStaffEl.innerHTML = '<div style="padding:32px 12px;color:#475569;font-weight:600;">This deck has no cards yet. Add chords in <strong>2. Chord Builder</strong>, <strong>5. Jazz Builder</strong>, or <strong>6. My Decks</strong>.</div>';
+        frontStaffEl.innerHTML = '<div style="padding:32px 12px;color:#475569;font-weight:600;">This deck has no cards yet. Add chords in <strong>2. Chord Builder</strong>, <strong>4. Jazz Builder</strong>, or <strong>5. My Decks</strong>.</div>';
         backSymbolEl.textContent = 'No Cards';
         backNameEl.textContent = '';
         backNotesEl.textContent = '';
         backFormulaEl.textContent = '';
         this.flipped = false;
+        this.closeEditPanel();
+        const eb = document.getElementById('df-edit-btn');
+        const rb = document.getElementById('df-remove-btn');
+        if (eb) eb.disabled = true;
+        if (rb) rb.disabled = true;
         this.renderFlipState();
         return;
       }
 
+      const eb = document.getElementById('df-edit-btn');
+      const rb = document.getElementById('df-remove-btn');
+      if (eb) eb.disabled = false;
+      if (rb) rb.disabled = false;
       this.idx = Math.min(this.idx, this.cards.length - 1);
       const card = this.cards[this.idx];
       const v = this._resolveCardVoicing(card);

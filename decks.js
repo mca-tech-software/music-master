@@ -435,7 +435,7 @@
 
       if (!deck.cards.length) {
         titleEl.textContent = 'Deck is empty';
-        subEl.textContent = 'Use Add Chord below, or send chords from Reverse Finder, Slash Builder, or Jazz Builder.';
+        subEl.textContent = 'Use Add Chord below, or send chords from Chord Builder, Reverse Finder, or Jazz Builder.';
         if (this.piano) this.piano.setNotes([], null, false);
         return;
       }

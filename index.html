@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="30">
+  <meta name="app-version" content="31">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=30">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=30">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=30">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=30">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=30">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=30">
-  <link rel="manifest" href="manifest.json?v=30">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=31">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=31">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=31">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=31">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=31">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=31">
+  <link rel="manifest" href="manifest.json?v=31">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -42,11 +42,10 @@
     <button type="button" class="tab-btn active" data-tab="tab-deck-flashcards">1. Flashcards</button>
     <button type="button" class="tab-btn" data-tab="tab-flashcards">2. Chord Builder</button>
     <button type="button" class="tab-btn" data-tab="tab-reverse">3. Reverse Finder</button>
-    <button type="button" class="tab-btn" data-tab="tab-slash">4. Slash Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-jazz">5. Jazz Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-decks">6. My Decks</button>
-    <button type="button" class="tab-btn" data-tab="tab-harmony">7. Harmony</button>
-    <button type="button" class="tab-btn" data-tab="tab-vocal">8. Vocal Coach</button>
+    <button type="button" class="tab-btn" data-tab="tab-jazz">4. Jazz Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-decks">5. My Decks</button>
+    <button type="button" class="tab-btn" data-tab="tab-harmony">6. Harmony</button>
+    <button type="button" class="tab-btn" data-tab="tab-vocal">7. Vocal Coach</button>
   </nav>
 
   <main class="main-container">
@@ -112,6 +111,33 @@
             <button type="button" class="btn" id="df-play-arp">▶ Arpeggio</button>
             <button type="button" class="btn btn-sm" id="df-shuffle">🔀 Shuffle</button>
             <button type="button" class="btn btn-sm" id="df-reset-order">↺ Reset Order</button>
+            <button type="button" class="btn btn-sm" id="df-edit-btn" title="Edit this card's chord, slash bass, or beats">✏️ Edit Card</button>
+            <button type="button" class="btn btn-sm btn-danger" id="df-remove-btn" title="Remove this card from the deck">🗑️ Remove</button>
+          </div>
+        </div>
+
+        <!-- Inline Edit Card Panel -->
+        <div id="df-edit-panel" class="filter-section" style="display:none;margin-bottom:10px;border-color:var(--accent);">
+          <div class="row-between" style="margin-bottom:8px;">
+            <strong>✏️ Edit Current Card</strong>
+            <span class="small muted" id="df-edit-custom-note" style="display:none;color:#fbbf24;">Saving replaces this card's custom Jazz/Harmony voicing with the selected chord.</span>
+          </div>
+          <div class="row-flex">
+            <label class="small muted" for="df-edit-root">Root:</label>
+            <select id="df-edit-root" class="select-input"></select>
+            <label class="small muted" for="df-edit-type">Chord:</label>
+            <select id="df-edit-type" class="select-input"></select>
+            <label class="small muted" for="df-edit-bass">Slash Bass:</label>
+            <select id="df-edit-bass" class="select-input"></select>
+            <label class="small muted" for="df-edit-beats">Beats:</label>
+            <select id="df-edit-beats" class="select-input">
+              <option value="2">2 beats</option>
+              <option value="4">4 beats</option>
+              <option value="6">6 beats</option>
+              <option value="8">8 beats</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-green" id="df-edit-save">✔ Save Changes</button>
+            <button type="button" class="btn btn-sm" id="df-edit-cancel">Cancel</button>
           </div>
         </div>
 
@@ -119,92 +145,73 @@
       </div>
     </section>
 
-    <!-- TAB 2: CHORD BUILDER -->
+    <!-- TAB 2: CHORD BUILDER (WITH INTEGRATED SLASH CHORDS) -->
     <section id="tab-flashcards" class="tab-panel">
       <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">Chord Builder (Single Select)</h2>
+        <div class="row-between" style="margin-bottom:8px;">
+          <div class="row-flex" id="fc-quick-presets"><span class="small muted">Quick Presets:</span></div>
           <div class="row-flex">
-            <span class="badge" id="fc-deck-counter">No Chord Selected</span>
-            <span class="badge" id="fc-active-deck-badge" title="Currently selected deck in 6. My Decks">Target Deck: Loading...</span>
-            <button type="button" class="btn btn-sm" id="fc-review-only">★ Review Pile (0)</button>
+            <button type="button" class="btn btn-sm" id="fc-oct2">Bass Oct 2</button>
+            <button type="button" class="btn btn-sm active-pill" id="fc-oct3">Bass Oct 3</button>
+            <button type="button" class="btn btn-sm" id="fc-staff-labels">Staff Labels: ON</button>
           </div>
         </div>
 
-        <!-- Keys Grid (Single-Select) -->
+        <div class="stage-display">
+          <div class="big-chord" id="fc-title">C</div>
+          <div class="chord-sub" id="fc-sub"></div>
+          <div class="small" id="fc-status" style="color:#4ade80;"></div>
+        </div>
+
+        <div class="staff-box" id="fc-staff-svg"></div>
+        <div id="fc-piano"></div>
+
+        <div class="row-between" style="margin:10px 0;">
+          <div class="row-flex">
+            <button type="button" class="btn btn-primary" id="fc-play-full">▶ Play Chord</button>
+            <button type="button" class="btn" id="fc-play-arp">▶ Arpeggio</button>
+            <button type="button" class="btn btn-amber" id="fc-play-lh">LH Bass Only</button>
+            <button type="button" class="btn" id="fc-play-rh">RH Treble Only</button>
+          </div>
+          <div class="row-flex">
+            <label class="small muted" for="fc-deck-select"><strong>Deck:</strong></label>
+            <select id="fc-deck-select" class="select-input" style="min-height:36px;" title="Select which deck in 5. My Decks receives this chord"></select>
+            <select id="fc-add-beats" class="select-input" style="min-height:36px;" title="Beats when adding to deck">
+              <option value="2">2 beats</option>
+              <option value="4" selected>4 beats</option>
+              <option value="6">6 beats</option>
+              <option value="8">8 beats</option>
+            </select>
+            <button type="button" class="btn btn-green" id="fc-add-deck">+ Add to Deck</button>
+          </div>
+        </div>
+
         <div class="filter-section">
           <div class="filter-head">
-            <div class="filter-label">Key (Single Select) <span class="badge" id="fc-keys-count">None</span></div>
-            <div class="filter-controls">
-              <button type="button" class="btn btn-sm" id="fc-keys-clear">Clear</button>
-              <button type="button" class="btn btn-sm" id="fc-keys-toggle">Hide Grid</button>
-            </div>
+            <div class="filter-label">Key / Root <span class="badge" id="fc-keys-count">C</span></div>
           </div>
           <div id="fc-keys-grid" class="chip-grid"></div>
         </div>
 
-        <!-- Chord Types Grid (Single-Select) -->
         <div class="filter-section">
           <div class="filter-head">
-            <div class="filter-label">Chord Type (Single Select) <span class="badge" id="fc-types-count">None</span></div>
+            <div class="filter-label">Chord Type (26 Qualities) <span class="badge" id="fc-types-count">Major</span></div>
             <div class="filter-controls">
-              <button type="button" class="btn btn-sm" id="fc-types-clear">Clear</button>
               <button type="button" class="btn btn-sm" id="fc-types-toggle">Hide Grid</button>
             </div>
           </div>
           <div id="fc-types-grid" class="chip-grid wide"></div>
         </div>
 
-        <!-- Slash / Bass Voicings Grid (Single-Select) -->
         <div class="filter-section">
           <div class="filter-head">
-            <div class="filter-label">Slash / Bass Voicing (Single Select) <span class="badge" id="fc-voicings-count">Default: Root</span></div>
+            <div class="filter-label">Slash / Bass Note (with Harmonic Role) <span class="badge" id="fc-bass-count">Root (C)</span></div>
             <div class="filter-controls">
-              <button type="button" class="btn btn-sm" id="fc-voicings-clear">Reset to Root</button>
-              <button type="button" class="btn btn-sm" id="fc-voicings-toggle">Hide Grid</button>
+              <button type="button" class="btn btn-sm" id="fc-bass-reset">Reset to Root</button>
+              <button type="button" class="btn btn-sm" id="fc-bass-toggle">Hide Grid</button>
             </div>
           </div>
-          <div id="fc-voicings-grid" class="chip-grid voicings"></div>
-        </div>
-      </div>
-
-      <!-- Flashcard Study Stage -->
-      <div class="card">
-        <div class="row-between">
-          <div class="row-flex">
-            <button type="button" class="btn btn-sm active-pill" id="fc-dir-n2c">Notes → Chord</button>
-            <button type="button" class="btn btn-sm" id="fc-dir-c2n">Chord → Build It</button>
-          </div>
-          <div class="row-flex">
-            <button type="button" class="btn btn-primary btn-sm" id="fc-play">▶ Play Chord</button>
-            <button type="button" class="btn btn-sm" id="fc-mark-review">☆ Mark for Review</button>
-            <select id="fc-add-beats" class="select-input" style="min-height:32px;padding:4px 8px;font-size:0.82rem;" title="Beats when adding to My Decks">
-              <option value="2">2 beats</option>
-              <option value="4" selected>4 beats</option>
-              <option value="6">6 beats</option>
-              <option value="8">8 beats</option>
-            </select>
-            <button type="button" class="btn btn-green btn-sm" id="fc-add-deck">+ Add to Deck</button>
-          </div>
-        </div>
-
-        <div class="stage-display">
-          <div class="big-chord" id="fc-prompt">Select a Key & a Chord Type above</div>
-          <div class="chord-sub" id="fc-sub"></div>
-          <div class="feedback-banner" id="fc-feedback"></div>
-        </div>
-
-        <div id="fc-piano"></div>
-
-        <div class="row-between" style="margin-top:10px;">
-          <div class="row-flex">
-            <button type="button" class="btn" id="fc-prev">◀ Prev</button>
-            <button type="button" class="btn btn-primary" id="fc-toggle-ans">Show / Hide Answer</button>
-            <button type="button" class="btn btn-green" id="fc-check" style="display:none;">✔ Check Answer</button>
-            <button type="button" class="btn" id="fc-clear-keys" style="display:none;">Clear Keys</button>
-            <button type="button" class="btn" id="fc-shuffle">🔀 Shuffle</button>
-          </div>
-          <button type="button" class="btn" id="fc-next">Next Card ▶</button>
+          <div id="fc-bass-grid" class="chip-grid"></div>
         </div>
       </div>
     </section>
@@ -224,49 +231,6 @@
             <button type="button" class="btn" id="rev-clear">Clear Keys</button>
           </div>
           <button type="button" class="btn btn-green" id="rev-add-deck">+ Add to Current Deck</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: SLASH BUILDER -->
-    <section id="tab-slash" class="tab-panel">
-      <div class="card">
-        <div class="row-between" style="margin-bottom:10px;">
-          <div class="row-flex" id="sl-presets"><span class="small muted">Presets:</span></div>
-          <div class="row-flex">
-            <span class="small muted">Bass Octave:</span>
-            <button type="button" class="btn btn-sm" id="sl-oct2">Oct 2</button>
-            <button type="button" class="btn btn-sm active-pill" id="sl-oct3">Oct 3</button>
-          </div>
-        </div>
-
-        <div class="stage-display">
-          <div class="big-chord" id="sl-title">E♭/G</div>
-          <div class="chord-sub" id="sl-sub"></div>
-          <div class="small muted" id="sl-status" style="color:#4ade80;"></div>
-        </div>
-
-        <div id="sl-piano"></div>
-
-        <div class="row-between" style="margin:10px 0;">
-          <button type="button" class="btn btn-primary" id="sl-play">▶ Play Slash Chord</button>
-          <div class="row-flex">
-            <button type="button" class="btn btn-amber" id="sl-save-review">☆ Save to Review Pile</button>
-            <button type="button" class="btn btn-green" id="sl-add-deck">+ Add to Current Deck</button>
-          </div>
-        </div>
-
-        <div class="filter-section">
-          <div class="filter-label" style="margin-bottom:6px;">Upper Chord Root</div>
-          <div id="sl-root-grid" class="chip-grid"></div>
-        </div>
-        <div class="filter-section">
-          <div class="filter-label" style="margin-bottom:6px;">Upper Chord Quality</div>
-          <div id="sl-type-grid" class="chip-grid wide"></div>
-        </div>
-        <div class="filter-section">
-          <div class="filter-label" style="margin-bottom:6px;">Bass Note (with Harmonic Role)</div>
-          <div id="sl-bass-grid" class="chip-grid"></div>
         </div>
       </div>
     </section>
@@ -630,7 +594,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v30</footer>
+  <footer class="app-footer">Music Master · v31</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -691,7 +655,7 @@
         <div class="settings-row">
           <div>
             <strong>Instrument Display</strong>
-            <div class="small muted">Choose Piano or Guitar fretboard across all 8 tabs (with Capo &amp; Left-Handed flip)</div>
+            <div class="small muted">Choose Piano or Guitar fretboard across all 7 tabs (with Capo &amp; Left-Handed flip)</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm active-pill" id="btn-inst-piano">🎹 Piano</button>
@@ -701,8 +665,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v30)</strong>
-            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v30</div>
+            <strong>App Updates (v31)</strong>
+            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v31</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -738,7 +702,6 @@
   <script src="deck-flashcards.js"></script>
   <script src="flashcards.js"></script>
   <script src="reverse.js"></script>
-  <script src="slash.js"></script>
   <script src="jazz.js"></script>
   <script src="decks.js"></script>
   <script src="circle.js"></script>

@@ -1,130 +1,236 @@
-/* Mode 1: Chord Builder — Single-Select Key, Chord Type & Voicing, Review Pile */
+/* Mode 2: Chord Builder — Jazz-Style Layout (Grand Staff + Instrument Above, Chord & Slash Controls Below) */
 (function (global) {
   'use strict';
 
-  const VOICING_OPTS = [
-    { id: 'root',  label: 'Root Position' },
-    { id: 'inv1',  label: '1st Inversion (3rd Bass)' },
-    { id: 'inv2',  label: '2nd Inversion (5th Bass)' },
-    { id: 'inv3',  label: '3rd Inversion (7th Bass)' },
-    { id: 'slash', label: 'Jazz Slash (External Bass)' }
+  const QUICK_PRESETS = [
+    { label: 'C',     r: 0, t: 'maj',  b: null },
+    { label: 'E♭/G',  r: 3, t: 'maj',  b: 7 },
+    { label: 'C/E',   r: 0, t: 'maj',  b: 4 },
+    { label: 'F/G',   r: 5, t: 'maj',  b: 7 },
+    { label: 'C°/E♭', r: 0, t: 'dim',  b: 3 },
+    { label: 'A+/C♯', r: 9, t: 'aug',  b: 1 },
+    { label: 'Dm9',   r: 2, t: 'm9',   b: null },
+    { label: 'G13',   r: 7, t: '13',   b: null }
   ];
 
+  // Staff helper: convert MIDI to diatonic step (C4 = 28)
+  const PC_TO_STEP_SHARP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+  const PC_TO_ACC_SHARP  = ['', '♯', '', '♯', '', '', '♯', '', '♯', '', '♯', ''];
+  const PC_TO_STEP_FLAT  = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6];
+  const PC_TO_ACC_FLAT   = ['', '♭', '', '♭', '', '', '♭', '', '♭', '', '♭', ''];
+
+  function midiToStaffPos(midi, preferFlat) {
+    const oct = Math.floor(midi / 12) - 1;
+    const pc = midi % 12;
+    const stepInOct = (preferFlat ? PC_TO_STEP_FLAT : PC_TO_STEP_SHARP)[pc];
+    const acc = (preferFlat ? PC_TO_ACC_FLAT : PC_TO_ACC_SHARP)[pc];
+    return { step: oct * 7 + stepInOct, acc };
+  }
+
   const FlashcardsModule = {
-    selectedKey: null,     // single-select: 0..11 or null
-    selectedType: null,    // single-select: chordId or null
-    selectedVoicing: null, // single-select: null defaults to 'root'
-    gridVisible: { keys: true, types: true, voicings: true },
-    direction: 'notes_to_chord', // or 'chord_to_notes'
-    useReviewOnly: false,
-    deck: [],
-    idx: 0,
-    answerShown: false,
-    userNotes: new Set(),
+    rootPc: 0,          // C default (single-select 0..11)
+    chordId: 'maj',     // Major default (single-select)
+    bassPc: null,       // null = Root Position, or 0..11 for Slash / Inversion bass
+    bassOct: 3,         // 2 or 3
+    showStaffLabels: true,
+    gridVisible: { types: true, bass: true },
     piano: null,
 
     init() {
-      this.piano = new global.PianoKeyboard(document.getElementById('fc-piano'), {
-        onKeyClick: (midi) => this.onKeyTap(midi)
-      });
+      this.piano = new global.PianoKeyboard(document.getElementById('fc-piano'), { lowOct: 2, highOct: 5 });
       this.bindControls();
-      this.renderFilterGrids();
-      this.rebuildDeck();
       this.syncActiveDeckLabel();
+      this.render();
     },
 
     bindControls() {
-      document.getElementById('fc-keys-clear').addEventListener('click', () => {
-        this.selectedKey = null;
-        this.renderFilterGrids();
-        this.rebuildDeck();
-      });
-      document.getElementById('fc-keys-toggle').addEventListener('click', (e) => {
-        this.gridVisible.keys = !this.gridVisible.keys;
-        e.target.textContent = this.gridVisible.keys ? 'Hide Grid' : 'Show Grid';
-        document.getElementById('fc-keys-grid').classList.toggle('hidden', !this.gridVisible.keys);
+      const presetWrap = document.getElementById('fc-quick-presets');
+      if (presetWrap) {
+        QUICK_PRESETS.forEach(p => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-sm';
+          b.textContent = p.label;
+          b.addEventListener('click', () => {
+            this.rootPc = p.r;
+            this.chordId = p.t;
+            this.bassPc = p.b;
+            this.render();
+            this.play('block');
+          });
+          presetWrap.appendChild(b);
+        });
+      }
+
+      document.getElementById('fc-oct2').addEventListener('click', () => { this.bassOct = 2; this.render(); });
+      document.getElementById('fc-oct3').addEventListener('click', () => { this.bassOct = 3; this.render(); });
+      document.getElementById('fc-staff-labels').addEventListener('click', (e) => {
+        this.showStaffLabels = !this.showStaffLabels;
+        e.target.textContent = this.showStaffLabels ? 'Staff Labels: ON' : 'Staff Labels: OFF';
+        this.render();
       });
 
-      document.getElementById('fc-types-clear').addEventListener('click', () => {
-        this.selectedType = null;
-        this.renderFilterGrids();
-        this.rebuildDeck();
-      });
+      document.getElementById('fc-play-full').addEventListener('click', () => this.play('block'));
+      document.getElementById('fc-play-arp').addEventListener('click', () => this.play('arp'));
+      document.getElementById('fc-play-lh').addEventListener('click', () => this.play('lh'));
+      document.getElementById('fc-play-rh').addEventListener('click', () => this.play('rh'));
+
+      const deckSel = document.getElementById('fc-deck-select');
+      if (deckSel) {
+        deckSel.addEventListener('change', (e) => {
+          const idx = Number(e.target.value) || 0;
+          if (global.DecksModule) {
+            global.DecksModule.deckIdx = idx;
+            global.AppState.activeDeckIdx = idx;
+            global.AppState.save();
+            global.DecksModule.render();
+          }
+        });
+      }
+
+      document.getElementById('fc-add-deck').addEventListener('click', () => this.addCurrentToMyDeck());
+
       document.getElementById('fc-types-toggle').addEventListener('click', (e) => {
         this.gridVisible.types = !this.gridVisible.types;
         e.target.textContent = this.gridVisible.types ? 'Hide Grid' : 'Show Grid';
         document.getElementById('fc-types-grid').classList.toggle('hidden', !this.gridVisible.types);
       });
 
-      document.getElementById('fc-voicings-clear').addEventListener('click', () => {
-        this.selectedVoicing = null;
-        this.renderFilterGrids();
-        this.rebuildDeck();
-      });
-      document.getElementById('fc-voicings-toggle').addEventListener('click', (e) => {
-        this.gridVisible.voicings = !this.gridVisible.voicings;
-        e.target.textContent = this.gridVisible.voicings ? 'Hide Grid' : 'Show Grid';
-        document.getElementById('fc-voicings-grid').classList.toggle('hidden', !this.gridVisible.voicings);
+      document.getElementById('fc-bass-reset').addEventListener('click', () => {
+        this.bassPc = null;
+        this.render();
       });
 
-      document.getElementById('fc-dir-n2c').addEventListener('click', () => {
-        this.direction = 'notes_to_chord';
-        this.answerShown = false;
-        this.userNotes.clear();
-        this.renderCard();
-      });
-      document.getElementById('fc-dir-c2n').addEventListener('click', () => {
-        this.direction = 'chord_to_notes';
-        this.answerShown = false;
-        this.userNotes.clear();
-        this.renderCard();
-      });
-      document.getElementById('fc-review-only').addEventListener('click', () => {
-        this.useReviewOnly = !this.useReviewOnly;
-        this.rebuildDeck();
-      });
-
-      document.getElementById('fc-play').addEventListener('click', () => this.playCurrent());
-      document.getElementById('fc-mark-review').addEventListener('click', () => this.toggleReviewCurrent());
-      document.getElementById('fc-add-deck').addEventListener('click', () => this.addCurrentToMyDeck());
-      document.getElementById('fc-prev').addEventListener('click', () => this.step(-1));
-      document.getElementById('fc-next').addEventListener('click', () => this.step(1));
-      document.getElementById('fc-shuffle').addEventListener('click', () => this.shuffleDeck());
-      document.getElementById('fc-toggle-ans').addEventListener('click', () => {
-        this.answerShown = !this.answerShown;
-        this.renderCard();
-      });
-      document.getElementById('fc-check').addEventListener('click', () => this.checkBuild());
-      document.getElementById('fc-clear-keys').addEventListener('click', () => {
-        this.userNotes.clear();
-        this.setFeedback('', '');
-        this.renderCard();
+      document.getElementById('fc-bass-toggle').addEventListener('click', (e) => {
+        this.gridVisible.bass = !this.gridVisible.bass;
+        e.target.textContent = this.gridVisible.bass ? 'Hide Grid' : 'Show Grid';
+        document.getElementById('fc-bass-grid').classList.toggle('hidden', !this.gridVisible.bass);
       });
     },
 
-    renderFilterGrids() {
-      const useSym = global.AppState.useSymbols;
+    computeVoicing() {
+      const effectiveBassPc = (this.bassPc !== null && this.bassPc !== undefined && this.bassPc !== this.rootPc)
+        ? this.bassPc
+        : null;
+      const rh = global.Theory.buildChordMidi(this.rootPc, this.chordId, 4, null, this.bassOct);
+      const bassNotePc = effectiveBassPc !== null ? effectiveBassPc : this.rootPc;
+      let lhMidi = (this.bassOct + 1) * 12 + bassNotePc;
+      const lowestRh = Math.min(...rh);
+      while (lhMidi >= lowestRh) lhMidi -= 12;
+      const lh = [lhMidi];
+      const all = Array.from(new Set([...lh, ...rh])).sort((a, b) => a - b);
+      return { lh, rh, all, effectiveBassPc };
+    },
 
-      // Keys Grid (Single-Select)
+    play(which) {
+      const { lh, rh, all } = this.computeVoicing();
+      if (which === 'lh') global.PianoAudio.playNotes(lh, { duration: 1.4 });
+      else if (which === 'rh') global.PianoAudio.playNotes(rh, { duration: 1.4 });
+      else if (which === 'arp') global.PianoAudio.playNotes(all, { duration: 1.8, style: 'arp' });
+      else global.PianoAudio.playNotes(all, { duration: 1.5 });
+    },
+
+    renderGrandStaff(lh, rh, preferFlat) {
+      const svgEl = document.getElementById('fc-staff-svg');
+      if (!svgEl) return;
+      const W = 540, H = 220;
+      const trebleBottomY = 92;  // E4 (step 30)
+      const bassBottomY   = 186; // G2 (step 18)
+      const stepPx = 5.5;
+
+      const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
+      const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
+
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:540px;height:auto;display:block;margin:0 auto;">`;
+      s += `<line x1="42" y1="${trebleBottomY - 44}" x2="42" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.5"/>`;
+      s += `<line x1="${W - 22}" y1="${trebleBottomY - 44}" x2="${W - 22}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2"/>`;
+
+      for (let i = 0; i < 5; i++) {
+        const yt = trebleBottomY - i * (stepPx * 2);
+        const yb = bassBottomY - i * (stepPx * 2);
+        s += `<line x1="42" y1="${yt}" x2="${W - 22}" y2="${yt}" stroke="#334155" stroke-width="1.2"/>`;
+        s += `<line x1="42" y1="${yb}" x2="${W - 22}" y2="${yb}" stroke="#334155" stroke-width="1.2"/>`;
+      }
+
+      s += `<text x="52" y="${trebleBottomY - 6}" font-size="52" fill="#0f172a" font-family="serif">𝄞</text>`;
+      s += `<text x="52" y="${bassBottomY - 12}" font-size="40" fill="#0f172a" font-family="serif">𝄢</text>`;
+
+      s += `<text x="108" y="28" font-size="11" font-weight="700" fill="#0284c7">RH Treble (Chord)</text>`;
+      s += `<text x="108" y="132" font-size="11" font-weight="700" fill="#b45309">LH Bass (${this.bassPc !== null && this.bassPc !== this.rootPc ? 'Slash Bass' : 'Root'})</text>`;
+
+      const drawHand = (midiList, clef, color) => {
+        const baseX = 270;
+        const items = midiList.map(m => Object.assign({ midi: m }, midiToStaffPos(m, preferFlat))).sort((a, b) => a.step - b.step);
+        let prevStep = -999;
+        let shifted = false;
+        let accCol = 0;
+
+        items.forEach((it, idx) => {
+          const y = clef === 'treble' ? yForTreble(it.step) : yForBass(it.step);
+          shifted = (it.step - prevStep === 1 && !shifted);
+          const nx = baseX + (shifted ? 14 : 0);
+          prevStep = it.step;
+
+          const minLine = clef === 'treble' ? 30 : 18;
+          const maxLine = clef === 'treble' ? 38 : 26;
+          if (it.step < minLine) {
+            for (let st = minLine - 2; st >= it.step; st -= 2) {
+              const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
+              s += `<line x1="${nx - 12}" y1="${ly}" x2="${nx + 12}" y2="${ly}" stroke="#0f172a" stroke-width="1.4"/>`;
+            }
+          } else if (it.step > maxLine) {
+            for (let st = maxLine + 2; st <= it.step; st += 2) {
+              const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
+              s += `<line x1="${nx - 12}" y1="${ly}" x2="${nx + 12}" y2="${ly}" stroke="#0f172a" stroke-width="1.4"/>`;
+            }
+          }
+
+          if (it.acc) {
+            const ax = baseX - 20 - (accCol % 2) * 14;
+            accCol++;
+            s += `<text x="${ax}" y="${y + 5}" font-size="16" font-weight="800" fill="${color}">${it.acc}</text>`;
+          }
+
+          s += `<ellipse cx="${nx}" cy="${y}" rx="7.2" ry="5.2" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.1"/>`;
+
+          if (this.showStaffLabels) {
+            const lx = baseX + 42 + (idx % 2) * 38;
+            s += `<text x="${lx}" y="${y + 4}" font-size="11" font-weight="700" fill="${color}">${global.Theory.midiToName(it.midi, preferFlat)}</text>`;
+          }
+        });
+      };
+
+      drawHand(rh, 'treble', '#0284c7');
+      drawHand(lh, 'bass', '#d97706');
+
+      s += '</svg>';
+      svgEl.innerHTML = s;
+    },
+
+    render() {
+      const useSym = global.AppState.useSymbols;
+      const preferFlat = global.Theory.FLAT_KEY_PCS.has(this.rootPc);
+
+      document.getElementById('fc-oct2').classList.toggle('active-pill', this.bassOct === 2);
+      document.getElementById('fc-oct3').classList.toggle('active-pill', this.bassOct === 3);
+
+      // 1. Key / Root Grid (Single-Select)
       const kGrid = document.getElementById('fc-keys-grid');
       kGrid.innerHTML = '';
       global.Theory.DISPLAY_KEYS.forEach((label, pc) => {
-        const isSelected = this.selectedKey === pc;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'chip' + (isSelected ? ' selected' : '');
+        b.className = 'chip' + (this.rootPc === pc ? ' selected' : '');
         b.textContent = label;
         b.addEventListener('click', () => {
-          this.selectedKey = isSelected ? null : pc;
-          this.renderFilterGrids();
-          this.rebuildDeck();
+          this.rootPc = pc;
+          this.render();
         });
         kGrid.appendChild(b);
       });
-      document.getElementById('fc-keys-count').textContent =
-        this.selectedKey !== null ? global.Theory.DISPLAY_KEYS[this.selectedKey] : 'None';
+      document.getElementById('fc-keys-count').textContent = global.Theory.DISPLAY_KEYS[this.rootPc];
 
-      // Chord Types Grid (Single-Select, grouped)
+      // 2. Chord Types Grid (Single-Select, grouped)
       const tGrid = document.getElementById('fc-types-grid');
       tGrid.innerHTML = '';
       let lastGroup = '';
@@ -136,283 +242,124 @@
           tGrid.appendChild(gLbl);
           lastGroup = c.group;
         }
-        const isSelected = this.selectedType === c.id;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'chip' + (isSelected ? ' selected' : '');
+        b.className = 'chip' + (this.chordId === c.id ? ' selected' : '');
         b.textContent = global.Theory.chipLabelForChord(c, useSym);
         b.title = c.name;
         b.addEventListener('click', () => {
-          this.selectedType = isSelected ? null : c.id;
-          this.renderFilterGrids();
-          this.rebuildDeck();
+          this.chordId = c.id;
+          this.render();
         });
         tGrid.appendChild(b);
       });
-      const activeType = this.selectedType ? global.Theory.CHORD_BY_ID[this.selectedType] : null;
-      document.getElementById('fc-types-count').textContent =
-        activeType ? global.Theory.chipLabelForChord(activeType, useSym) : 'None';
+      const activeType = global.Theory.CHORD_BY_ID[this.chordId];
+      document.getElementById('fc-types-count').textContent = activeType ? global.Theory.chipLabelForChord(activeType, useSym) : '';
 
-      // Voicings Grid (Single-Select)
-      const vGrid = document.getElementById('fc-voicings-grid');
-      vGrid.innerHTML = '';
-      VOICING_OPTS.forEach(v => {
-        const isSelected = this.selectedVoicing === v.id;
+      // 3. Slash / Bass Note Grid with Harmonic Role (Single-Select)
+      const chordPcs = new Set(global.Theory.CHORD_BY_ID[this.chordId].intervals.map(iv => iv % 12));
+      const bGrid = document.getElementById('fc-bass-grid');
+      bGrid.innerHTML = '';
+
+      const effectiveBassPc = (this.bassPc !== null && this.bassPc !== undefined && this.bassPc !== this.rootPc)
+        ? this.bassPc
+        : null;
+
+      global.Theory.DISPLAY_KEYS.forEach((k, pc) => {
+        const rel = (pc - this.rootPc + 12) % 12;
+        const role = rel === 0 ? 'Root' : (chordPcs.has(rel) ? (global.Theory.INTERVAL_LABELS[rel] || 'Tone') : 'Ext');
+        const isActive = effectiveBassPc === null ? (pc === this.rootPc) : (pc === effectiveBassPc);
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'chip' + (isSelected ? ' bass-selected' : '');
-        b.textContent = v.label;
+        b.className = 'chip' + (isActive ? ' bass-selected' : '');
+        b.innerHTML = `${k}<div style="font-size:0.7rem;opacity:0.82">${role}</div>`;
         b.addEventListener('click', () => {
-          this.selectedVoicing = isSelected ? null : v.id;
-          this.renderFilterGrids();
-          this.rebuildDeck();
+          this.bassPc = (pc === this.rootPc) ? null : pc;
+          this.render();
         });
-        vGrid.appendChild(b);
+        bGrid.appendChild(b);
       });
-      const activeObj = VOICING_OPTS.find(v => v.id === this.selectedVoicing);
-      document.getElementById('fc-voicings-count').textContent = activeObj ? activeObj.label : 'Default: Root';
-    },
 
-    _bassForVoicing(rootPc, chordId, vId) {
-      const ivs = global.Theory.CHORD_BY_ID[chordId].intervals;
-      if (vId === 'root') return null;
-      if (vId === 'inv1' && ivs.length >= 2) return (rootPc + ivs[1]) % 12;
-      if (vId === 'inv2' && ivs.length >= 3) return (rootPc + ivs[2]) % 12;
-      if (vId === 'inv3' && ivs.length >= 4) return (rootPc + ivs[3]) % 12;
-      if (vId === 'slash') {
-        const hasMinor3 = ivs.includes(3);
-        const hasSus2 = ivs.includes(2);
-        const offset = (hasMinor3 || hasSus2) ? 5 : 2;
-        return (rootPc + offset) % 12;
-      }
-      return null;
-    },
-
-    rebuildDeck() {
-      const reviewBtn = document.getElementById('fc-review-only');
-      reviewBtn.classList.toggle('active-pill', this.useReviewOnly);
-      reviewBtn.textContent = `★ Review Pile (${global.AppState.reviewPile.length})`;
-
-      if (this.useReviewOnly) {
-        this.deck = global.AppState.reviewPile.map(c => Object.assign({}, c));
+      const bassBadge = document.getElementById('fc-bass-count');
+      if (effectiveBassPc === null) {
+        bassBadge.textContent = `Root (${global.Theory.DISPLAY_KEYS[this.rootPc]})`;
       } else {
-        const list = [];
-        if (this.selectedKey !== null && this.selectedType !== null) {
-          const voicing = this.selectedVoicing || 'root';
-          const bassPc = this._bassForVoicing(this.selectedKey, this.selectedType, voicing);
-          if (voicing === 'root' || bassPc !== null) {
-            list.push({ rootPc: this.selectedKey, chordId: this.selectedType, bassPc });
-          }
-        }
-        this.deck = list;
+        const rel = (effectiveBassPc - this.rootPc + 12) % 12;
+        const role = chordPcs.has(rel) ? (global.Theory.INTERVAL_LABELS[rel] || 'Chord Tone') : 'External Bass';
+        bassBadge.textContent = `/${global.Theory.pcName(effectiveBassPc, preferFlat)} (${role})`;
       }
 
-      this.idx = 0;
-      this.answerShown = false;
-      this.userNotes.clear();
-      const counterEl = document.getElementById('fc-deck-counter');
-      if (this.useReviewOnly) {
-        counterEl.textContent = `Review Pile: ${this.deck.length}`;
-      } else if (this.deck.length) {
-        const c = this.deck[0];
-        counterEl.textContent = `Active: ${global.Theory.formatChordName(c.rootPc, c.chordId, c.bassPc, global.AppState.useSymbols)}`;
-      } else {
-        counterEl.textContent = 'No Chord Selected';
-      }
-      this.setFeedback('', '');
-      this.renderCard();
-    },
+      // 4. Update Stage Display, Grand Staff & Piano/Guitar
+      const { lh, rh, all } = this.computeVoicing();
+      const name = global.Theory.formatChordName(this.rootPc, this.chordId, effectiveBassPc, useSym);
+      const formula = global.Theory.getFormula(this.chordId);
+      const lhStr = lh.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ');
+      const rhStr = rh.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ');
 
-    setFeedback(msg, cls) {
-      const el = document.getElementById('fc-feedback');
-      el.textContent = msg;
-      el.className = 'feedback-banner' + (cls ? ' ' + cls : '');
-    },
+      document.getElementById('fc-title').textContent = name;
+      document.getElementById('fc-sub').textContent =
+        `LH Bass: ${lhStr}   |   RH Treble: ${rhStr}   ·   Formula: ${formula}`;
 
-    _cardKey(c) {
-      return `${c.rootPc}|${c.chordId}|${c.bassPc === null || c.bassPc === undefined ? 'none' : c.bassPc}`;
-    },
-
-    renderCard() {
-      document.getElementById('fc-dir-n2c').classList.toggle('active-pill', this.direction === 'notes_to_chord');
-      document.getElementById('fc-dir-c2n').classList.toggle('active-pill', this.direction === 'chord_to_notes');
-      document.getElementById('fc-check').style.display = this.direction === 'chord_to_notes' ? '' : 'none';
-      document.getElementById('fc-clear-keys').style.display = this.direction === 'chord_to_notes' ? '' : 'none';
-
-      const promptEl = document.getElementById('fc-prompt');
-      const subEl = document.getElementById('fc-sub');
-      const revBtn = document.getElementById('fc-mark-review');
-
-      if (!this.deck.length) {
-        if (this.useReviewOnly) {
-          promptEl.textContent = 'Your Review Pile is empty';
-          subEl.textContent = 'Mark any chord with ☆ Mark for Review to practice it here.';
-        } else if (this.selectedKey !== null && this.selectedType !== null && this.selectedVoicing === 'inv3') {
-          promptEl.textContent = '3rd Inversion requires a 4-note chord';
-          subEl.textContent = 'Pick a 6th, 7th, 9th, or 13th chord (or switch voicing) to build this chord.';
-        } else {
-          promptEl.textContent = 'Select a Key & a Chord Type above';
-          subEl.textContent = 'Pick 1 Key and 1 Chord Type (tapping a new option automatically switches to it).';
-        }
-        revBtn.textContent = '☆ Mark for Review';
-        this.piano.setNotes([], null, false);
-        return;
-      }
-
-      const card = this.deck[this.idx];
-      const useSym = global.AppState.useSymbols;
-      const name = global.Theory.formatChordName(card.rootPc, card.chordId, card.bassPc, useSym);
-      const midi = global.Theory.buildChordMidi(card.rootPc, card.chordId, 4, card.bassPc, 3);
-      const bassMidi = (card.bassPc !== null && card.bassPc !== undefined) ? midi[0] : null;
-      const preferFlat = global.Theory.FLAT_KEY_PCS.has(card.rootPc);
-
-      const inReview = global.AppState.reviewPile.some(r => this._cardKey(r) === this._cardKey(card));
-      revBtn.textContent = inReview ? '★ In Review Pile' : '☆ Mark for Review';
-      revBtn.classList.toggle('btn-amber', inReview);
-
-      if (this.direction === 'notes_to_chord') {
-        this.piano.setNotes(midi, bassMidi, preferFlat);
-        if (this.answerShown) {
-          promptEl.textContent = name;
-          const noteNames = midi.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ');
-          subEl.textContent = `Card ${this.idx + 1} of ${this.deck.length}  ·  ${noteNames}  ·  Formula: ${global.Theory.getFormula(card.chordId)}`;
-        } else {
-          promptEl.textContent = `Identify Chord (${this.idx + 1} / ${this.deck.length})`;
-          subEl.textContent = 'Look at the highlighted notes (or tap ▶ Play Chord), then click Show Answer.';
-        }
-      } else {
-        promptEl.textContent = `Build: ${name}`;
-        if (this.answerShown) {
-          this.piano.setNotes(midi, bassMidi, preferFlat);
-          const noteNames = midi.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ');
-          subEl.textContent = `Answer: ${noteNames} — tap Show/Hide Answer to hide and try again.`;
-        } else {
-          const userArr = Array.from(this.userNotes).sort((a, b) => a - b);
-          this.piano.setNotes(userArr, userArr.length ? userArr[0] : null, preferFlat, { mode: 'exact' });
-          subEl.textContent = `Card ${this.idx + 1} of ${this.deck.length}  ·  Tap notes on the instrument, then click Check Answer.`;
-        }
-      }
-    },
-
-    onKeyTap(midi) {
-      if (this.direction !== 'chord_to_notes' || !this.deck.length) return;
-      if (this.userNotes.has(midi)) this.userNotes.delete(midi);
-      else this.userNotes.add(midi);
-      this.answerShown = false;
-      this.renderCard();
-    },
-
-    checkBuild() {
-      if (!this.deck.length || this.direction !== 'chord_to_notes') return;
-      if (!this.userNotes.size) {
-        this.setFeedback('Tap the notes for this chord first.', 'warn');
-        return;
-      }
-      const card = this.deck[this.idx];
-      const target = global.Theory.buildChordMidi(card.rootPc, card.chordId, 4, card.bassPc, 3);
-      const targetPcs = new Set(target.map(m => m % 12));
-      const userArr = Array.from(this.userNotes).sort((a, b) => a - b);
-      const userPcs = new Set(userArr.map(m => m % 12));
-
-      const samePcs = targetPcs.size === userPcs.size && [...targetPcs].every(p => userPcs.has(p));
-      if (samePcs) {
-        if (card.bassPc !== null && card.bassPc !== undefined && (userArr[0] % 12) !== card.bassPc) {
-          this.setFeedback('Right chord tones, but check your lowest bass note!', 'warn');
-        } else {
-          this.setFeedback('Correct! Stay here to replay or pick another chord when ready.', 'ok');
-          global.PianoAudio.playNotes(userArr, { duration: 1.4 });
-        }
-      } else {
-        this.setFeedback('Not quite — adjust your notes or tap Show / Hide Answer to inspect.', 'err');
-      }
-    },
-
-    playCurrent() {
-      if (!this.deck.length) return;
-      const c = this.deck[this.idx];
-      const midi = global.Theory.buildChordMidi(c.rootPc, c.chordId, 4, c.bassPc, 3);
-      global.PianoAudio.playNotes(midi, { duration: 1.4 });
-    },
-
-    step(delta) {
-      if (!this.deck.length) return;
-      this.idx = (this.idx + delta + this.deck.length) % this.deck.length;
-      this.answerShown = false;
-      this.userNotes.clear();
-      this.setFeedback('', '');
-      this.renderCard();
-    },
-
-    shuffleDeck() {
-      if (this.deck.length < 2) return;
-      for (let i = this.deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
-      }
-      this.idx = 0;
-      this.answerShown = false;
-      this.userNotes.clear();
-      this.setFeedback('Deck shuffled.', 'ok');
-      this.renderCard();
-    },
-
-    toggleReviewCurrent() {
-      if (!this.deck.length) return;
-      const card = this.deck[this.idx];
-      const key = this._cardKey(card);
-      const existingIdx = global.AppState.reviewPile.findIndex(r => this._cardKey(r) === key);
-      if (existingIdx >= 0) {
-        global.AppState.reviewPile.splice(existingIdx, 1);
-      } else {
-        global.AppState.reviewPile.push(Object.assign({}, card));
-      }
-      global.AppState.save();
-      document.getElementById('fc-review-only').textContent = `★ Review Pile (${global.AppState.reviewPile.length})`;
-      this.renderCard();
+      this.renderGrandStaff(lh, rh, preferFlat);
+      this.piano.setNotes(all, lh, preferFlat);
     },
 
     syncActiveDeckLabel() {
-      const badge = document.getElementById('fc-active-deck-badge');
-      const btn = document.getElementById('fc-add-deck');
-      const decks = global.AppState && global.AppState.decks;
+      const sel = document.getElementById('fc-deck-select');
+      const decks = (global.AppState && global.AppState.decks) ? global.AppState.decks : [];
       let dIdx = 0;
       if (global.DecksModule && typeof global.DecksModule.deckIdx === 'number') {
         dIdx = global.DecksModule.deckIdx;
       } else if (global.AppState && typeof global.AppState.activeDeckIdx === 'number') {
         dIdx = global.AppState.activeDeckIdx;
       }
-      const activeDeck = (decks && decks[dIdx]) ? decks[dIdx] : null;
-      if (badge && activeDeck) {
-        const count = Array.isArray(activeDeck.cards) ? activeDeck.cards.length : 0;
-        badge.textContent = `Target Deck: ${activeDeck.name} (${count} card${count === 1 ? '' : 's'})`;
-      }
-      if (btn && activeDeck) {
-        btn.title = `Add current chord to "${activeDeck.name}" in 6. My Decks`;
+      if (sel) {
+        sel.innerHTML = '';
+        decks.forEach((d, i) => {
+          const opt = document.createElement('option');
+          opt.value = String(i);
+          opt.textContent = `${d.name} (${d.cards.length})`;
+          sel.appendChild(opt);
+        });
+        sel.value = String(Math.min(dIdx, Math.max(0, decks.length - 1)));
       }
     },
 
     addCurrentToMyDeck() {
-      if (!this.deck.length) {
-        this.setFeedback('Select a Key & a Chord Type above first to create a chord.', 'warn');
-        return;
+      const sel = document.getElementById('fc-deck-select');
+      if (sel && global.DecksModule) {
+        const chosenIdx = Number(sel.value) || 0;
+        global.DecksModule.deckIdx = chosenIdx;
+        global.AppState.activeDeckIdx = chosenIdx;
       }
-      const card = this.deck[this.idx];
+      const effectiveBassPc = (this.bassPc !== null && this.bassPc !== undefined && this.bassPc !== this.rootPc)
+        ? this.bassPc
+        : null;
       const beatsEl = document.getElementById('fc-add-beats');
       const beats = beatsEl ? (Number(beatsEl.value) || 4) : 4;
+
       global.DecksModule.addCardToActiveDeck({
-        rootPc: card.rootPc,
-        chordId: card.chordId,
-        bassPc: card.bassPc === undefined ? null : card.bassPc,
+        rootPc: this.rootPc,
+        chordId: this.chordId,
+        bassPc: effectiveBassPc,
         beats
       });
       const activeDeck = global.AppState.decks[global.DecksModule.deckIdx];
-      const name = global.Theory.formatChordName(card.rootPc, card.chordId, card.bassPc, global.AppState.useSymbols);
-      this.setFeedback(`Added ${name} (${beats} beats) to "${activeDeck.name}" (${activeDeck.cards.length} chords).`, 'ok');
+      const name = global.Theory.formatChordName(this.rootPc, this.chordId, effectiveBassPc, global.AppState.useSymbols);
+      const statusEl = document.getElementById('fc-status');
+      if (statusEl) {
+        statusEl.textContent = `Added ${name} (${beats} beats) to "${activeDeck.name}" (${activeDeck.cards.length} chords)!`;
+      }
+    },
+
+    // Compatibility hooks for decks.js & app.js
+    rebuildDeck() {
+      this.syncActiveDeckLabel();
+      this.render();
     },
 
     refreshNotation() {
-      this.renderFilterGrids();
-      this.rebuildDeck();
+      this.render();
     }
   };
 
