@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v42';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v43';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -119,6 +119,7 @@
     return [
       {
         name: 'Smooth Jazz ii–V–I (C)',
+        deckType: 'song',
         keySig: 'maj:0',
         cards: [
           { rootPc: 2, chordId: 'm9',   bassPc: null, beats: 4 },
@@ -129,6 +130,7 @@
       },
       {
         name: 'Classic Ballad with Slash Chords',
+        deckType: 'song',
         keySig: 'maj:0',
         cards: [
           { rootPc: 0, chordId: 'maj', bassPc: null, beats: 4 },
@@ -155,8 +157,9 @@
 
     deckSignature(d) {
       const name = String((d && d.name) || '').trim().toLowerCase();
+      const dtype = (d && d.deckType === 'flashcard') ? 'flashcard' : 'song';
       const cards = Array.isArray(d && d.cards) ? d.cards : [];
-      return name + '::' + JSON.stringify(cards);
+      return name + '::' + dtype + '::' + JSON.stringify(cards);
     },
 
     deduplicateState() {
@@ -525,7 +528,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 42) : 42;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 43) : 43;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');
