@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="42">
+  <meta name="app-version" content="43">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=42">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=42">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=42">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=42">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=42">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=42">
-  <link rel="manifest" href="manifest.json?v=42">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=43">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=43">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=43">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=43">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=43">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=43">
+  <link rel="manifest" href="manifest.json?v=43">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -366,9 +366,11 @@
         <div class="row-between" style="margin-bottom:10px;">
           <div class="row-flex">
             <select id="dk-select" class="select-input"></select>
-            <button type="button" class="btn btn-sm" id="dk-new">+ New</button>
+            <button type="button" class="btn btn-sm active-pill" id="dk-type-song" title="Song mode: allows repeating/duplicating chords for full song progressions">🎵 Song</button>
+            <button type="button" class="btn btn-sm" id="dk-type-flashcard" title="Flashcard Deck mode: keeps individual unique chords for study">🃏 Flashcard Deck</button>
+            <button type="button" class="btn btn-sm" id="dk-new">+ New Song</button>
             <button type="button" class="btn btn-sm" id="dk-rename">Rename</button>
-            <button type="button" class="btn btn-sm" id="dk-dup">Duplicate</button>
+            <button type="button" class="btn btn-sm" id="dk-dup">Copy Deck</button>
             <button type="button" class="btn btn-sm btn-danger" id="dk-del">Delete</button>
           </div>
           <div class="row-flex">
@@ -383,6 +385,7 @@
         <div class="stage-display">
           <div class="big-chord" id="dk-now-title">1/4: Dm9</div>
           <div class="chord-sub" id="dk-now-sub"></div>
+          <div class="small" id="dk-status" style="color:#4ade80;min-height:18px;"></div>
           <div class="beat-bar" id="dk-beat-bar"></div>
         </div>
 
@@ -394,6 +397,7 @@
             <button type="button" class="btn btn-green" id="dk-play-song">▶ Play Song</button>
             <button type="button" class="btn" id="dk-next">Next Chord ▶</button>
             <button type="button" class="btn btn-sm" id="dk-edit-btn" title="Edit the currently highlighted card">✏️ Edit Card</button>
+            <button type="button" class="btn btn-sm" id="dk-dup-card" title="Duplicate the currently highlighted chord in this song">⧉ Duplicate Card</button>
           </div>
           <div class="row-flex">
             <label class="small muted">Tempo:</label>
@@ -692,7 +696,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v42</footer>
+  <footer class="app-footer">Music Master · v43</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -773,8 +777,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v42)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v42</div>
+            <strong>App Updates (v43)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v43</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
