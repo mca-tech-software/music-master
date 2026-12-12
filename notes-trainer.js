@@ -26,7 +26,7 @@
   }
 
   function formatDuration(sec) {
-    const s = Math.max(1, Math.min(120, Math.round(Number(sec) || 15)));
+    const s = Math.max(1, Math.min(120, Math.round(Number(sec) || 60)));
     if (s < 60) return `${s}s`;
     if (s === 60) return '1 min (60s)';
     if (s === 120) return '2 min (120s)';
@@ -103,7 +103,7 @@
     includeAccidentals: false,
     exactOctave: false,       // OFF (unengaged) = any octave of right note name is correct; ON (filled) = exact octave required
     waitForAnswer: false,     // ON = wait indefinitely for answer; OFF = wait noteTimeSec (1s..60s) per note
-    noteTimeSec: 15,          // 1..60 seconds to wait for each note when waitForAnswer is OFF
+    noteTimeSec: 60,          // 1..120 seconds (starts at 1 min; +/- steps by 15s; slider adjusts in between)
     currentNote: null,        // { midi, clef, preferFlat } or null when blank
     lastMidi: null,
     noteState: 'idle',        // 'idle' | 'active' | 'correct' | 'wrong'
@@ -146,6 +146,9 @@
       });
       this.bindControls();
       this.render();
+      if (this.piano && typeof this.piano.centerOnMidi === 'function') {
+        this.piano.centerOnMidi(60);
+      }
     },
 
     bindControls() {
@@ -212,11 +215,9 @@
         this.syncOptionButtons();
       });
 
-      const speedSlider = document.getElementById('nt-speed');
-      speedSlider.addEventListener('input', (e) => {
-        const val = Math.max(1, Math.min(120, Math.round(Number(e.target.value) || 15)));
+      const applyNoteTime = (nextSec) => {
+        const val = Math.max(1, Math.min(120, Math.round(Number(nextSec) || 60)));
         this.noteTimeSec = val;
-        // Moving the time slider automatically switches off Wait For Answer so the chosen time applies right away
         if (this.waitForAnswer) {
           this.waitForAnswer = false;
         }
@@ -226,6 +227,26 @@
         } else if (this.running && this.paused && this.currentNote) {
           this.remainingMsOnPause = this.waitForAnswer ? null : (this.noteTimeSec * 1000);
         }
+      };
+
+      const minusBtn = document.getElementById('nt-timer-minus');
+      if (minusBtn) {
+        minusBtn.addEventListener('click', () => {
+          applyNoteTime(Math.max(1, this.noteTimeSec - 15));
+        });
+      }
+
+      const plusBtn = document.getElementById('nt-timer-plus');
+      if (plusBtn) {
+        plusBtn.addEventListener('click', () => {
+          const next = this.noteTimeSec === 1 ? 15 : Math.min(120, this.noteTimeSec + 15);
+          applyNoteTime(next);
+        });
+      }
+
+      const speedSlider = document.getElementById('nt-speed');
+      speedSlider.addEventListener('input', (e) => {
+        applyNoteTime(e.target.value);
       });
 
       document.getElementById('nt-wait-btn').addEventListener('click', () => {
@@ -469,6 +490,9 @@
           this.piano.ensureMidiVisible(midi, false);
         }
         this.piano.setNotes([], null, preferFlat, { mode: 'exact' });
+        if (typeof this.piano.centerOnMidi === 'function') {
+          this.piano.centerOnMidi(60);
+        }
       }
       this.renderStaff();
       this.armNoteTimeout();

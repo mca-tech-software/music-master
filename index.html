@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="37">
+  <meta name="app-version" content="38">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=37">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=37">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=37">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=37">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=37">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=37">
-  <link rel="manifest" href="manifest.json?v=37">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=38">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=38">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=38">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=38">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=38">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=38">
+  <link rel="manifest" href="manifest.json?v=38">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -211,11 +211,13 @@
             <div class="row-flex">
               <div class="row-flex" id="nt-timer-slider-wrap">
                 <label class="small muted" for="nt-speed"><strong>Note Timer:</strong></label>
-                <input type="range" id="nt-speed" min="1" max="120" step="1" value="15" style="width:150px;">
-                <span class="badge" id="nt-speed-val">15s</span>
+                <button type="button" class="btn btn-sm" id="nt-timer-minus" aria-label="Decrease 15 seconds" title="Decrease by 15 seconds">−</button>
+                <span class="badge" id="nt-speed-val" style="min-width:86px;text-align:center;">1 min (60s)</span>
+                <button type="button" class="btn btn-sm" id="nt-timer-plus" aria-label="Increase 15 seconds" title="Increase by 15 seconds">+</button>
+                <input type="range" id="nt-speed" min="1" max="120" step="1" value="60" style="width:140px;" title="Fine-tune timer between 1s and 2 min">
               </div>
               <button type="button" class="btn btn-sm" id="nt-wait-btn" title="When ON, waits indefinitely for you to answer each note with no timer">Wait For Answer: OFF</button>
-              <span class="badge" id="nt-countdown-badge" style="display:none;">⏱ 15s left</span>
+              <span class="badge" id="nt-countdown-badge" style="display:none;">⏱ 1:00 left</span>
             </div>
           </div>
         </div>
@@ -662,7 +664,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v37</footer>
+  <footer class="app-footer">Music Master · v38</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -743,8 +745,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v37)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v37</div>
+            <strong>App Updates (v38)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v38</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>

@@ -357,6 +357,25 @@
       return changed;
     }
 
+    centerOnMidi(midi) {
+      if (getGlobalInstrument() !== 'piano' || !this.scrollEl || !this.keysEl) return;
+      const targetMidi = (typeof midi === 'number' && !Number.isNaN(midi)) ? midi : 60;
+      const doScroll = () => {
+        if (!this.scrollEl || !this.keysEl) return;
+        const maxScroll = this.scrollEl.scrollWidth - this.scrollEl.clientWidth;
+        if (maxScroll <= 0) {
+          this.scrollEl.scrollLeft = 0;
+          return;
+        }
+        const keyEl = this.keysEl.querySelector(`[data-midi="${targetMidi}"]`);
+        if (!keyEl) return;
+        const keyCenter = keyEl.offsetLeft + (keyEl.offsetWidth / 2);
+        const desired = Math.max(0, Math.min(maxScroll, keyCenter - (this.scrollEl.clientWidth / 2)));
+        this.scrollEl.scrollLeft = desired;
+      };
+      requestAnimationFrame(() => requestAnimationFrame(doScroll));
+    }
+
     render() {
       const inst = getGlobalInstrument();
       this.btnInstPiano.classList.toggle('active', inst === 'piano');
@@ -397,6 +416,7 @@
         if (!BLACK_PCS.has(pc)) {
           const k = document.createElement('div');
           k.className = 'p-white';
+          k.dataset.midi = String(m);
           const isBass = this.bassNotes.has(m);
           const isNote = this.activeNotes.has(m);
           if (isBass) k.classList.add('active-bass');
@@ -431,6 +451,7 @@
         if (BLACK_PCS.has(pc) && whiteX[m - 1] !== undefined) {
           const k = document.createElement('div');
           k.className = 'p-black';
+          k.dataset.midi = String(m);
           k.style.left = (whiteX[m - 1] + whiteW - 14) + 'px';
           const isBass = this.bassNotes.has(m);
           const isNote = this.activeNotes.has(m);
