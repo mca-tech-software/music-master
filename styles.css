@@ -992,8 +992,6 @@ button, select, input, textarea {
 }
 
 .flip-face {
-  position: absolute;
-  inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   border-radius: 14px;
@@ -1006,10 +1004,15 @@ button, select, input, textarea {
 }
 
 .flip-face-front {
+  position: relative;
+  min-height: 310px;
   background: var(--surface-2);
 }
 
 .flip-face-back {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
   background: linear-gradient(155deg, var(--surface-2) 0%, var(--surface-3) 100%);
   border-color: var(--accent);
   transform: rotateY(180deg);
@@ -1496,7 +1499,7 @@ button, select, input, textarea {
     font-size: 0.86rem;
   }
 
-  .flip-card {
+  .flip-card, .flip-face-front {
     min-height: 255px;
   }
 

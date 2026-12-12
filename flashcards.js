@@ -318,7 +318,8 @@
         decks.forEach((d, i) => {
           const opt = document.createElement('option');
           opt.value = String(i);
-          opt.textContent = `${d.name} (${d.cards.length})`;
+          const icon = d.deckType === 'flashcard' ? '🃏' : '🎵';
+          opt.textContent = `${icon} ${d.name} (${d.cards.length})`;
           sel.appendChild(opt);
         });
         sel.value = String(Math.min(dIdx, Math.max(0, decks.length - 1)));
@@ -338,7 +339,7 @@
       const beatsEl = document.getElementById('fc-add-beats');
       const beats = beatsEl ? (Number(beatsEl.value) || 4) : 4;
 
-      global.DecksModule.addCardToActiveDeck({
+      const res = global.DecksModule.addCardToActiveDeck({
         rootPc: this.rootPc,
         chordId: this.chordId,
         bassPc: effectiveBassPc,
@@ -348,7 +349,11 @@
       const name = global.Theory.formatChordName(this.rootPc, this.chordId, effectiveBassPc, global.AppState.useSymbols);
       const statusEl = document.getElementById('fc-status');
       if (statusEl) {
-        statusEl.textContent = `Added ${name} (${beats} beats) to "${activeDeck.name}" (${activeDeck.cards.length} chords)!`;
+        if (res && res.duplicate) {
+          statusEl.textContent = `${name} is already in Flashcard Deck "${activeDeck.name}" (no duplicates in Flashcard Decks).`;
+        } else {
+          statusEl.textContent = `Added ${name} (${beats} beats) to "${activeDeck.name}" (${activeDeck.cards.length} chords)!`;
+        }
       }
     },
 

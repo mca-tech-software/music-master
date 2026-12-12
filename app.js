@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v43';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v44';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -528,7 +528,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 43) : 43;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 44) : 44;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');
@@ -726,8 +726,10 @@
       });
     }
 
+    const forceRefreshBtn = document.getElementById('btn-force-refresh');
     if (updateReloadBtn) updateReloadBtn.addEventListener('click', applyUpdateNow);
     if (settingsUpdateNowBtn) settingsUpdateNowBtn.addEventListener('click', applyUpdateNow);
+    if (forceRefreshBtn) forceRefreshBtn.addEventListener('click', applyUpdateNow);
     if (updateDismissBtn) {
       updateDismissBtn.addEventListener('click', () => {
         bannerDismissedForVersion = detectedRemoteVersion || 'sw';

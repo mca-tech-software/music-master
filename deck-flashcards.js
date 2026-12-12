@@ -414,9 +414,15 @@
       if (global.DecksModule && global.AppState.decks[targetDeckIdx]) {
         global.DecksModule.deckIdx = targetDeckIdx;
         global.AppState.activeDeckIdx = targetDeckIdx;
-        global.DecksModule.addCardToActiveDeck(newCard);
+        const res = global.DecksModule.addCardToActiveDeck(newCard);
         const targetDeck = global.AppState.decks[targetDeckIdx];
-        if (statusEl) statusEl.textContent = `Added ${this.revTopMatch.name} (${beats} beats) to "${targetDeck.name}"!`;
+        if (statusEl) {
+          if (res && res.duplicate) {
+            statusEl.textContent = `${this.revTopMatch.name} is already in Flashcard Deck "${targetDeck.name}".`;
+          } else {
+            statusEl.textContent = `Added ${this.revTopMatch.name} (${beats} beats) to "${targetDeck.name}"!`;
+          }
+        }
       }
     },
 
@@ -433,7 +439,8 @@
       decks.forEach((d, i) => {
         const opt = document.createElement('option');
         opt.value = `deck:${i}`;
-        opt.textContent = `${d.name} (${d.cards.length} card${d.cards.length === 1 ? '' : 's'})`;
+        const icon = d.deckType === 'flashcard' ? '🃏' : '🎵';
+        opt.textContent = `${icon} ${d.name} (${d.cards.length} card${d.cards.length === 1 ? '' : 's'})`;
         sel.appendChild(opt);
       });
 

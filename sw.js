@@ -1,5 +1,5 @@
-/* Music Master Service Worker — v42 (Flat-Root, Offline & Strictly Opt-In Updates) */
-const CACHE_NAME = 'music-master-cache-v42';
+/* Music Master Service Worker — v44 (Flat-Root, Offline, Reload-Fresh Precache & Strictly Opt-In Updates) */
+const CACHE_NAME = 'music-master-cache-v44';
 const PRECACHE_URLS = [
   './',
   './app.js',
@@ -31,10 +31,19 @@ const PRECACHE_URLS = [
 ];
 
 self.addEventListener('install', (event) => {
-  // Precache v42 without calling skipWaiting() so running apps NEVER auto-upgrade without user consent.
+  // Bypass browser HTTP cache (cache: 'reload') during install so stale scripts can never
+  // be trapped inside the new version's cache. No auto skipWaiting() so upgrades stay opt-in.
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => Promise.all(
+        PRECACHE_URLS.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => {
+              if (res && res.status === 200) return cache.put(url, res);
+            })
+            .catch(() => {})
+        )
+      ))
       .catch(() => {})
   );
 });
@@ -70,13 +79,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strictly cache-first for all app files (including index.html) so the installed build
-  // stays locked until the user explicitly chooses "Update Now" in the banner or Settings.
+  // Strictly cache-first for all app files so the installed build stays locked
+  // until the user explicitly chooses "Update Now" or "Force Refresh Files".
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(req, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
-        return fetch(req).then((res) => {
+        return fetch(new Request(req, { cache: 'reload' })).then((res) => {
           if (res && res.status === 200) {
             cache.put(req, res.clone());
           }

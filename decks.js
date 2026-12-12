@@ -62,15 +62,48 @@
         this.render();
       });
 
-      document.getElementById('dk-new').addEventListener('click', () => {
-        const name = prompt('New Deck / Song Name:', 'My Song');
+      const createNewItem = (deckType) => {
+        const isSong = deckType !== 'flashcard';
+        const label = isSong ? 'New Song Name:' : 'New Flashcard Deck Name:';
+        const defName = isSong ? 'My Song' : 'My Flashcard Deck';
+        const name = prompt(label, defName);
         if (!name || !name.trim()) return;
-        global.AppState.decks.push({ name: name.trim(), cards: [] });
+        global.AppState.decks.push({ name: name.trim(), deckType: isSong ? 'song' : 'flashcard', cards: [] });
         this.deckIdx = global.AppState.decks.length - 1;
         this.cardIdx = 0;
+        this.closeEditPanel();
+        this._setStatus('');
         global.AppState.save();
         this.render();
+      };
+
+      document.getElementById('dk-new').addEventListener('click', () => {
+        const curType = this.getDeckType(global.AppState.decks[this.deckIdx]);
+        createNewItem(curType);
       });
+
+      const typeSongBtn = document.getElementById('dk-type-song');
+      const typeFcBtn = document.getElementById('dk-type-flashcard');
+      if (typeSongBtn) {
+        typeSongBtn.addEventListener('click', () => {
+          const d = global.AppState.decks[this.deckIdx];
+          if (!d) return;
+          d.deckType = 'song';
+          this._setStatus('Switched to Song mode — you can duplicate chords freely for song progressions.');
+          global.AppState.save();
+          this.render();
+        });
+      }
+      if (typeFcBtn) {
+        typeFcBtn.addEventListener('click', () => {
+          const d = global.AppState.decks[this.deckIdx];
+          if (!d) return;
+          d.deckType = 'flashcard';
+          this._setStatus('Switched to Flashcard Deck mode — keeps individual unique chords.');
+          global.AppState.save();
+          this.render();
+        });
+      }
 
       document.getElementById('dk-rename').addEventListener('click', () => {
         const d = global.AppState.decks[this.deckIdx];
@@ -119,6 +152,10 @@
       const editCancelBtn = document.getElementById('dk-edit-cancel');
       if (editCancelBtn) {
         editCancelBtn.addEventListener('click', () => this.closeEditPanel());
+      }
+      const dupCardBtn = document.getElementById('dk-dup-card');
+      if (dupCardBtn) {
+        dupCardBtn.addEventListener('click', () => this.duplicateCardAt(this.cardIdx));
       }
 
       const setDeckBpm = (val) => {
@@ -276,12 +313,63 @@
       }
     },
 
+    getDeckType(deck) {
+      return (deck && deck.deckType === 'flashcard') ? 'flashcard' : 'song';
+    },
+
+    _cardSig(c) {
+      if (!c) return '';
+      if (Array.isArray(c.customMidi) && c.customMidi.length) {
+        return 'custom:' + JSON.stringify(c.customMidi) + ':' + (c.customLabel || '');
+      }
+      const bp = (c.bassPc === null || c.bassPc === undefined) ? 'none' : c.bassPc;
+      return `${c.rootPc}|${c.chordId}|${bp}`;
+    },
+
+    _setStatus(msg) {
+      const el = document.getElementById('dk-status');
+      if (el) el.textContent = msg || '';
+    },
+
+    duplicateCardAt(idx) {
+      const deck = global.AppState.decks[this.deckIdx];
+      if (!deck || !Array.isArray(deck.cards) || !deck.cards.length) return;
+      if (this.getDeckType(deck) !== 'song') {
+        this._setStatus('Switch to 🎵 Song mode to duplicate chords.');
+        return;
+      }
+      this.stopSong();
+      const targetIdx = Math.max(0, Math.min(Number(idx) || 0, deck.cards.length - 1));
+      const copy = JSON.parse(JSON.stringify(deck.cards[targetIdx]));
+      deck.cards.splice(targetIdx + 1, 0, copy);
+      this.cardIdx = targetIdx + 1;
+      this.closeEditPanel();
+      const { name } = this._cardDisplay(copy);
+      this._setStatus(`Duplicated ${name} to position #${this.cardIdx + 1}.`);
+      global.AppState.save();
+      this.render(this.autoStep);
+    },
+
     addCardToActiveDeck(card) {
       const deck = global.AppState.decks[this.deckIdx];
+      if (!deck) return { added: false };
+      if (this.getDeckType(deck) === 'flashcard') {
+        const sig = this._cardSig(card);
+        const existingIdx = deck.cards.findIndex(c => this._cardSig(c) === sig);
+        if (existingIdx >= 0) {
+          this.cardIdx = existingIdx;
+          const { name } = this._cardDisplay(deck.cards[existingIdx]);
+          this._setStatus(`${name} is already in this Flashcard Deck (card #${existingIdx + 1}).`);
+          this.render(false);
+          return { added: false, duplicate: true, existingIdx };
+        }
+      }
       deck.cards.push(card);
       this.cardIdx = deck.cards.length - 1;
+      this._setStatus('');
       global.AppState.save();
       this.render();
+      return { added: true, duplicate: false };
     },
 
     _cardDisplay(c) {
@@ -602,13 +690,29 @@
       global.AppState.decks.forEach((d, i) => {
         const opt = document.createElement('option');
         opt.value = i;
-        opt.textContent = `${d.name} (${d.cards.length} chords)`;
+        const icon = this.getDeckType(d) === 'flashcard' ? '🃏' : '🎵';
+        opt.textContent = `${icon} ${d.name} (${d.cards.length} chords)`;
         sel.appendChild(opt);
       });
       sel.value = this.deckIdx;
 
       global.AppState.activeDeckIdx = this.deckIdx;
       const deck = global.AppState.decks[this.deckIdx];
+      const isSong = this.getDeckType(deck) === 'song';
+
+      const typeSongBtn = document.getElementById('dk-type-song');
+      const typeFcBtn = document.getElementById('dk-type-flashcard');
+      if (typeSongBtn) typeSongBtn.classList.toggle('active-pill', isSong);
+      if (typeFcBtn) typeFcBtn.classList.toggle('active-pill', !isSong);
+
+      const newBtn = document.getElementById('dk-new');
+      if (newBtn) newBtn.textContent = isSong ? '+ New Song' : '+ New Deck';
+
+      const dupCardBtn = document.getElementById('dk-dup-card');
+      if (dupCardBtn) {
+        dupCardBtn.style.display = isSong ? '' : 'none';
+        dupCardBtn.disabled = !deck.cards.length;
+      }
       try {
         if (global.FlashcardsModule && typeof global.FlashcardsModule.syncActiveDeckLabel === 'function') {
           global.FlashcardsModule.syncActiveDeckLabel();
@@ -656,6 +760,13 @@
           return b;
         };
 
+        if (isSong) {
+          acts.append(
+            mkMini('⧉', () => {
+              this.duplicateCardAt(i);
+            }, 'Duplicate this chord in the song')
+          );
+        }
         acts.append(
           mkMini(`${c.beats || 4}b`, () => {
             const cycle = [2, 4, 6, 8];
