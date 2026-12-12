@@ -348,6 +348,10 @@
         if (target !== 'tab-vocal' && global.VocalModule) {
           global.VocalModule.stopExercise();
         }
+        if (target !== 'tab-notes-trainer' && global.NotesTrainerModule) {
+          global.NotesTrainerModule.stop();
+          global.NotesTrainerModule.stopMic();
+        }
       });
     });
 
@@ -355,6 +359,7 @@
     const modules = [
       ['My Decks', global.DecksModule],
       ['Deck Flashcards', global.DeckFlashcardsModule],
+      ['Notes Trainer', global.NotesTrainerModule],
       ['Chord Builder', global.FlashcardsModule],
       ['Jazz Builder', global.JazzModule],
       ['Harmony', global.HarmonyModule],
@@ -374,7 +379,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 33) : 33;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 34) : 34;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

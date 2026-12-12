@@ -148,11 +148,99 @@
     }
   }
 
+
+  function playChime() {
+    if (!enabled) return;
+    const c = ensureContext();
+    if (!c) return;
+    const fire = () => {
+      if (!enabled) return;
+      const now = c.currentTime + 0.005;
+      const notes = [880, 1318.51]; // A5 -> E6 bright chime
+      notes.forEach((freq, idx) => {
+        const t = now + idx * 0.07;
+        const osc = c.createOscillator();
+        const over = c.createOscillator();
+        const gain = c.createGain();
+        const overGain = c.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        over.type = 'triangle';
+        over.frequency.setValueAtTime(freq * 2, t);
+        overGain.gain.setValueAtTime(0.18, t);
+
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.24, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0006, t + 0.36);
+
+        osc.connect(gain);
+        over.connect(overGain);
+        overGain.connect(gain);
+        gain.connect(c.destination);
+
+        osc.start(t);
+        over.start(t);
+        osc.stop(t + 0.4);
+        over.stop(t + 0.4);
+      });
+    };
+    if (c.state !== 'running') {
+      c.resume().then(fire).catch(() => {});
+    } else {
+      fire();
+    }
+  }
+
+  function playBuzz() {
+    if (!enabled) return;
+    const c = ensureContext();
+    if (!c) return;
+    const fire = () => {
+      if (!enabled) return;
+      const now = c.currentTime + 0.005;
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(720, now);
+
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.22, now + 0.012);
+      gain.gain.setValueAtTime(0.20, now + 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+
+      const osc1 = c.createOscillator();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(142, now);
+
+      const osc2 = c.createOscillator();
+      osc2.type = 'sawtooth';
+      osc2.frequency.setValueAtTime(151, now);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(c.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 0.31);
+      osc2.stop(now + 0.31);
+    };
+    if (c.state !== 'running') {
+      c.resume().then(fire).catch(() => {});
+    } else {
+      fire();
+    }
+  }
+
   global.PianoAudio = {
     getContext: ensureContext,
     unlock,
     playNotes,
     playClick,
+    playChime,
+    playBuzz,
     setEnabled,
     isEnabled,
     isReady: () => Boolean(ctx && ctx.state === 'running')

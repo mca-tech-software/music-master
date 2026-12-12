@@ -799,7 +799,7 @@
         counterEl.textContent = '0 cards';
         frontClefHint.textContent = 'Empty Deck';
         if (frontKeyBadge) frontKeyBadge.style.display = 'none';
-        frontStaffEl.innerHTML = '<div style="padding:32px 12px;color:#475569;font-weight:600;">This deck has no cards yet. Add chords in <strong>1. My Decks</strong>, <strong>3. Chord Builder</strong>, <strong>4. Jazz Builder</strong>, or switch to <strong>🔍 Reverse Finder</strong> above.</div>';
+        frontStaffEl.innerHTML = '<div style="padding:32px 12px;color:#475569;font-weight:600;">This deck has no cards yet. Add chords in <strong>1. My Decks</strong>, <strong>4. Chord Builder</strong>, <strong>5. Jazz Builder</strong>, or switch to <strong>🔍 Reverse Finder</strong> above.</div>';
         backSymbolEl.textContent = 'No Cards';
         backNameEl.textContent = '';
         backNotesEl.textContent = '';

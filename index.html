@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="33">
+  <meta name="app-version" content="34">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=33">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=33">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=33">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=33">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=33">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=33">
-  <link rel="manifest" href="manifest.json?v=33">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=34">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=34">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=34">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=34">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=34">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=34">
+  <link rel="manifest" href="manifest.json?v=34">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -41,10 +41,11 @@
   <nav class="tab-bar" role="tablist">
     <button type="button" class="tab-btn active" data-tab="tab-decks">1. My Decks</button>
     <button type="button" class="tab-btn" data-tab="tab-deck-flashcards">2. Flashcards</button>
-    <button type="button" class="tab-btn" data-tab="tab-flashcards">3. Chord Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-jazz">4. Jazz Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-harmony">5. Harmony</button>
-    <button type="button" class="tab-btn" data-tab="tab-vocal">6. Vocal Coach</button>
+    <button type="button" class="tab-btn" data-tab="tab-notes-trainer">3. Notes Trainer</button>
+    <button type="button" class="tab-btn" data-tab="tab-flashcards">4. Chord Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-jazz">5. Jazz Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-harmony">6. Harmony</button>
+    <button type="button" class="tab-btn" data-tab="tab-vocal">7. Vocal Coach</button>
   </nav>
 
   <main class="main-container">
@@ -171,6 +172,62 @@
         </div>
 
         <div id="df-piano"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: NOTES TRAINER -->
+    <section id="tab-notes-trainer" class="tab-panel">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row-flex">
+            <button type="button" class="btn btn-green" id="nt-start-stop">▶ Start Trainer</button>
+            <button type="button" class="btn" id="nt-skip">⏭ Next Note</button>
+            <button type="button" class="btn btn-sm" id="nt-mic-btn" title="Optionally listen via microphone for your real piano or guitar">🎤 Live Mic: OFF</button>
+          </div>
+          <div class="row-flex nt-scoreboard">
+            <span class="badge nt-score-right">✔ Right: <strong id="nt-score-right">0</strong></span>
+            <span class="badge nt-score-wrong">✕ Wrong: <strong id="nt-score-wrong">0</strong></span>
+            <span class="badge">Acc: <strong id="nt-score-acc">—</strong></span>
+            <span class="badge">🔥 Streak: <strong id="nt-score-streak">0</strong></span>
+            <button type="button" class="btn btn-sm" id="nt-reset-score">↺ Reset</button>
+          </div>
+        </div>
+
+        <div class="filter-section" style="margin-bottom:10px;">
+          <div class="row-between" style="gap:10px;">
+            <div class="row-flex">
+              <label class="small muted" for="nt-range"><strong>Range:</strong></label>
+              <select id="nt-range" class="select-input">
+                <option value="full" selected>Full Grand Staff (C2–C6 · Above, Middle &amp; Below)</option>
+                <option value="treble">Treble + Ledger Above (C4–C6)</option>
+                <option value="bass">Bass + Ledger Below (C2–C4)</option>
+                <option value="ledger">Middle &amp; Ledger Lines Only</option>
+                <option value="guitar">Guitar Range (E2–E5)</option>
+              </select>
+              <button type="button" class="btn btn-sm" id="nt-accidentals">Accidentals: Naturals Only</button>
+              <button type="button" class="btn btn-sm" id="nt-octave-mode" title="Match exact octave or any octave with the same note name">Match: Exact Octave</button>
+            </div>
+            <div class="row-flex">
+              <label class="small muted" for="nt-speed"><strong>Appear Speed:</strong></label>
+              <input type="range" id="nt-speed" min="0.3" max="5.0" step="0.1" value="1.2" style="width:105px;">
+              <span class="badge" id="nt-speed-val">1.2s</span>
+              <button type="button" class="btn btn-sm" data-nt-speed="0.4">0.4s</button>
+              <button type="button" class="btn btn-sm" data-nt-speed="1.2">1.2s</button>
+              <button type="button" class="btn btn-sm" data-nt-speed="2.5">2.5s</button>
+              <button type="button" class="btn btn-sm" data-nt-speed="4.0">4.0s</button>
+              <select id="nt-timeout" class="select-input" title="Optional time limit per note">
+                <option value="0" selected>Wait for Answer</option>
+                <option value="3">Limit: 3s</option>
+                <option value="5">Limit: 5s</option>
+                <option value="8">Limit: 8s</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="staff-box" id="nt-staff-svg"></div>
+        <div class="feedback-banner" id="nt-feedback" style="text-align:center;margin-bottom:6px;">Blank Grand Staff — tap ▶ Start Trainer, then hit the matching key or guitar fret.</div>
+        <div id="nt-piano"></div>
       </div>
     </section>
 
@@ -604,7 +661,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v33</footer>
+  <footer class="app-footer">Music Master · v34</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -665,7 +722,7 @@
         <div class="settings-row">
           <div>
             <strong>Instrument Display</strong>
-            <div class="small muted">Choose Piano or Guitar fretboard across all 6 tabs (with Capo &amp; Left-Handed flip)</div>
+            <div class="small muted">Choose Piano or Guitar fretboard across all 7 tabs (with Capo &amp; Left-Handed flip)</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm active-pill" id="btn-inst-piano">🎹 Piano</button>
@@ -675,8 +732,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v33)</strong>
-            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v33</div>
+            <strong>App Updates (v34)</strong>
+            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v34</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -710,6 +767,7 @@
   <script src="guitar.js"></script>
   <script src="piano.js"></script>
   <script src="deck-flashcards.js"></script>
+  <script src="notes-trainer.js"></script>
   <script src="flashcards.js"></script>
   <script src="jazz.js"></script>
   <script src="decks.js"></script>

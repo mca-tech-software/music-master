@@ -1,0 +1,625 @@
+/* Mode 3: Notes Trainer — Full Grand Staff Sight-Reading Trainer (Piano & Guitar + Optional Live Mic) */
+(function (global) {
+  'use strict';
+
+  const NATURAL_PCS = new Set([0, 2, 4, 5, 7, 9, 11]);
+  const PC_TO_STEP_SHARP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+  const PC_TO_ACC_SHARP  = ['', '♯', '', '♯', '', '', '♯', '', '♯', '', '♯', ''];
+  const PC_TO_STEP_FLAT  = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6];
+  const PC_TO_ACC_FLAT   = ['', '♭', '', '♭', '', '', '♭', '', '♭', '', '♭', ''];
+
+  function midiToStaffPos(midi, preferFlat) {
+    const oct = Math.floor(midi / 12) - 1;
+    const pc = ((midi % 12) + 12) % 12;
+    const stepInOct = (preferFlat ? PC_TO_STEP_FLAT : PC_TO_STEP_SHARP)[pc];
+    const acc = (preferFlat ? PC_TO_ACC_FLAT : PC_TO_ACC_SHARP)[pc];
+    return { step: oct * 7 + stepInOct, acc };
+  }
+
+  function computeRms(buf) {
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    return Math.sqrt(sum / buf.length);
+  }
+
+  // YIN Pitch Detection for optional real piano / guitar Live Mic input
+  function detectPitchYin(buf, sampleRate, rms) {
+    if (rms < 0.008) return -1;
+    const half = Math.floor(buf.length / 2);
+    const minLag = Math.max(16, Math.floor(sampleRate / 1200));
+    const maxLag = Math.min(half - 2, Math.ceil(sampleRate / 62));
+    if (maxLag <= minLag) return -1;
+
+    const yin = new Float32Array(maxLag + 1);
+    let runningSum = 0;
+    yin[0] = 1;
+
+    for (let tau = 1; tau <= maxLag; tau++) {
+      let diffSum = 0;
+      for (let i = 0; i < half; i += 2) {
+        const d = buf[i] - buf[i + tau];
+        diffSum += d * d;
+      }
+      runningSum += diffSum;
+      yin[tau] = runningSum > 0 ? (diffSum * tau) / runningSum : 1;
+    }
+
+    let tauEstimate = -1;
+    for (let tau = minLag; tau < maxLag; tau++) {
+      if (yin[tau] < 0.16) {
+        while (tau + 1 < maxLag && yin[tau + 1] < yin[tau]) tau++;
+        tauEstimate = tau;
+        break;
+      }
+    }
+    if (tauEstimate === -1) return -1;
+
+    let betterTau = tauEstimate;
+    if (tauEstimate > 1 && tauEstimate < maxLag) {
+      const s0 = yin[tauEstimate - 1];
+      const s1 = yin[tauEstimate];
+      const s2 = yin[tauEstimate + 1];
+      const denom = 2 * (2 * s1 - s2 - s0);
+      if (Math.abs(denom) > 1e-9) {
+        betterTau = tauEstimate + (s2 - s0) / denom;
+      }
+    }
+    const freq = sampleRate / betterTau;
+    if (freq < 62 || freq > 1200) return -1;
+    return freq;
+  }
+
+  const NotesTrainerModule = {
+    running: false,
+    rangeId: 'full',          // 'full' | 'treble' | 'bass' | 'ledger' | 'guitar'
+    includeAccidentals: false,
+    anyOctave: false,         // false = exact octave (guitar accepts written +12), true = pitch name any octave
+    delaySec: 1.2,            // how fast next note appears (0.3s .. 5.0s)
+    timeoutSec: 0,            // 0 = Wait for answer; 3, 5, 8 = optional per-note timeout
+    currentNote: null,        // { midi, clef, preferFlat } or null when blank
+    lastMidi: null,
+    noteState: 'idle',        // 'idle' | 'active' | 'correct' | 'wrong'
+    nextTimer: null,
+    timeoutTimer: null,
+    wrongFlashTimer: null,
+
+    // Score tracking
+    rightCount: 0,
+    wrongCount: 0,
+    streak: 0,
+
+    // Instrument
+    piano: null,
+
+    // Optional Live Mic state (reuses shared iPadOS-safe PianoAudio.getContext())
+    micActive: false,
+    micStream: null,
+    micCtx: null,
+    micSource: null,
+    analyser: null,
+    scriptNode: null,
+    silentGain: null,
+    micBuf: null,
+    pcmBuf: null,
+    hasPcmFrame: false,
+    byteBuf: null,
+    rafId: null,
+    recentMidis: [],
+    lastMicTriggerAt: 0,
+
+    init() {
+      this.piano = new global.PianoKeyboard(document.getElementById('nt-piano'), {
+        lowOct: 2,
+        highOct: 5,
+        mode: 'exact',
+        onKeyClick: (midi) => this.handlePlayedMidi(midi, 'touch')
+      });
+      this.bindControls();
+      this.render();
+    },
+
+    bindControls() {
+      document.getElementById('nt-start-stop').addEventListener('click', () => {
+        if (this.running) this.stop();
+        else this.start();
+      });
+
+      document.getElementById('nt-skip').addEventListener('click', () => {
+        if (!this.running) {
+          this.start();
+          return;
+        }
+        clearTimeout(this.nextTimer);
+        clearTimeout(this.timeoutTimer);
+        this.spawnNextNote();
+      });
+
+      document.getElementById('nt-reset-score').addEventListener('click', () => {
+        this.rightCount = 0;
+        this.wrongCount = 0;
+        this.streak = 0;
+        this.setFeedback('Score reset. Ready when you are.', '');
+        this.updateScoreUI();
+      });
+
+      document.getElementById('nt-range').addEventListener('change', (e) => {
+        this.rangeId = e.target.value;
+        if (this.running) {
+          clearTimeout(this.nextTimer);
+          clearTimeout(this.timeoutTimer);
+          this.spawnNextNote();
+        }
+      });
+
+      document.getElementById('nt-accidentals').addEventListener('click', (e) => {
+        this.includeAccidentals = !this.includeAccidentals;
+        e.target.classList.toggle('active-pill', this.includeAccidentals);
+        e.target.textContent = this.includeAccidentals ? 'Accidentals: ♯ / ♭ ON' : 'Accidentals: Naturals Only';
+      });
+
+      document.getElementById('nt-octave-mode').addEventListener('click', (e) => {
+        this.anyOctave = !this.anyOctave;
+        e.target.classList.toggle('active-pill', this.anyOctave);
+        e.target.textContent = this.anyOctave ? 'Match: Any Octave' : 'Match: Exact Octave';
+      });
+
+      const speedSlider = document.getElementById('nt-speed');
+      const speedVal = document.getElementById('nt-speed-val');
+      const setSpeed = (val) => {
+        const clamped = Math.max(0.3, Math.min(5.0, Math.round(Number(val) * 10) / 10));
+        this.delaySec = clamped;
+        speedSlider.value = String(clamped);
+        speedVal.textContent = `${clamped.toFixed(1)}s`;
+        this.syncSpeedPresets();
+      };
+      speedSlider.addEventListener('input', (e) => setSpeed(e.target.value));
+      document.querySelectorAll('[data-nt-speed]').forEach(btn => {
+        btn.addEventListener('click', () => setSpeed(btn.getAttribute('data-nt-speed')));
+      });
+
+      document.getElementById('nt-timeout').addEventListener('change', (e) => {
+        this.timeoutSec = Number(e.target.value) || 0;
+        if (this.running && this.currentNote) {
+          this.armNoteTimeout();
+        }
+      });
+
+      document.getElementById('nt-mic-btn').addEventListener('click', () => {
+        if (this.micActive) this.stopMic();
+        else this.startMic();
+      });
+    },
+
+    syncSpeedPresets() {
+      document.querySelectorAll('[data-nt-speed]').forEach(btn => {
+        const v = Number(btn.getAttribute('data-nt-speed'));
+        btn.classList.toggle('active-pill', Math.abs(v - this.delaySec) < 0.05);
+      });
+    },
+
+    getCandidatePool() {
+      const isGuitar = global.AppState && global.AppState.instrument === 'guitar';
+      let minM = 36; // C2 (2 ledger lines below bass)
+      let maxM = 84; // C6 (2 ledger lines above treble)
+
+      if (this.rangeId === 'treble') {
+        minM = 60; maxM = 84; // C4 – C6
+      } else if (this.rangeId === 'bass') {
+        minM = 36; maxM = 60; // C2 – C4
+      } else if (this.rangeId === 'guitar' || (this.rangeId === 'full' && isGuitar && !this.anyOctave)) {
+        // Playable guitar written/sounding span on grand staff (E2 – E5)
+        if (this.rangeId === 'guitar') {
+          minM = 40; maxM = 76;
+        }
+      }
+
+      const pool = [];
+      for (let m = minM; m <= maxM; m++) {
+        const pc = m % 12;
+        if (!this.includeAccidentals && !NATURAL_PCS.has(pc)) continue;
+        if (this.rangeId === 'ledger') {
+          const isBelowBass = m <= 41;          // C2 – F2
+          const isMiddle    = m >= 59 && m <= 62; // B3 – D4
+          const isAboveTreb = m >= 79;          // G5 – C6
+          if (!isBelowBass && !isMiddle && !isAboveTreb) continue;
+        }
+        pool.push(m);
+      }
+      return pool.length ? pool : [60];
+    },
+
+    start() {
+      this.running = true;
+      clearTimeout(this.nextTimer);
+      clearTimeout(this.timeoutTimer);
+      clearTimeout(this.wrongFlashTimer);
+
+      const btn = document.getElementById('nt-start-stop');
+      btn.textContent = '■ Stop Trainer';
+      btn.classList.remove('btn-green');
+      btn.classList.add('btn-danger');
+
+      this.setFeedback('Watch the Grand Staff — tap the matching key or fret!', '');
+      this.piano.setNotes([], null, false, { mode: 'exact' });
+      this.spawnNextNote();
+    },
+
+    stop() {
+      this.running = false;
+      clearTimeout(this.nextTimer);
+      clearTimeout(this.timeoutTimer);
+      clearTimeout(this.wrongFlashTimer);
+      this.currentNote = null;
+      this.noteState = 'idle';
+
+      const btn = document.getElementById('nt-start-stop');
+      if (btn) {
+        btn.textContent = '▶ Start Trainer';
+        btn.classList.remove('btn-danger');
+        btn.classList.add('btn-green');
+      }
+      this.setFeedback('Trainer stopped. Tap ▶ Start Trainer to begin.', '');
+      if (this.piano) this.piano.setNotes([], null, false, { mode: 'exact' });
+      this.renderStaff();
+    },
+
+    spawnNextNote() {
+      if (!this.running) return;
+      clearTimeout(this.nextTimer);
+      clearTimeout(this.timeoutTimer);
+      clearTimeout(this.wrongFlashTimer);
+
+      const pool = this.getCandidatePool();
+      let midi = pool[Math.floor(Math.random() * pool.length)];
+      if (pool.length > 1 && midi === this.lastMidi) {
+        midi = pool[(pool.indexOf(midi) + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length];
+      }
+      this.lastMidi = midi;
+
+      let clef = 'treble';
+      if (this.rangeId === 'bass') {
+        clef = 'bass';
+      } else if (this.rangeId === 'treble') {
+        clef = 'treble';
+      } else if (midi < 60) {
+        clef = 'bass';
+      } else if (midi > 60) {
+        clef = 'treble';
+      } else {
+        // Middle C (C4): alternate randomly between Treble and Bass clef!
+        clef = Math.random() < 0.5 ? 'treble' : 'bass';
+      }
+
+      const preferFlat = !NATURAL_PCS.has(midi % 12) ? (Math.random() < 0.5) : false;
+      this.currentNote = { midi, clef, preferFlat };
+      this.noteState = 'active';
+      if (this.piano) this.piano.setNotes([], null, preferFlat, { mode: 'exact' });
+      this.renderStaff();
+      this.armNoteTimeout();
+    },
+
+    armNoteTimeout() {
+      clearTimeout(this.timeoutTimer);
+      if (!this.running || !this.currentNote || !this.timeoutSec) return;
+      this.timeoutTimer = setTimeout(() => {
+        if (!this.running || !this.currentNote) return;
+        const missedName = global.Theory.midiToName(this.currentNote.midi, this.currentNote.preferFlat);
+        this.wrongCount++;
+        this.streak = 0;
+        global.PianoAudio.playBuzz();
+        this.setFeedback(`⏱ Time's up — that note was ${missedName}`, 'err');
+        this.updateScoreUI();
+        // Clear note and schedule next
+        this.currentNote = null;
+        this.noteState = 'idle';
+        this.renderStaff();
+        this.nextTimer = setTimeout(() => this.spawnNextNote(), Math.round(this.delaySec * 1000));
+      }, this.timeoutSec * 1000);
+    },
+
+    isMatch(playedMidi, targetMidi) {
+      if (this.anyOctave) {
+        return ((playedMidi % 12) + 12) % 12 === ((targetMidi % 12) + 12) % 12;
+      }
+      if (playedMidi === targetMidi) return true;
+      // Guitar is a transposing instrument (written 1 octave higher than sounding pitch)
+      const isGuitar = global.AppState && global.AppState.instrument === 'guitar';
+      if (isGuitar && (playedMidi + 12 === targetMidi || playedMidi - 12 === targetMidi)) {
+        return true;
+      }
+      return false;
+    },
+
+    handlePlayedMidi(playedMidi, source) {
+      if (!this.running || !this.currentNote || this.noteState === 'correct') return;
+
+      const target = this.currentNote;
+      const targetName = global.Theory.midiToName(target.midi, target.preferFlat);
+      const playedName = global.Theory.midiToName(playedMidi, target.preferFlat);
+
+      if (this.isMatch(playedMidi, target.midi)) {
+        clearTimeout(this.timeoutTimer);
+        clearTimeout(this.wrongFlashTimer);
+        this.rightCount++;
+        this.streak++;
+        this.noteState = 'correct';
+        this.updateScoreUI();
+        global.PianoAudio.playChime();
+        this.setFeedback(`✔ Correct! ${targetName}${this.streak >= 3 ? ` · 🔥 ${this.streak} in a row!` : ''}`, 'ok');
+
+        // Note disappears immediately after chime, then next random note appears at chosen speed
+        this.currentNote = null;
+        this.renderStaff();
+        if (this.piano) this.piano.setNotes([], null, target.preferFlat, { mode: 'exact' });
+
+        this.nextTimer = setTimeout(() => this.spawnNextNote(), Math.round(this.delaySec * 1000));
+      } else {
+        this.wrongCount++;
+        this.streak = 0;
+        this.noteState = 'wrong';
+        this.updateScoreUI();
+        global.PianoAudio.playBuzz();
+        this.setFeedback(`✕ Wrong — you played ${playedName}. Try again!`, 'err');
+        this.renderStaff();
+
+        clearTimeout(this.wrongFlashTimer);
+        this.wrongFlashTimer = setTimeout(() => {
+          if (this.currentNote && this.noteState === 'wrong') {
+            this.noteState = 'active';
+            this.renderStaff();
+          }
+        }, 420);
+      }
+    },
+
+    setFeedback(msg, cls) {
+      const el = document.getElementById('nt-feedback');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = 'feedback-banner' + (cls ? ' ' + cls : '');
+    },
+
+    updateScoreUI() {
+      const rightEl = document.getElementById('nt-score-right');
+      const wrongEl = document.getElementById('nt-score-wrong');
+      const accEl   = document.getElementById('nt-score-acc');
+      const strEl   = document.getElementById('nt-score-streak');
+      const total = this.rightCount + this.wrongCount;
+      const acc = total ? Math.round((this.rightCount / total) * 100) : 0;
+      if (rightEl) rightEl.textContent = String(this.rightCount);
+      if (wrongEl) wrongEl.textContent = String(this.wrongCount);
+      if (accEl)   accEl.textContent = total ? `${acc}%` : '—';
+      if (strEl)   strEl.textContent = String(this.streak);
+    },
+
+    renderStaff() {
+      const box = document.getElementById('nt-staff-svg');
+      if (!box) return;
+
+      const W = 540;
+      const H = 286;
+      const stepPx = 6.0;
+      const trebleBottomY = 114; // E4 (step 30) -> F5 (38)=66, C6 (42)=42, C4 (28)=126
+      const bassBottomY   = 234; // G2 (step 18) -> A3 (26)=186, C4 (28)=174, C2 (14)=258
+
+      const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
+      const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
+
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:540px;height:auto;display:block;margin:0 auto;">`;
+
+      // Grand Staff Brace & Barlines
+      const topLineY = trebleBottomY - 8 * stepPx; // F5 = 66
+      s += `<line x1="42" y1="${topLineY}" x2="42" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.6"/>`;
+      s += `<line x1="${W - 22}" y1="${topLineY}" x2="${W - 22}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2"/>`;
+
+      // Treble 5 lines
+      for (let i = 0; i < 5; i++) {
+        const y = trebleBottomY - i * (stepPx * 2);
+        s += `<line x1="42" y1="${y}" x2="${W - 22}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
+      }
+      // Bass 5 lines
+      for (let i = 0; i < 5; i++) {
+        const y = bassBottomY - i * (stepPx * 2);
+        s += `<line x1="42" y1="${y}" x2="${W - 22}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
+      }
+
+      // Clef glyphs
+      s += `<text x="52" y="${trebleBottomY - 6}" font-size="58" fill="#0f172a" font-family="serif">𝄞</text>`;
+      s += `<text x="52" y="${bassBottomY - 13}" font-size="45" fill="#0f172a" font-family="serif">𝄢</text>`;
+
+      if (this.currentNote) {
+        const { midi, clef, preferFlat } = this.currentNote;
+        const pos = midiToStaffPos(midi, preferFlat);
+        const y = clef === 'treble' ? yForTreble(pos.step) : yForBass(pos.step);
+        const nx = 286;
+        const color = this.noteState === 'wrong' ? '#dc2626' : '#0284c7';
+
+        // Ledger lines above / below / middle
+        const minLine = clef === 'treble' ? 30 : 18;
+        const maxLine = clef === 'treble' ? 38 : 26;
+        if (pos.step < minLine) {
+          for (let st = minLine - 2; st >= pos.step; st -= 2) {
+            const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
+            s += `<line x1="${nx - 17}" y1="${ly}" x2="${nx + 17}" y2="${ly}" stroke="#0f172a" stroke-width="1.6"/>`;
+          }
+        } else if (pos.step > maxLine) {
+          for (let st = maxLine + 2; st <= pos.step; st += 2) {
+            const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
+            s += `<line x1="${nx - 17}" y1="${ly}" x2="${nx + 17}" y2="${ly}" stroke="#0f172a" stroke-width="1.6"/>`;
+          }
+        }
+
+        // Accidental if applicable
+        if (pos.acc) {
+          s += `<text x="${nx - 26}" y="${y + 7}" font-size="22" font-weight="800" fill="${color}">${pos.acc}</text>`;
+        }
+
+        // Whole/quarter notehead (clean filled oval with stem)
+        s += `<ellipse cx="${nx}" cy="${y}" rx="9.5" ry="6.8" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.3"/>`;
+
+        // Stem direction: down if on or above middle line of clef, up otherwise
+        const midLine = clef === 'treble' ? 34 : 22;
+        if (pos.step >= midLine) {
+          s += `<line x1="${nx - 8.5}" y1="${y + 2}" x2="${nx - 8.5}" y2="${y + 38}" stroke="#0f172a" stroke-width="2"/>`;
+        } else {
+          s += `<line x1="${nx + 8.5}" y1="${y - 2}" x2="${nx + 8.5}" y2="${y - 38}" stroke="#0f172a" stroke-width="2"/>`;
+        }
+      } else if (!this.running) {
+        s += `<text x="290" y="156" text-anchor="middle" font-size="13.5" font-weight="700" fill="#64748b">Blank Grand Staff — Tap ▶ Start Trainer to begin</text>`;
+      }
+
+      s += '</svg>';
+      box.innerHTML = s;
+    },
+
+    // Optional Live Mic Listening (iPadOS Chrome safe: shared PianoAudio.getContext() + play-and-record + dual Analyser/ScriptProcessor)
+    async startMic() {
+      const btn = document.getElementById('nt-mic-btn');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        this.setFeedback('Live Mic requires HTTPS (GitHub Pages) in iPad Chrome/Safari or Android Chrome.', 'warn');
+        return;
+      }
+      try {
+        if (navigator.audioSession) {
+          navigator.audioSession.type = 'play-and-record';
+        }
+      } catch (e) {}
+
+      global.PianoAudio.unlock();
+      const ctx = global.PianoAudio.getContext ? global.PianoAudio.getContext() : null;
+      if (!ctx) return;
+      this.micCtx = ctx;
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (this.micCtx.state !== 'running') {
+          await this.micCtx.resume().catch(() => {});
+        }
+        const src = this.micCtx.createMediaStreamSource(stream);
+        this.micSource = src;
+
+        this.analyser = this.micCtx.createAnalyser();
+        this.analyser.fftSize = 4096;
+        this.analyser.smoothingTimeConstant = 0.0;
+        src.connect(this.analyser);
+
+        this.pcmBuf = new Float32Array(4096);
+        this.hasPcmFrame = false;
+        this.silentGain = this.micCtx.createGain();
+        this.silentGain.gain.setValueAtTime(0.00001, this.micCtx.currentTime);
+
+        try {
+          const sp = this.micCtx.createScriptProcessor(4096, 1, 1);
+          sp.onaudioprocess = (ev) => {
+            const input = ev.inputBuffer.getChannelData(0);
+            this.pcmBuf.set(input);
+            this.hasPcmFrame = true;
+            const out = ev.outputBuffer.getChannelData(0);
+            for (let i = 0; i < out.length; i++) out[i] = 0;
+          };
+          src.connect(sp);
+          sp.connect(this.silentGain);
+          this.silentGain.connect(this.micCtx.destination);
+          this.scriptNode = sp;
+        } catch (spErr) {
+          this.analyser.connect(this.silentGain);
+          this.silentGain.connect(this.micCtx.destination);
+        }
+
+        this.micStream = stream;
+        this.micBuf = new Float32Array(this.analyser.fftSize);
+        this.byteBuf = new Uint8Array(this.analyser.fftSize);
+        this.micActive = true;
+        this.recentMidis = [];
+
+        if (btn) {
+          btn.textContent = '🎤 Live Mic: ON';
+          btn.classList.add('btn-danger');
+          btn.classList.remove('btn-primary');
+        }
+        this.setFeedback('Live Mic active — play a note on your piano or guitar!', 'ok');
+        this._micLoop();
+      } catch (err) {
+        this.setFeedback('Mic unavailable: ' + err.message, 'err');
+      }
+    },
+
+    stopMic() {
+      this.micActive = false;
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+      try { if (this.scriptNode) { this.scriptNode.onaudioprocess = null; this.scriptNode.disconnect(); } } catch (e) {}
+      try { if (this.analyser) this.analyser.disconnect(); } catch (e) {}
+      try { if (this.silentGain) this.silentGain.disconnect(); } catch (e) {}
+      try { if (this.micSource) this.micSource.disconnect(); } catch (e) {}
+      if (this.micStream) {
+        this.micStream.getTracks().forEach(t => t.stop());
+        this.micStream = null;
+      }
+      this.micSource = null;
+      this.analyser = null;
+      this.scriptNode = null;
+      this.silentGain = null;
+      this.hasPcmFrame = false;
+
+      const btn = document.getElementById('nt-mic-btn');
+      if (btn) {
+        btn.textContent = '🎤 Live Mic: OFF';
+        btn.classList.remove('btn-danger');
+      }
+    },
+
+    _micLoop() {
+      if (!this.micActive || !this.analyser || !this.micCtx) return;
+
+      if (typeof this.analyser.getFloatTimeDomainData === 'function') {
+        this.analyser.getFloatTimeDomainData(this.micBuf);
+      } else {
+        this.analyser.getByteTimeDomainData(this.byteBuf);
+        for (let i = 0; i < this.byteBuf.length; i++) {
+          this.micBuf[i] = (this.byteBuf[i] - 128) / 128;
+        }
+      }
+
+      let activeBuf = this.micBuf;
+      let rms = computeRms(this.micBuf);
+      if (this.hasPcmFrame && this.pcmBuf) {
+        const pcmRms = computeRms(this.pcmBuf);
+        if (pcmRms > rms) {
+          activeBuf = this.pcmBuf;
+          rms = pcmRms;
+        }
+      }
+
+      if (this.running && this.currentNote && this.noteState !== 'correct') {
+        const freq = detectPitchYin(activeBuf, this.micCtx.sampleRate, rms);
+        if (freq > 0) {
+          const detectedMidi = Math.round(69 + 12 * Math.log2(freq / 440));
+          this.recentMidis.push(detectedMidi);
+          if (this.recentMidis.length > 4) this.recentMidis.shift();
+
+          const now = performance.now();
+          if (this.recentMidis.length >= 3 && (now - this.lastMicTriggerAt) > 550) {
+            const stable = this.recentMidis.slice(-3).every(m => m === detectedMidi);
+            if (stable) {
+              this.lastMicTriggerAt = now;
+              this.recentMidis = [];
+              this.handlePlayedMidi(detectedMidi, 'mic');
+            }
+          }
+        } else {
+          this.recentMidis = [];
+        }
+      }
+
+      this.rafId = requestAnimationFrame(() => this._micLoop());
+    },
+
+    render() {
+      this.syncSpeedPresets();
+      this.updateScoreUI();
+      this.renderStaff();
+    }
+  };
+
+  global.NotesTrainerModule = NotesTrainerModule;
+})(window);
