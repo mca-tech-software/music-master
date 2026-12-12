@@ -51,8 +51,8 @@
   function detectPitchYin(buf, sampleRate, rms, rmsThreshold) {
     if (rms < (rmsThreshold || 0.008)) return -1;
     const half = Math.floor(buf.length / 2);
-    const minLag = Math.max(16, Math.floor(sampleRate / 1200));
-    const maxLag = Math.min(half - 2, Math.ceil(sampleRate / 62));
+    const minLag = Math.max(12, Math.floor(sampleRate / 2200));
+    const maxLag = Math.min(half - 2, Math.ceil(sampleRate / 30));
     if (maxLag <= minLag) return -1;
 
     const yin = new Float32Array(maxLag + 1);
@@ -90,7 +90,7 @@
       }
     }
     const freq = sampleRate / betterTau;
-    if (freq < 62 || freq > 1200) return -1;
+    if (freq < 30 || freq > 2200) return -1;
     return freq;
   }
 
@@ -326,13 +326,13 @@
     },
 
     getCandidatePool() {
-      let minM = 36; // C2 (2 ledger lines below bass)
-      let maxM = 84; // C6 (2 ledger lines above treble)
+      let minM = 24; // C1 (5 ledger lines below bass)
+      let maxM = 96; // C7 (5 ledger lines above treble)
 
       if (this.rangeId === 'treble') {
-        minM = 60; maxM = 84; // C4 – C6
+        minM = 60; maxM = 96; // C4 – C7
       } else if (this.rangeId === 'bass') {
-        minM = 36; maxM = 60; // C2 – C4
+        minM = 24; maxM = 60; // C1 – C4
       } else if (this.rangeId === 'guitar') {
         minM = 40; maxM = 76; // E2 – E5
       }
@@ -342,9 +342,9 @@
         const pc = m % 12;
         if (!this.includeAccidentals && !NATURAL_PCS.has(pc)) continue;
         if (this.rangeId === 'ledger') {
-          const isBelowBass = m <= 41;            // C2 – F2
+          const isBelowBass = m <= 41;            // C1 – F2
           const isMiddle    = m >= 59 && m <= 62; // B3 – D4
-          const isAboveTreb = m >= 79;            // G5 – C6
+          const isAboveTreb = m >= 79;            // G5 – C7
           if (!isBelowBass && !isMiddle && !isAboveTreb) continue;
         }
         pool.push(m);
@@ -627,10 +627,10 @@
       if (!box) return;
 
       const W = 540;
-      const H = 286;
-      const stepPx = 6.0;
-      const trebleBottomY = 114; // E4 (step 30) -> F5 (38)=66, C6 (42)=42, C4 (28)=126
-      const bassBottomY   = 234; // G2 (step 18) -> A3 (26)=186, C4 (28)=174, C2 (14)=258
+      const H = 310;
+      const stepPx = 5.2;
+      const trebleBottomY = 124; // E4 (step 30) -> F5 (38)=82.4, C7 (49)=25.2, C4 (28)=134.4
+      const bassBottomY   = 224; // G2 (step 18) -> A3 (26)=182.4, C4 (28)=172.0, C1 (7)=281.2
 
       const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
       const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
@@ -650,8 +650,8 @@
         s += `<line x1="42" y1="${y}" x2="${W - 22}" y2="${y}" stroke="#334155" stroke-width="1.3"/>`;
       }
 
-      s += `<text x="52" y="${trebleBottomY - 6}" font-size="58" fill="#0f172a" font-family="serif">𝄞</text>`;
-      s += `<text x="52" y="${bassBottomY - 13}" font-size="45" fill="#0f172a" font-family="serif">𝄢</text>`;
+      s += `<text x="52" y="${trebleBottomY - 5}" font-size="50" fill="#0f172a" font-family="serif">𝄞</text>`;
+      s += `<text x="52" y="${bassBottomY - 11}" font-size="40" fill="#0f172a" font-family="serif">𝄢</text>`;
 
       if (this.currentNote) {
         const { midi, clef, preferFlat } = this.currentNote;
@@ -678,16 +678,16 @@
           s += `<text x="${nx - 26}" y="${y + 7}" font-size="22" font-weight="800" fill="${color}">${pos.acc}</text>`;
         }
 
-        s += `<ellipse cx="${nx}" cy="${y}" rx="9.5" ry="6.8" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.3"/>`;
+        s += `<ellipse cx="${nx}" cy="${y}" rx="8.4" ry="5.8" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.2"/>`;
 
         const midLine = clef === 'treble' ? 34 : 22;
         if (pos.step >= midLine) {
-          s += `<line x1="${nx - 8.5}" y1="${y + 2}" x2="${nx - 8.5}" y2="${y + 38}" stroke="#0f172a" stroke-width="2"/>`;
+          s += `<line x1="${nx - 7.5}" y1="${y + 2}" x2="${nx - 7.5}" y2="${y + 34}" stroke="#0f172a" stroke-width="1.9"/>`;
         } else {
-          s += `<line x1="${nx + 8.5}" y1="${y - 2}" x2="${nx + 8.5}" y2="${y - 38}" stroke="#0f172a" stroke-width="2"/>`;
+          s += `<line x1="${nx + 7.5}" y1="${y - 2}" x2="${nx + 7.5}" y2="${y - 34}" stroke="#0f172a" stroke-width="1.9"/>`;
         }
       } else if (!this.running) {
-        s += `<text x="290" y="156" text-anchor="middle" font-size="13.5" font-weight="700" fill="#64748b">Blank Grand Staff — Tap ▶ Start Trainer to begin</text>`;
+        s += `<text x="290" y="158" text-anchor="middle" font-size="13.5" font-weight="700" fill="#64748b">Blank Grand Staff (C1–C7) — Tap ▶ Start Trainer to begin</text>`;
       }
 
       s += '</svg>';

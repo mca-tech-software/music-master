@@ -44,8 +44,9 @@
     constructor(containerEl, opts) {
       this.container = containerEl;
       this.onKeyClick = (opts && opts.onKeyClick) || null;
-      this.lowOct = (opts && opts.lowOct) || 3;
-      this.highOct = (opts && opts.highOct) || 4;
+      this.lowOct = 1; // Always full C1–C7 range
+      this.highOct = 6;
+      this._hasInitialCentered = false;
       this.defaultMode = (opts && opts.mode) || 'chord'; // 'chord' | 'exact'
       this.currentMode = this.defaultMode;
       this.showLabels = true;
@@ -138,19 +139,15 @@
 
       instGrp.append(this.btnInstPiano, this.btnInstGuitar);
 
-      // Piano-only toolbar controls
+      // Piano-only toolbar info (Always C1–C7, slide horizontally)
       this.pianoControls = document.createElement('div');
       this.pianoControls.className = 'piano-toolbar-group';
 
-      const btnExpLow = this._mkBtn('− Lower Oct', () => this.expandLow());
-      const btnTrimLow = this._mkBtn('+ Trim Low', () => this.shrinkLow());
-      const btnReset = this._mkBtn('Reset (C3–B4)', () => this.resetRange());
-      const btnTrimHigh = this._mkBtn('− Trim High', () => this.shrinkHigh());
-      const btnExpHigh = this._mkBtn('+ Higher Oct', () => this.expandHigh());
       this.rangeBadge = document.createElement('span');
       this.rangeBadge.className = 'badge';
+      this.rangeBadge.textContent = 'C1 – C7 (Slide to scroll)';
 
-      this.pianoControls.append(btnExpLow, btnTrimLow, btnReset, btnTrimHigh, btnExpHigh, this.rangeBadge);
+      this.pianoControls.append(this.rangeBadge);
 
       // Guitar-only toolbar controls (Capo for Key, Manual Capo Fret, LH Flip, Voicing, Strum)
       this.guitarControls = document.createElement('div');
@@ -283,11 +280,12 @@
       return b;
     }
 
-    expandLow() { if (this.lowOct > 1) { this.lowOct--; this.render(); } }
-    shrinkLow() { if (this.lowOct < this.highOct) { this.lowOct++; this.render(); } }
-    expandHigh() { if (this.highOct < 6) { this.highOct++; this.render(); } }
-    shrinkHigh() { if (this.highOct > this.lowOct) { this.highOct--; this.render(); } }
-    resetRange() { this.lowOct = 3; this.highOct = 4; this.render(); }
+    // Full C1–C7 range is always active; keep no-op compatibility hooks
+    expandLow() {}
+    shrinkLow() {}
+    expandHigh() {}
+    shrinkHigh() {}
+    resetRange() { this.centerOnMidi(60); }
 
     strumCurrent() {
       if (this.currentMode === 'exact') {
@@ -404,7 +402,7 @@
       this.keysEl.innerHTML = '';
       const startMidi = (this.lowOct + 1) * 12;
       const endMidi = (this.highOct + 2) * 12; // includes top C
-      this.rangeBadge.textContent = `C${this.lowOct} – C${this.highOct + 1}`;
+      this.rangeBadge.textContent = 'C1 – C7 · Slide to scroll';
 
       const whiteW = 44;
       let whiteCount = 0;
@@ -472,6 +470,11 @@
 
           this.keysEl.appendChild(k);
         }
+      }
+
+      if (!this._hasInitialCentered) {
+        this._hasInitialCentered = true;
+        this.centerOnMidi(60);
       }
     }
 

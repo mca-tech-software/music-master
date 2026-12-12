@@ -386,6 +386,17 @@
         }
         if (target === 'tab-notes-trainer' && global.NotesTrainerModule && global.NotesTrainerModule.piano) {
           global.NotesTrainerModule.piano.centerOnMidi(60);
+        } else {
+          // Ensure newly revealed tabs' C1–C7 keyboard starts centered around Middle C (C4)
+          const activePanel = document.getElementById(target);
+          if (activePanel && global.PianoKeyboard && Array.isArray(global.PianoKeyboard._instances)) {
+            global.PianoKeyboard._instances.forEach(p => {
+              if (p.container && activePanel.contains(p.container) && !p._centeredOnReveal) {
+                p._centeredOnReveal = true;
+                p.centerOnMidi(60);
+              }
+            });
+          }
         }
         if (target !== 'tab-notes-trainer' && global.NotesTrainerModule) {
           global.NotesTrainerModule.stop();
@@ -418,7 +429,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 38) : 38;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 39) : 39;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');
