@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="31">
+  <meta name="app-version" content="32">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=31">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=31">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=31">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=31">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=31">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=31">
-  <link rel="manifest" href="manifest.json?v=31">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=32">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=32">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=32">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=32">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=32">
+  <link rel="manifest" href="manifest.json?v=32">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -41,103 +41,132 @@
   <nav class="tab-bar" role="tablist">
     <button type="button" class="tab-btn active" data-tab="tab-deck-flashcards">1. Flashcards</button>
     <button type="button" class="tab-btn" data-tab="tab-flashcards">2. Chord Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-reverse">3. Reverse Finder</button>
-    <button type="button" class="tab-btn" data-tab="tab-jazz">4. Jazz Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-decks">5. My Decks</button>
-    <button type="button" class="tab-btn" data-tab="tab-harmony">6. Harmony</button>
-    <button type="button" class="tab-btn" data-tab="tab-vocal">7. Vocal Coach</button>
+    <button type="button" class="tab-btn" data-tab="tab-jazz">3. Jazz Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-decks">4. My Decks</button>
+    <button type="button" class="tab-btn" data-tab="tab-harmony">5. Harmony</button>
+    <button type="button" class="tab-btn" data-tab="tab-vocal">6. Vocal Coach</button>
   </nav>
 
   <main class="main-container">
-    <!-- TAB 1: FLIPPING DECK FLASHCARDS -->
+    <!-- TAB 1: FLIPPING DECK FLASHCARDS + INTEGRATED REVERSE FINDER -->
     <section id="tab-deck-flashcards" class="tab-panel active">
       <div class="card">
         <div class="row-between" style="margin-bottom:10px;">
           <div class="row-flex">
+            <button type="button" class="btn btn-sm active-pill" id="df-mode-cards">🃏 Study Cards</button>
+            <button type="button" class="btn btn-sm" id="df-mode-reverse">🔍 Reverse Finder</button>
             <label class="small muted" for="df-deck-select"><strong>Study Deck:</strong></label>
             <select id="df-deck-select" class="select-input"></select>
+          </div>
+          <div class="row-flex" id="df-card-top-controls">
             <label class="small muted" for="df-keysig-select"><strong>Key Sig:</strong></label>
             <select id="df-keysig-select" class="select-input" title="Lock this deck to a single song key signature, or use Auto (Per Chord)"></select>
             <span class="badge" id="df-counter">Card 1 of 4</span>
-          </div>
-          <div class="row-flex">
             <button type="button" class="btn btn-sm active-pill" id="df-voicing-mode" title="Show LH Root in Bass Clef + RH Chord in Treble Clef, or only the exact stored chord notes">Staff: Grand (LH + RH)</button>
             <button type="button" class="btn btn-sm" id="df-keysig-label-toggle" title="Show or hide the key signature name on the front of the card">Key Sig Label: OFF</button>
             <button type="button" class="btn btn-sm" id="df-front-labels">Front Note Labels: OFF</button>
           </div>
         </div>
 
-        <!-- 3D Flippable Flashcard -->
-        <div class="flip-scene" id="df-flip-scene" title="Tap card to flip">
-          <div class="flip-card" id="df-flip-card">
-            <!-- FRONT: Bass & Treble Clef -->
-            <div class="flip-face flip-face-front">
-              <div class="row-between">
-                <div class="row-flex">
-                  <span class="badge" id="df-front-clef-hint">Grand Staff · Bass &amp; Treble Clefs</span>
-                  <span class="badge" id="df-front-keysig-badge" style="display:none;color:#fbbf24;">Key: F Minor (4♭)</span>
+        <!-- STUDY CARDS VIEW -->
+        <div id="df-cards-view">
+          <!-- 3D Flippable Flashcard -->
+          <div class="flip-scene" id="df-flip-scene" title="Tap card to flip">
+            <div class="flip-card" id="df-flip-card">
+              <!-- FRONT: Bass & Treble Clef -->
+              <div class="flip-face flip-face-front">
+                <div class="row-between">
+                  <div class="row-flex">
+                    <span class="badge" id="df-front-clef-hint">Grand Staff · Bass &amp; Treble Clefs</span>
+                    <span class="badge" id="df-front-keysig-badge" style="display:none;color:#fbbf24;">Key: F Minor (4♭)</span>
+                  </div>
+                  <span class="small muted">FRONT · Read the Notes</span>
                 </div>
-                <span class="small muted">FRONT · Read the Notes</span>
+                <div class="flip-staff-wrap" id="df-front-staff"></div>
+                <div class="flip-tap-hint">👆 Tap anywhere on this card to flip and reveal the chord</div>
               </div>
-              <div class="flip-staff-wrap" id="df-front-staff"></div>
-              <div class="flip-tap-hint">👆 Tap anywhere on this card to flip and reveal the chord</div>
-            </div>
 
-            <!-- BACK: Chord Symbol & Notation -->
-            <div class="flip-face flip-face-back">
-              <div class="row-between" style="width:100%;">
-                <span class="badge">BACK · Chord Notation</span>
-                <span class="small muted">Tap card to flip back ↻</span>
+              <!-- BACK: Chord Symbol & Notation -->
+              <div class="flip-face flip-face-back">
+                <div class="row-between" style="width:100%;">
+                  <span class="badge">BACK · Chord Notation</span>
+                  <span class="small muted">Tap card to flip back ↻</span>
+                </div>
+                <div>
+                  <div class="flip-back-symbol" id="df-back-symbol">Fm7</div>
+                  <div class="flip-back-name" id="df-back-name">F Minor 7</div>
+                  <div class="flip-back-notes" id="df-back-notes">Bass: F3 | Treble: F4 – A♭4 – C5 – E♭5</div>
+                  <div class="small muted" id="df-back-formula">Formula: 1 - ♭3 - 5 - ♭7</div>
+                </div>
+                <div class="flip-tap-hint">Instrument highlighted below · Tap card to flip back</div>
               </div>
-              <div>
-                <div class="flip-back-symbol" id="df-back-symbol">Fm7</div>
-                <div class="flip-back-name" id="df-back-name">F Minor 7</div>
-                <div class="flip-back-notes" id="df-back-notes">Bass: F3 | Treble: F4 – A♭4 – C5 – E♭5</div>
-                <div class="small muted" id="df-back-formula">Formula: 1 - ♭3 - 5 - ♭7</div>
-              </div>
-              <div class="flip-tap-hint">Instrument highlighted below · Tap card to flip back</div>
+            </div>
+          </div>
+
+          <div class="row-between" style="margin:12px 0;">
+            <div class="row-flex">
+              <button type="button" class="btn" id="df-prev">◀ Prev</button>
+              <button type="button" class="btn btn-primary" id="df-flip-btn">🔄 Flip to Answer</button>
+              <button type="button" class="btn" id="df-next">Next ▶</button>
+            </div>
+            <div class="row-flex">
+              <button type="button" class="btn btn-green" id="df-play-block">▶ Play Chord</button>
+              <button type="button" class="btn" id="df-play-arp">▶ Arpeggio</button>
+              <button type="button" class="btn btn-sm" id="df-shuffle">🔀 Shuffle</button>
+              <button type="button" class="btn btn-sm" id="df-reset-order">↺ Reset Order</button>
+              <button type="button" class="btn btn-sm" id="df-edit-btn" title="Edit this card's chord, slash bass, or beats">✏️ Edit Card</button>
+              <button type="button" class="btn btn-sm btn-danger" id="df-remove-btn" title="Remove this card from the deck">🗑️ Remove</button>
+            </div>
+          </div>
+
+          <!-- Inline Edit Card Panel -->
+          <div id="df-edit-panel" class="filter-section" style="display:none;margin-bottom:10px;border-color:var(--accent);">
+            <div class="row-between" style="margin-bottom:8px;">
+              <strong>✏️ Edit Current Card</strong>
+              <span class="small muted" id="df-edit-custom-note" style="display:none;color:#fbbf24;">Saving replaces this card's custom Jazz/Harmony voicing with the selected chord.</span>
+            </div>
+            <div class="row-flex">
+              <label class="small muted" for="df-edit-root">Root:</label>
+              <select id="df-edit-root" class="select-input"></select>
+              <label class="small muted" for="df-edit-type">Chord:</label>
+              <select id="df-edit-type" class="select-input"></select>
+              <label class="small muted" for="df-edit-bass">Slash Bass:</label>
+              <select id="df-edit-bass" class="select-input"></select>
+              <label class="small muted" for="df-edit-beats">Beats:</label>
+              <select id="df-edit-beats" class="select-input">
+                <option value="2">2 beats</option>
+                <option value="4">4 beats</option>
+                <option value="6">6 beats</option>
+                <option value="8">8 beats</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-green" id="df-edit-save">✔ Save Changes</button>
+              <button type="button" class="btn btn-sm" id="df-edit-cancel">Cancel</button>
             </div>
           </div>
         </div>
 
-        <div class="row-between" style="margin:12px 0;">
-          <div class="row-flex">
-            <button type="button" class="btn" id="df-prev">◀ Prev</button>
-            <button type="button" class="btn btn-primary" id="df-flip-btn">🔄 Flip to Answer</button>
-            <button type="button" class="btn" id="df-next">Next ▶</button>
+        <!-- INTEGRATED REVERSE FINDER VIEW -->
+        <div id="df-reverse-view" style="display:none;">
+          <div class="stage-display">
+            <div class="big-chord" id="df-rev-title">Tap keys or frets below to identify any chord</div>
+            <div class="chord-sub" id="df-rev-detail">Lowest note is highlighted in amber (BASS) for inversions and slash chords.</div>
+            <div class="small muted" id="df-rev-alts"></div>
+            <div class="small" id="df-rev-status" style="color:#4ade80;margin-top:4px;"></div>
           </div>
-          <div class="row-flex">
-            <button type="button" class="btn btn-green" id="df-play-block">▶ Play Chord</button>
-            <button type="button" class="btn" id="df-play-arp">▶ Arpeggio</button>
-            <button type="button" class="btn btn-sm" id="df-shuffle">🔀 Shuffle</button>
-            <button type="button" class="btn btn-sm" id="df-reset-order">↺ Reset Order</button>
-            <button type="button" class="btn btn-sm" id="df-edit-btn" title="Edit this card's chord, slash bass, or beats">✏️ Edit Card</button>
-            <button type="button" class="btn btn-sm btn-danger" id="df-remove-btn" title="Remove this card from the deck">🗑️ Remove</button>
-          </div>
-        </div>
-
-        <!-- Inline Edit Card Panel -->
-        <div id="df-edit-panel" class="filter-section" style="display:none;margin-bottom:10px;border-color:var(--accent);">
-          <div class="row-between" style="margin-bottom:8px;">
-            <strong>✏️ Edit Current Card</strong>
-            <span class="small muted" id="df-edit-custom-note" style="display:none;color:#fbbf24;">Saving replaces this card's custom Jazz/Harmony voicing with the selected chord.</span>
-          </div>
-          <div class="row-flex">
-            <label class="small muted" for="df-edit-root">Root:</label>
-            <select id="df-edit-root" class="select-input"></select>
-            <label class="small muted" for="df-edit-type">Chord:</label>
-            <select id="df-edit-type" class="select-input"></select>
-            <label class="small muted" for="df-edit-bass">Slash Bass:</label>
-            <select id="df-edit-bass" class="select-input"></select>
-            <label class="small muted" for="df-edit-beats">Beats:</label>
-            <select id="df-edit-beats" class="select-input">
-              <option value="2">2 beats</option>
-              <option value="4">4 beats</option>
-              <option value="6">6 beats</option>
-              <option value="8">8 beats</option>
-            </select>
-            <button type="button" class="btn btn-sm btn-green" id="df-edit-save">✔ Save Changes</button>
-            <button type="button" class="btn btn-sm" id="df-edit-cancel">Cancel</button>
+          <div class="row-between" style="margin:8px 0 10px;">
+            <div class="row-flex">
+              <button type="button" class="btn btn-primary" id="df-rev-play">▶ Play Selected</button>
+              <button type="button" class="btn" id="df-rev-clear">Clear Keys</button>
+            </div>
+            <div class="row-flex">
+              <select id="df-rev-beats" class="select-input" style="min-height:36px;" title="Beats when adding to Study Deck">
+                <option value="2">2 beats</option>
+                <option value="4" selected>4 beats</option>
+                <option value="6">6 beats</option>
+                <option value="8">8 beats</option>
+              </select>
+              <button type="button" class="btn btn-green" id="df-rev-add-deck">+ Add to Study Deck</button>
+            </div>
           </div>
         </div>
 
@@ -175,7 +204,7 @@
           </div>
           <div class="row-flex">
             <label class="small muted" for="fc-deck-select"><strong>Deck:</strong></label>
-            <select id="fc-deck-select" class="select-input" style="min-height:36px;" title="Select which deck in 5. My Decks receives this chord"></select>
+            <select id="fc-deck-select" class="select-input" style="min-height:36px;" title="Select which deck in 4. My Decks receives this chord"></select>
             <select id="fc-add-beats" class="select-input" style="min-height:36px;" title="Beats when adding to deck">
               <option value="2">2 beats</option>
               <option value="4" selected>4 beats</option>
@@ -212,25 +241,6 @@
             </div>
           </div>
           <div id="fc-bass-grid" class="chip-grid"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: REVERSE FINDER -->
-    <section id="tab-reverse" class="tab-panel">
-      <div class="card">
-        <div class="stage-display">
-          <div class="big-chord" id="rev-title">Tap keys below to identify any chord</div>
-          <div class="chord-sub" id="rev-detail"></div>
-          <div class="small muted" id="rev-alts"></div>
-        </div>
-        <div id="rev-piano"></div>
-        <div class="row-between" style="margin-top:10px;">
-          <div class="row-flex">
-            <button type="button" class="btn btn-primary" id="rev-play">▶ Play Selected</button>
-            <button type="button" class="btn" id="rev-clear">Clear Keys</button>
-          </div>
-          <button type="button" class="btn btn-green" id="rev-add-deck">+ Add to Current Deck</button>
         </div>
       </div>
     </section>
@@ -594,7 +604,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v31</footer>
+  <footer class="app-footer">Music Master · v32</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -655,7 +665,7 @@
         <div class="settings-row">
           <div>
             <strong>Instrument Display</strong>
-            <div class="small muted">Choose Piano or Guitar fretboard across all 7 tabs (with Capo &amp; Left-Handed flip)</div>
+            <div class="small muted">Choose Piano or Guitar fretboard across all 6 tabs (with Capo &amp; Left-Handed flip)</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm active-pill" id="btn-inst-piano">🎹 Piano</button>
@@ -665,8 +675,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v31)</strong>
-            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v31</div>
+            <strong>App Updates (v32)</strong>
+            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v32</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -701,7 +711,6 @@
   <script src="piano.js"></script>
   <script src="deck-flashcards.js"></script>
   <script src="flashcards.js"></script>
-  <script src="reverse.js"></script>
   <script src="jazz.js"></script>
   <script src="decks.js"></script>
   <script src="circle.js"></script>

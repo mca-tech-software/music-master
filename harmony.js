@@ -484,7 +484,7 @@
       global.AppState.activeDeckIdx = global.DecksModule.deckIdx;
       global.AppState.save();
       global.DecksModule.render();
-      document.getElementById('hm-status').textContent = `Created new deck "${deckName}" in 5. My Decks!`;
+      document.getElementById('hm-status').textContent = `Created new deck "${deckName}" in 4. My Decks!`;
     },
 
     renderGrandStaff(parts, preferFlat) {
@@ -699,7 +699,7 @@
         saveBtn.type = 'button';
         saveBtn.className = 'btn btn-sm btn-green';
         saveBtn.textContent = '+ Deck';
-        saveBtn.title = `Create a new deck in 5. My Decks with ${prog.label}`;
+        saveBtn.title = `Create a new deck in 4. My Decks with ${prog.label}`;
         saveBtn.addEventListener('click', () => this.sendProgressionToDeck(prog));
 
         grp.append(playBtn, saveBtn);

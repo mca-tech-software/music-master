@@ -231,7 +231,6 @@
       symBtn.textContent = AppState.useSymbols ? 'Notation: Symbols (° ø + Δ)' : 'Notation: Text (dim aug maj)';
       try { global.DeckFlashcardsModule.renderCard(); } catch (e) {}
       try { global.FlashcardsModule.refreshNotation(); } catch (e) {}
-      try { global.ReverseModule.render(); } catch (e) {}
       try { global.JazzModule.render(); } catch (e) {}
       try { global.DecksModule.refreshTypeDropdown(); global.DecksModule.render(); } catch (e) {}
       try { global.HarmonyModule.render(); } catch (e) {}
@@ -357,7 +356,6 @@
       ['My Decks', global.DecksModule],
       ['Deck Flashcards', global.DeckFlashcardsModule],
       ['Chord Builder', global.FlashcardsModule],
-      ['Reverse Finder', global.ReverseModule],
       ['Jazz Builder', global.JazzModule],
       ['Harmony', global.HarmonyModule],
       ['Vocal Coach', global.VocalModule]
@@ -376,7 +374,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 31) : 31;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 32) : 32;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

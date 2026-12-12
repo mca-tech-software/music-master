@@ -124,10 +124,17 @@
     showFrontLabels: false,
     showKeySigLabel: false,
     editingOpen: false,
+    mode: 'cards', // 'cards' | 'reverse'
+    revSelectedNotes: new Set(),
+    revTopMatch: null,
     piano: null,
 
     init() {
-      this.piano = new global.PianoKeyboard(document.getElementById('df-piano'), { lowOct: 2, highOct: 5 });
+      this.piano = new global.PianoKeyboard(document.getElementById('df-piano'), {
+        lowOct: 2,
+        highOct: 5,
+        onKeyClick: (midi) => this.onInstrumentTap(midi)
+      });
       this.populateKeySigDropdown();
       this.bindControls();
       this.initialized = true;
@@ -267,6 +274,138 @@
       const editCancelBtn = document.getElementById('df-edit-cancel');
       if (editCancelBtn) {
         editCancelBtn.addEventListener('click', () => this.closeEditPanel());
+      }
+
+      // Integrated Reverse Finder Mode Toggle & Controls
+      const modeCardsBtn = document.getElementById('df-mode-cards');
+      const modeRevBtn = document.getElementById('df-mode-reverse');
+      if (modeCardsBtn) modeCardsBtn.addEventListener('click', () => this.setMode('cards'));
+      if (modeRevBtn) modeRevBtn.addEventListener('click', () => this.setMode('reverse'));
+
+      const revPlayBtn = document.getElementById('df-rev-play');
+      if (revPlayBtn) {
+        revPlayBtn.addEventListener('click', () => {
+          global.PianoAudio.playNotes(Array.from(this.revSelectedNotes), { duration: 1.4 });
+        });
+      }
+      const revClearBtn = document.getElementById('df-rev-clear');
+      if (revClearBtn) {
+        revClearBtn.addEventListener('click', () => {
+          this.revSelectedNotes.clear();
+          const st = document.getElementById('df-rev-status');
+          if (st) st.textContent = '';
+          this.renderReverse();
+        });
+      }
+      const revAddBtn = document.getElementById('df-rev-add-deck');
+      if (revAddBtn) {
+        revAddBtn.addEventListener('click', () => this.addReverseToDeck());
+      }
+    },
+
+    setMode(nextMode) {
+      this.mode = nextMode === 'reverse' ? 'reverse' : 'cards';
+      const isRev = this.mode === 'reverse';
+      const modeCardsBtn = document.getElementById('df-mode-cards');
+      const modeRevBtn = document.getElementById('df-mode-reverse');
+      if (modeCardsBtn) modeCardsBtn.classList.toggle('active-pill', !isRev);
+      if (modeRevBtn) modeRevBtn.classList.toggle('active-pill', isRev);
+
+      const cardsWrap = document.getElementById('df-cards-view');
+      const revWrap = document.getElementById('df-reverse-view');
+      const cardOnlyTop = document.getElementById('df-card-top-controls');
+      if (cardsWrap) cardsWrap.style.display = isRev ? 'none' : '';
+      if (revWrap) revWrap.style.display = isRev ? '' : 'none';
+      if (cardOnlyTop) cardOnlyTop.style.display = isRev ? 'none' : '';
+
+      if (isRev) {
+        this.closeEditPanel();
+        this.renderReverse();
+      } else {
+        this.renderCard();
+      }
+    },
+
+    onInstrumentTap(midi) {
+      if (this.mode !== 'reverse') return;
+      if (this.revSelectedNotes.has(midi)) this.revSelectedNotes.delete(midi);
+      else this.revSelectedNotes.add(midi);
+      const st = document.getElementById('df-rev-status');
+      if (st) st.textContent = '';
+      this.renderReverse();
+    },
+
+    renderReverse() {
+      const sorted = Array.from(this.revSelectedNotes).sort((a, b) => a - b);
+      const bass = sorted.length ? sorted[0] : null;
+      const matches = global.Theory.identifyChord(sorted, global.AppState.useSymbols);
+      const preferFlat = matches.length ? global.Theory.FLAT_KEY_PCS.has(matches[0].rootPc) : false;
+
+      if (this.piano) {
+        this.piano.setNotes(sorted, bass, preferFlat, { mode: 'exact' });
+      }
+
+      const titleEl = document.getElementById('df-rev-title');
+      const detailEl = document.getElementById('df-rev-detail');
+      const altEl = document.getElementById('df-rev-alts');
+      if (!titleEl || !detailEl || !altEl) return;
+
+      if (!sorted.length) {
+        this.revTopMatch = null;
+        titleEl.textContent = 'Tap keys or frets below to identify any chord';
+        detailEl.textContent = 'Lowest note is highlighted in amber (BASS) for inversions and slash chords.';
+        altEl.textContent = '';
+        return;
+      }
+
+      if (!matches.length) {
+        this.revTopMatch = null;
+        titleEl.textContent = sorted.length === 1 ? global.Theory.midiToName(sorted[0], false) : 'Custom / Unlisted Voicing';
+        detailEl.textContent = 'Selected notes: ' + sorted.map(m => global.Theory.midiToName(m, false)).join(' – ');
+        altEl.textContent = '';
+        return;
+      }
+
+      const top = matches[0];
+      this.revTopMatch = top;
+      titleEl.textContent = top.name;
+      detailEl.textContent = `Formula: ${top.formula}  ·  ${top.role}  ·  Notes: ${sorted.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ')}`;
+      altEl.textContent = matches.length > 1
+        ? 'Enharmonic / Alternate names: ' + matches.slice(1, 5).map(m => m.name).join(', ')
+        : '';
+    },
+
+    addReverseToDeck() {
+      const statusEl = document.getElementById('df-rev-status');
+      if (!this.revTopMatch) {
+        if (statusEl) statusEl.textContent = 'Tap at least 2–3 notes to identify a chord first.';
+        return;
+      }
+      const beatsEl = document.getElementById('df-rev-beats');
+      const beats = beatsEl ? (Number(beatsEl.value) || 4) : 4;
+      const newCard = {
+        rootPc: this.revTopMatch.rootPc,
+        chordId: this.revTopMatch.chordId,
+        bassPc: this.revTopMatch.bassPc,
+        beats
+      };
+
+      if (this.sourceKey === 'review') {
+        global.AppState.reviewPile.push(newCard);
+        global.AppState.deduplicateState();
+        global.AppState.save();
+        if (statusEl) statusEl.textContent = `Added ${this.revTopMatch.name} to ★ Review Pile!`;
+        this.syncDecks(false);
+        return;
+      }
+
+      const targetDeckIdx = Number((this.sourceKey || 'deck:0').split(':')[1]) || 0;
+      if (global.DecksModule && global.AppState.decks[targetDeckIdx]) {
+        global.DecksModule.deckIdx = targetDeckIdx;
+        global.AppState.activeDeckIdx = targetDeckIdx;
+        global.DecksModule.addCardToActiveDeck(newCard);
+        const targetDeck = global.AppState.decks[targetDeckIdx];
+        if (statusEl) statusEl.textContent = `Added ${this.revTopMatch.name} (${beats} beats) to "${targetDeck.name}"!`;
       }
     },
 
@@ -643,6 +782,10 @@
     },
 
     renderCard() {
+      if (this.mode === 'reverse') {
+        this.renderReverse();
+        return;
+      }
       const counterEl = document.getElementById('df-counter');
       const frontStaffEl = document.getElementById('df-front-staff');
       const frontClefHint = document.getElementById('df-front-clef-hint');
@@ -656,7 +799,7 @@
         counterEl.textContent = '0 cards';
         frontClefHint.textContent = 'Empty Deck';
         if (frontKeyBadge) frontKeyBadge.style.display = 'none';
-        frontStaffEl.innerHTML = '<div style="padding:32px 12px;color:#475569;font-weight:600;">This deck has no cards yet. Add chords in <strong>2. Chord Builder</strong>, <strong>4. Jazz Builder</strong>, or <strong>5. My Decks</strong>.</div>';
+        frontStaffEl.innerHTML = '<div style="padding:32px 12px;color:#475569;font-weight:600;">This deck has no cards yet. Add chords in <strong>2. Chord Builder</strong>, <strong>3. Jazz Builder</strong>, <strong>4. My Decks</strong>, or switch to <strong>🔍 Reverse Finder</strong> above.</div>';
         backSymbolEl.textContent = 'No Cards';
         backNameEl.textContent = '';
         backNotesEl.textContent = '';
