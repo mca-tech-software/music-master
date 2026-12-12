@@ -229,19 +229,37 @@
         }
       };
 
+      const stepNoteTime = (dir) => {
+        const cur = this.noteTimeSec;
+        if (cur === 1) {
+          applyNoteTime(dir > 0 ? 15 : 1);
+          return;
+        }
+        if (cur % 15 !== 0) {
+          // Snap off-grid slider values to the closest 15-second increment
+          const nearest = Math.round(cur / 15) * 15;
+          if (nearest === 0) {
+            applyNoteTime(dir > 0 ? 15 : 1);
+          } else {
+            applyNoteTime(Math.max(15, Math.min(120, nearest)));
+          }
+          return;
+        }
+        if (dir < 0) {
+          applyNoteTime(cur <= 15 ? 1 : cur - 15);
+        } else {
+          applyNoteTime(Math.min(120, cur + 15));
+        }
+      };
+
       const minusBtn = document.getElementById('nt-timer-minus');
       if (minusBtn) {
-        minusBtn.addEventListener('click', () => {
-          applyNoteTime(Math.max(1, this.noteTimeSec - 15));
-        });
+        minusBtn.addEventListener('click', () => stepNoteTime(-1));
       }
 
       const plusBtn = document.getElementById('nt-timer-plus');
       if (plusBtn) {
-        plusBtn.addEventListener('click', () => {
-          const next = this.noteTimeSec === 1 ? 15 : Math.min(120, this.noteTimeSec + 15);
-          applyNoteTime(next);
-        });
+        plusBtn.addEventListener('click', () => stepNoteTime(1));
       }
 
       const speedSlider = document.getElementById('nt-speed');
@@ -539,7 +557,7 @@
         this.noteState = 'idle';
         this.renderStaff();
         this.nextTimer = setTimeout(() => this.spawnNextNote(), 850);
-      }, totalMs);
+      }, durMs);
     },
 
     isMatch(playedMidi, targetMidi) {
