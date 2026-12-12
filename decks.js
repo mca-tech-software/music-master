@@ -13,6 +13,9 @@
     loop: true,
     autoStep: true,
     piano: null,
+    _dragTimer: null,
+    _dragState: null,
+    _suppressClickUntil: 0,
 
     init() {
       this.deckIdx = (global.AppState && typeof global.AppState.activeDeckIdx === 'number')
@@ -344,6 +347,159 @@
       }, totalMs);
     },
 
+    _attachLongPressDrag(cardEl, stripEl, deck, fromIdx) {
+      cardEl.addEventListener('pointerdown', (downEvt) => {
+        if (downEvt.target && downEvt.target.closest('.mini-btn')) return;
+        if (downEvt.pointerType === 'mouse' && downEvt.button !== 0) return;
+        if (deck.cards.length < 2) return;
+
+        const startX = downEvt.clientX;
+        const startY = downEvt.clientY;
+        const pointerId = downEvt.pointerId;
+
+        const state = {
+          active: false,
+          ghost: null,
+          offsetX: 0,
+          offsetY: 0,
+          fromIdx
+        };
+        this._dragState = state;
+
+        const preventTouchScroll = (te) => {
+          if (state.active) te.preventDefault();
+        };
+
+        const cleanup = (commit) => {
+          clearTimeout(this._dragTimer);
+          this._dragTimer = null;
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onEnd);
+          window.removeEventListener('pointercancel', onCancel);
+          window.removeEventListener('touchmove', preventTouchScroll);
+          document.body.classList.remove('is-dragging-card');
+
+          if (state.active) {
+            state.active = false;
+            this._suppressClickUntil = Date.now() + 260;
+            if (state.ghost && state.ghost.parentNode) {
+              state.ghost.parentNode.removeChild(state.ghost);
+            }
+            cardEl.classList.remove('drag-placeholder');
+
+            if (commit) {
+              const toIdx = Array.from(stripEl.children).indexOf(cardEl);
+              if (toIdx >= 0 && toIdx !== fromIdx && toIdx < deck.cards.length) {
+                const [moved] = deck.cards.splice(fromIdx, 1);
+                deck.cards.splice(toIdx, 0, moved);
+                this.cardIdx = toIdx;
+                global.AppState.save();
+              }
+            }
+            this._dragState = null;
+            this.render(false);
+          } else {
+            this._dragState = null;
+          }
+        };
+
+        const startDrag = () => {
+          if (this._dragState !== state) return;
+          state.active = true;
+          if (navigator.vibrate) {
+            try { navigator.vibrate(22); } catch (e) {}
+          }
+          const rect = cardEl.getBoundingClientRect();
+          state.offsetX = startX - rect.left;
+          state.offsetY = startY - rect.top;
+
+          const ghost = cardEl.cloneNode(true);
+          ghost.classList.remove('drag-placeholder');
+          ghost.classList.add('seq-card-ghost');
+          ghost.style.width = rect.width + 'px';
+          ghost.style.left = rect.left + 'px';
+          ghost.style.top = rect.top + 'px';
+          document.body.appendChild(ghost);
+          state.ghost = ghost;
+
+          cardEl.classList.add('drag-placeholder');
+          document.body.classList.add('is-dragging-card');
+        };
+
+        const repositionPlaceholder = (clientX, clientY) => {
+          const cards = Array.from(stripEl.children);
+          let target = null;
+          let bestDist = Infinity;
+
+          for (const el of cards) {
+            if (el === cardEl) continue;
+            const r = el.getBoundingClientRect();
+            const inX = clientX >= r.left - 8 && clientX <= r.right + 8;
+            const inY = clientY >= r.top - 10 && clientY <= r.bottom + 10;
+            if (inX && inY) {
+              target = el;
+              break;
+            }
+            const cx = (r.left + r.right) / 2;
+            const cy = (r.top + r.bottom) / 2;
+            const d = Math.hypot(clientX - cx, clientY - cy);
+            if (d < bestDist) {
+              bestDist = d;
+              target = el;
+            }
+          }
+
+          if (!target) return;
+          const tr = target.getBoundingClientRect();
+          const midX = (tr.left + tr.right) / 2;
+          const insertAfter = clientX > midX;
+
+          if (insertAfter) {
+            if (target.nextSibling !== cardEl) {
+              stripEl.insertBefore(cardEl, target.nextSibling);
+            }
+          } else {
+            if (target !== cardEl.nextSibling) {
+              stripEl.insertBefore(cardEl, target);
+            }
+          }
+        };
+
+        const onMove = (moveEvt) => {
+          if (moveEvt.pointerId !== pointerId) return;
+          if (!state.active) {
+            const dist = Math.hypot(moveEvt.clientX - startX, moveEvt.clientY - startY);
+            if (dist > 10) {
+              cleanup(false);
+            }
+            return;
+          }
+          moveEvt.preventDefault();
+          if (state.ghost) {
+            state.ghost.style.left = (moveEvt.clientX - state.offsetX) + 'px';
+            state.ghost.style.top = (moveEvt.clientY - state.offsetY) + 'px';
+          }
+          repositionPlaceholder(moveEvt.clientX, moveEvt.clientY);
+        };
+
+        const onEnd = (upEvt) => {
+          if (upEvt.pointerId !== pointerId) return;
+          cleanup(true);
+        };
+
+        const onCancel = (cEvt) => {
+          if (cEvt.pointerId !== pointerId) return;
+          cleanup(false);
+        };
+
+        this._dragTimer = setTimeout(startDrag, 320);
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onEnd);
+        window.addEventListener('pointercancel', onCancel);
+        window.addEventListener('touchmove', preventTouchScroll, { passive: false });
+      });
+    },
+
     render(shouldPlay) {
       const sel = document.getElementById('dk-select');
       sel.innerHTML = '';
@@ -374,59 +530,52 @@
         const { name } = this._cardDisplay(c);
         const div = document.createElement('div');
         div.className = 'seq-card' + (i === this.cardIdx ? ' active' : '');
+        div.title = 'Tap to select · Hold and drag to reorder';
         div.innerHTML = `
-          <div class="seq-card-name">${i + 1}. ${name}</div>
+          <div class="seq-card-top">
+            <div class="seq-card-name">${i + 1}. ${name}</div>
+            <span class="seq-drag-grip" aria-hidden="true">⋮⋮</span>
+          </div>
           <div class="small muted">${c.beats || 4} beats</div>
         `;
         div.addEventListener('click', () => {
+          if (Date.now() < this._suppressClickUntil) return;
           this.cardIdx = i;
           this.render(this.autoStep);
         });
+        div.addEventListener('contextmenu', (e) => e.preventDefault());
 
         const acts = document.createElement('div');
         acts.className = 'seq-card-actions';
 
-        const mkMini = (txt, fn) => {
+        const mkMini = (txt, fn, title) => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'mini-btn';
           b.textContent = txt;
+          if (title) b.title = title;
+          b.addEventListener('pointerdown', (e) => e.stopPropagation());
           b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
           return b;
         };
 
         acts.append(
-          mkMini('◀', () => {
-            if (i > 0) {
-              [deck.cards[i - 1], deck.cards[i]] = [deck.cards[i], deck.cards[i - 1]];
-              this.cardIdx = i - 1;
-              global.AppState.save();
-              this.render();
-            }
-          }),
-          mkMini('▶', () => {
-            if (i + 1 < deck.cards.length) {
-              [deck.cards[i + 1], deck.cards[i]] = [deck.cards[i], deck.cards[i + 1]];
-              this.cardIdx = i + 1;
-              global.AppState.save();
-              this.render();
-            }
-          }),
           mkMini(`${c.beats || 4}b`, () => {
             const cycle = [2, 4, 6, 8];
             c.beats = cycle[(cycle.indexOf(c.beats || 4) + 1) % cycle.length];
             global.AppState.save();
             this.render();
-          }),
+          }, 'Tap to cycle beats (2 / 4 / 6 / 8)'),
           mkMini('✕', () => {
             deck.cards.splice(i, 1);
             this.cardIdx = Math.max(0, Math.min(this.cardIdx, deck.cards.length - 1));
             global.AppState.save();
             this.render();
-          })
+          }, 'Remove card from deck')
         );
 
         div.appendChild(acts);
+        this._attachLongPressDrag(div, strip, deck, i);
         strip.appendChild(div);
       });
 

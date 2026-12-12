@@ -1,5 +1,5 @@
-/* Music Master Service Worker — v32 (Flat-Root, Android Chrome, Offline & Auto-Update Ready) */
-const CACHE_NAME = 'music-master-cache-v32';
+/* Music Master Service Worker — v33 (Flat-Root, Android Chrome, Offline & Auto-Update Ready) */
+const CACHE_NAME = 'music-master-cache-v33';
 const PRECACHE_URLS = [
   './',
   './app.js',

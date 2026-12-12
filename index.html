@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="32">
+  <meta name="app-version" content="33">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=32">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=32">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=32">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=32">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=32">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=32">
-  <link rel="manifest" href="manifest.json?v=32">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=33">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=33">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=33">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=33">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=33">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=33">
+  <link rel="manifest" href="manifest.json?v=33">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -39,17 +39,17 @@
   </header>
 
   <nav class="tab-bar" role="tablist">
-    <button type="button" class="tab-btn active" data-tab="tab-deck-flashcards">1. Flashcards</button>
-    <button type="button" class="tab-btn" data-tab="tab-flashcards">2. Chord Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-jazz">3. Jazz Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-decks">4. My Decks</button>
+    <button type="button" class="tab-btn active" data-tab="tab-decks">1. My Decks</button>
+    <button type="button" class="tab-btn" data-tab="tab-deck-flashcards">2. Flashcards</button>
+    <button type="button" class="tab-btn" data-tab="tab-flashcards">3. Chord Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-jazz">4. Jazz Builder</button>
     <button type="button" class="tab-btn" data-tab="tab-harmony">5. Harmony</button>
     <button type="button" class="tab-btn" data-tab="tab-vocal">6. Vocal Coach</button>
   </nav>
 
   <main class="main-container">
     <!-- TAB 1: FLIPPING DECK FLASHCARDS + INTEGRATED REVERSE FINDER -->
-    <section id="tab-deck-flashcards" class="tab-panel active">
+    <section id="tab-deck-flashcards" class="tab-panel">
       <div class="card">
         <div class="row-between" style="margin-bottom:10px;">
           <div class="row-flex">
@@ -204,7 +204,7 @@
           </div>
           <div class="row-flex">
             <label class="small muted" for="fc-deck-select"><strong>Deck:</strong></label>
-            <select id="fc-deck-select" class="select-input" style="min-height:36px;" title="Select which deck in 4. My Decks receives this chord"></select>
+            <select id="fc-deck-select" class="select-input" style="min-height:36px;" title="Select which deck in 1. My Decks receives this chord"></select>
             <select id="fc-add-beats" class="select-input" style="min-height:36px;" title="Beats when adding to deck">
               <option value="2">2 beats</option>
               <option value="4" selected>4 beats</option>
@@ -299,7 +299,7 @@
     </section>
 
     <!-- TAB 5: MY DECKS / SONG PLAYER -->
-    <section id="tab-decks" class="tab-panel">
+    <section id="tab-decks" class="tab-panel active">
       <div class="card">
         <div class="row-between" style="margin-bottom:10px;">
           <div class="row-flex">
@@ -350,7 +350,7 @@
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:8px;">Chord Sequence (Tap Any Card to Jump)</h3>
+        <h3 class="card-title" style="margin-bottom:8px;">Chord Sequence <span class="small muted" style="font-weight:500;">(Tap to Jump · Hold &amp; Drag to Reorder)</span></h3>
         <div id="dk-seq-strip" class="seq-strip"></div>
 
         <div class="filter-section" style="margin-top:12px;">
@@ -604,7 +604,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v32</footer>
+  <footer class="app-footer">Music Master · v33</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -675,8 +675,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v32)</strong>
-            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v32</div>
+            <strong>App Updates (v33)</strong>
+            <div class="small muted" id="pwa-update-status">Auto-checks GitHub for new builds · Running v33</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
