@@ -1,4 +1,4 @@
-/* Mode 3: Notes Trainer — Full Grand Staff Sight-Reading Trainer (Piano & Guitar + Optional Live Mic) */
+/* Mode 3: Notes Trainer — Full C1–C7 Grand Staff Sight-Reading Trainer (Single & Multi-Note Both Hands + USB-C MIDI + Live Mic) */
 (function (global) {
   'use strict';
 
@@ -47,7 +47,7 @@
     return Math.sqrt(sum / buf.length);
   }
 
-  // YIN Pitch Detection for optional real piano / guitar Live Mic input
+  // YIN Pitch Detection for optional real piano / guitar Live Mic input (C1–C7: 30–2200 Hz)
   function detectPitchYin(buf, sampleRate, rms, rmsThreshold) {
     if (rms < (rmsThreshold || 0.008)) return -1;
     const half = Math.floor(buf.length / 2);
@@ -94,19 +94,51 @@
     return freq;
   }
 
+  function pickRandom(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  // Pick k distinct notes from a pool within a comfortable hand span (<= maxSpan semitones)
+  function pickHandNotes(pool, k, maxSpan, excludeMidis) {
+    if (!pool.length || k <= 0) return [];
+    const avail = pool.filter(m => !excludeMidis.has(m));
+    if (!avail.length) return [];
+    if (k === 1) return [pickRandom(avail)];
+
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const anchor = pickRandom(avail);
+      const near = avail.filter(m => m !== anchor && Math.abs(m - anchor) <= maxSpan && Math.abs(m - anchor) >= 2);
+      if (near.length >= k - 1) {
+        const chosen = [anchor];
+        const copy = near.slice();
+        while (chosen.length < k && copy.length) {
+          const idx = Math.floor(Math.random() * copy.length);
+          const cand = copy.splice(idx, 1)[0];
+          const allSpanOk = chosen.every(c => Math.abs(c - cand) <= maxSpan);
+          if (allSpanOk) chosen.push(cand);
+        }
+        if (chosen.length === k) return chosen.sort((a, b) => a - b);
+      }
+    }
+    // Fallback: pick any k distinct notes
+    const shuffled = avail.slice().sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, Math.min(k, shuffled.length)).sort((a, b) => a - b);
+  }
+
   const NotesTrainerModule = {
     running: false,
     paused: false,
     remainingMsOnPause: null,
     pendingNextOnPause: false,
     rangeId: 'full',          // 'full' | 'treble' | 'bass' | 'ledger' | 'guitar'
+    noteCountMode: '1',       // '1' | '2' | '3' | '4' | 'mix'
     includeAccidentals: false,
     exactOctave: false,
-    showCGuides: true,       // OFF (unengaged) = any octave of right note name is correct; ON (filled) = exact octave required
-    waitForAnswer: false,     // ON = wait indefinitely for answer; OFF = wait noteTimeSec (1s..60s) per note
-    noteTimeSec: 60,          // 1..120 seconds (starts at 1 min; +/- steps by 15s; slider adjusts in between)
-    currentNote: null,        // { midi, clef, preferFlat } or null when blank
-    lastMidi: null,
+    showCGuides: true,
+    waitForAnswer: false,
+    noteTimeSec: 60,
+    currentNotes: [],         // [{ midi, clef, preferFlat, matched }]
+    lastSignature: '',
     noteState: 'idle',        // 'idle' | 'active' | 'correct' | 'wrong'
     nextTimer: null,
     timeoutTimer: null,
@@ -122,7 +154,7 @@
     // Instrument
     piano: null,
 
-    // Optional Live Mic state (reuses shared iPadOS-safe PianoAudio.getContext())
+    // Optional Live Mic state (iPadOS Chrome safe: shared PianoAudio.getContext())
     micActive: false,
     micStream: null,
     micCtx: null,
@@ -140,12 +172,15 @@
 
     init() {
       this.piano = new global.PianoKeyboard(document.getElementById('nt-piano'), {
-        lowOct: 2,
-        highOct: 5,
+        lowOct: 1,
+        highOct: 6,
         mode: 'exact',
         onKeyClick: (midi) => this.handlePlayedMidi(midi, 'touch')
       });
       this.bindControls();
+      if (global.MidiInput) {
+        global.MidiInput.subscribe((evt) => this.handleMidiEvent(evt));
+      }
       this.render();
       if (this.piano && typeof this.piano.centerOnMidi === 'function') {
         this.piano.centerOnMidi(60);
@@ -205,6 +240,23 @@
         }
       });
 
+      const countSel = document.getElementById('nt-note-count');
+      if (countSel) {
+        countSel.addEventListener('change', (e) => {
+          this.noteCountMode = e.target.value || '1';
+          if (this.running) {
+            if (this.paused) {
+              this.paused = false;
+              this.remainingMsOnPause = null;
+              this.pendingNextOnPause = false;
+              this._syncPauseBtn();
+            }
+            this._clearTimers();
+            this.spawnNextNote();
+          }
+        });
+      }
+
       document.getElementById('nt-accidentals').addEventListener('click', (e) => {
         this.includeAccidentals = !this.includeAccidentals;
         e.target.classList.toggle('active-pill', this.includeAccidentals);
@@ -232,9 +284,9 @@
           this.waitForAnswer = false;
         }
         this.syncOptionButtons();
-        if (this.running && !this.paused && this.currentNote) {
+        if (this.running && !this.paused && this.currentNotes.length) {
           this.armNoteTimeout();
-        } else if (this.running && this.paused && this.currentNote) {
+        } else if (this.running && this.paused && this.currentNotes.length) {
           this.remainingMsOnPause = this.waitForAnswer ? null : (this.noteTimeSec * 1000);
         }
       };
@@ -246,7 +298,6 @@
           return;
         }
         if (cur % 15 !== 0) {
-          // Snap off-grid slider values to the closest 15-second increment
           const nearest = Math.round(cur / 15) * 15;
           if (nearest === 0) {
             applyNoteTime(dir > 0 ? 15 : 1);
@@ -263,26 +314,19 @@
       };
 
       const minusBtn = document.getElementById('nt-timer-minus');
-      if (minusBtn) {
-        minusBtn.addEventListener('click', () => stepNoteTime(-1));
-      }
-
+      if (minusBtn) minusBtn.addEventListener('click', () => stepNoteTime(-1));
       const plusBtn = document.getElementById('nt-timer-plus');
-      if (plusBtn) {
-        plusBtn.addEventListener('click', () => stepNoteTime(1));
-      }
+      if (plusBtn) plusBtn.addEventListener('click', () => stepNoteTime(1));
 
       const speedSlider = document.getElementById('nt-speed');
-      speedSlider.addEventListener('input', (e) => {
-        applyNoteTime(e.target.value);
-      });
+      speedSlider.addEventListener('input', (e) => applyNoteTime(e.target.value));
 
       document.getElementById('nt-wait-btn').addEventListener('click', () => {
         this.waitForAnswer = !this.waitForAnswer;
         this.syncOptionButtons();
-        if (this.running && !this.paused && this.currentNote) {
+        if (this.running && !this.paused && this.currentNotes.length) {
           this.armNoteTimeout();
-        } else if (this.running && this.paused && this.currentNote) {
+        } else if (this.running && this.paused && this.currentNotes.length) {
           this.remainingMsOnPause = this.waitForAnswer ? null : (this.noteTimeSec * 1000);
         }
       });
@@ -291,6 +335,11 @@
         if (this.micActive) this.stopMic();
         else this.startMic();
       });
+
+      const midiBtn = document.getElementById('nt-midi-btn');
+      if (midiBtn && global.MidiInput) {
+        midiBtn.addEventListener('click', () => global.MidiInput.toggle());
+      }
     },
 
     syncOptionButtons() {
@@ -323,7 +372,7 @@
         timerWrap.style.opacity = this.waitForAnswer ? '0.52' : '1';
       }
 
-      if (this.waitForAnswer || !this.running || !this.currentNote) {
+      if (this.waitForAnswer || !this.running || !this.currentNotes.length) {
         this._updateCountdownUI(null);
       }
     },
@@ -344,7 +393,7 @@
       const badge = document.getElementById('nt-countdown-badge');
       if (!fill || !badge) return;
 
-      if (remainingMs === null || this.waitForAnswer || !this.running || !this.currentNote) {
+      if (remainingMs === null || this.waitForAnswer || !this.running || !this.currentNotes.length) {
         fill.style.width = '0%';
         badge.style.display = 'none';
         return;
@@ -360,15 +409,15 @@
     },
 
     getCandidatePool() {
-      let minM = 24; // C1 (5 ledger lines below bass)
-      let maxM = 96; // C7 (5 ledger lines above treble)
+      let minM = 24; // C1
+      let maxM = 96; // C7
 
       if (this.rangeId === 'treble') {
-        minM = 60; maxM = 96; // C4 – C7
+        minM = 60; maxM = 96;
       } else if (this.rangeId === 'bass') {
-        minM = 24; maxM = 60; // C1 – C4
+        minM = 24; maxM = 60;
       } else if (this.rangeId === 'guitar') {
-        minM = 40; maxM = 76; // E2 – E5
+        minM = 40; maxM = 76;
       }
 
       const pool = [];
@@ -430,7 +479,7 @@
       this._syncPauseBtn();
 
       this._ensureKeyboardCoversPool();
-      this.setFeedback('Watch the Grand Staff — tap the matching key or fret!', '');
+      this.setFeedback('Watch the Grand Staff — play the matching note(s) on your MIDI keyboard or screen!', '');
       this.piano.setNotes([], null, false, { mode: 'exact' });
       this.spawnNextNote();
     },
@@ -438,12 +487,12 @@
     pause() {
       if (!this.running || this.paused) return;
       this.paused = true;
-      if (this.currentNote && !this.waitForAnswer && this.noteDeadline > 0) {
+      if (this.currentNotes.length && !this.waitForAnswer && this.noteDeadline > 0) {
         this.remainingMsOnPause = Math.max(250, this.noteDeadline - performance.now());
       } else {
         this.remainingMsOnPause = null;
       }
-      this.pendingNextOnPause = !this.currentNote;
+      this.pendingNextOnPause = !this.currentNotes.length;
       this._clearTimers();
       this._syncPauseBtn();
       this.setFeedback('⏸ Paused — tap ▶ Resume to continue.', 'warn');
@@ -453,7 +502,7 @@
       if (!this.running || !this.paused) return;
       this.paused = false;
       const rem = this.remainingMsOnPause;
-      const needNext = this.pendingNextOnPause || !this.currentNote;
+      const needNext = this.pendingNextOnPause || !this.currentNotes.length;
       this.remainingMsOnPause = null;
       this.pendingNextOnPause = false;
       this._syncPauseBtn();
@@ -462,10 +511,7 @@
         this.setFeedback('Resumed — watch the Grand Staff!', '');
         this.spawnNextNote();
       } else {
-        this.setFeedback('Resumed — tap the matching key or fret!', '');
-        if (this.piano && typeof this.piano.ensureMidiVisible === 'function') {
-          this.piano.ensureMidiVisible(this.currentNote.midi, true);
-        }
+        this.setFeedback('Resumed — play the matching note(s)!', '');
         this.armNoteTimeout(rem);
       }
     },
@@ -476,7 +522,7 @@
       this.remainingMsOnPause = null;
       this.pendingNextOnPause = false;
       this._clearTimers();
-      this.currentNote = null;
+      this.currentNotes = [];
       this.noteState = 'idle';
       this._updateCountdownUI(null);
       this._syncPauseBtn();
@@ -492,37 +538,73 @@
       this.renderStaff();
     },
 
+    _resolveTargetCount() {
+      if (this.noteCountMode === 'mix') {
+        return 1 + Math.floor(Math.random() * 4); // 1..4
+      }
+      return Math.max(1, Math.min(4, Number(this.noteCountMode) || 1));
+    },
+
     spawnNextNote() {
       if (!this.running) return;
       this._clearTimers();
 
       const pool = this.getCandidatePool();
-      let midi = pool[Math.floor(Math.random() * pool.length)];
-      if (pool.length > 1 && midi === this.lastMidi) {
-        midi = pool[(pool.indexOf(midi) + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length];
-      }
-      this.lastMidi = midi;
+      const count = this._resolveTargetCount();
+      const preferFlat = this.includeAccidentals ? (Math.random() < 0.5) : false;
 
-      let clef = 'treble';
-      if (this.rangeId === 'bass') {
-        clef = 'bass';
-      } else if (this.rangeId === 'treble') {
-        clef = 'treble';
-      } else if (midi < 60) {
-        clef = 'bass';
-      } else if (midi > 60) {
-        clef = 'treble';
-      } else {
-        clef = Math.random() < 0.5 ? 'treble' : 'bass';
+      let chosenItems = [];
+      for (let tries = 0; tries < 8; tries++) {
+        chosenItems = [];
+        const used = new Set();
+
+        const isDualStaff = (this.rangeId === 'full' || this.rangeId === 'ledger');
+        if (count === 1) {
+          const m = pickRandom(pool);
+          let clef = 'treble';
+          if (this.rangeId === 'bass') clef = 'bass';
+          else if (this.rangeId === 'treble') clef = 'treble';
+          else if (m < 60) clef = 'bass';
+          else if (m > 60) clef = 'treble';
+          else clef = Math.random() < 0.5 ? 'treble' : 'bass';
+          chosenItems.push({ midi: m, clef, preferFlat, matched: false });
+        } else if (isDualStaff) {
+          // Split across Bass (< 60) and Treble (>= 60) for genuine both-hands practice
+          const bassPool = pool.filter(m => m < 60);
+          const trebPool = pool.filter(m => m >= 60);
+          let nBass = 1;
+          let nTreb = count - 1;
+          if (count === 4) { nBass = 2; nTreb = 2; }
+          else if (count === 3) {
+            if (Math.random() < 0.5) { nBass = 1; nTreb = 2; }
+            else { nBass = 2; nTreb = 1; }
+          }
+
+          const bNotes = pickHandNotes(bassPool, nBass, 14, used);
+          bNotes.forEach(m => { used.add(m); chosenItems.push({ midi: m, clef: 'bass', preferFlat, matched: false }); });
+
+          const tNotes = pickHandNotes(trebPool, nTreb, 14, used);
+          tNotes.forEach(m => { used.add(m); chosenItems.push({ midi: m, clef: 'treble', preferFlat, matched: false }); });
+        } else {
+          const clef = this.rangeId === 'bass' ? 'bass' : 'treble';
+          const notes = pickHandNotes(pool, count, 14, used);
+          notes.forEach(m => {
+            const c = (this.rangeId === 'guitar') ? (m < 60 ? 'bass' : 'treble') : clef;
+            chosenItems.push({ midi: m, clef: c, preferFlat, matched: false });
+          });
+        }
+
+        chosenItems.sort((a, b) => a.midi - b.midi);
+        const sig = chosenItems.map(x => `${x.midi}:${x.clef}`).join(',');
+        if (sig !== this.lastSignature || pool.length <= count) {
+          this.lastSignature = sig;
+          break;
+        }
       }
 
-      const preferFlat = !NATURAL_PCS.has(midi % 12) ? (Math.random() < 0.5) : false;
-      this.currentNote = { midi, clef, preferFlat };
+      this.currentNotes = chosenItems;
       this.noteState = 'active';
       if (this.piano) {
-        if (typeof this.piano.ensureMidiVisible === 'function') {
-          this.piano.ensureMidiVisible(midi, false);
-        }
         this.piano.setNotes([], null, preferFlat, { mode: 'exact' });
         if (typeof this.piano.centerOnMidi === 'function') {
           this.piano.centerOnMidi(60);
@@ -538,7 +620,7 @@
       this.timeoutTimer = null;
       this.countdownInterval = null;
 
-      if (!this.running || this.paused || !this.currentNote || this.waitForAnswer) {
+      if (!this.running || this.paused || !this.currentNotes.length || this.waitForAnswer) {
         if (!this.paused) this._updateCountdownUI(null);
         return;
       }
@@ -548,7 +630,7 @@
       this._updateCountdownUI(durMs);
 
       this.countdownInterval = setInterval(() => {
-        if (!this.running || this.paused || !this.currentNote || this.waitForAnswer) {
+        if (!this.running || this.paused || !this.currentNotes.length || this.waitForAnswer) {
           clearInterval(this.countdownInterval);
           if (!this.paused) this._updateCountdownUI(null);
           return;
@@ -560,16 +642,18 @@
       this.timeoutTimer = setTimeout(() => {
         clearInterval(this.countdownInterval);
         this._updateCountdownUI(null);
-        if (!this.running || this.paused || !this.currentNote || this.waitForAnswer) return;
+        if (!this.running || this.paused || !this.currentNotes.length || this.waitForAnswer) return;
 
-        const missedName = global.Theory.midiToName(this.currentNote.midi, this.currentNote.preferFlat);
+        const missedNames = this.currentNotes
+          .map(n => global.Theory.midiToName(n.midi, n.preferFlat))
+          .join(' + ');
         this.wrongCount++;
         this.streak = 0;
         global.PianoAudio.playBuzz();
-        this.setFeedback(`⏱ Time's up — that note was ${missedName}`, 'err');
+        this.setFeedback(`⏱ Time's up — target was ${missedNames}`, 'err');
         this.updateScoreUI();
 
-        this.currentNote = null;
+        this.currentNotes = [];
         this.noteState = 'idle';
         this.renderStaff();
         this.nextTimer = setTimeout(() => this.spawnNextNote(), 850);
@@ -577,11 +661,9 @@
     },
 
     isMatch(playedMidi, targetMidi) {
-      // When Exact Octave is OFF (unengaged), any octave with the same note name is correct!
       if (!this.exactOctave) {
         return ((playedMidi % 12) + 12) % 12 === ((targetMidi % 12) + 12) % 12;
       }
-      // When Exact Octave is ON (engaged), require exact MIDI pitch (or ±12 written guitar transposition in Guitar mode)
       if (playedMidi === targetMidi) return true;
       const isGuitar = global.AppState && global.AppState.instrument === 'guitar';
       if (isGuitar && (playedMidi + 12 === targetMidi || playedMidi - 12 === targetMidi)) {
@@ -590,49 +672,132 @@
       return false;
     },
 
-    handlePlayedMidi(playedMidi, source) {
-      if (!this.running || this.paused || !this.currentNote || this.noteState === 'correct') return;
+    _completeRound() {
+      const names = this.currentNotes
+        .map(n => this.exactOctave
+          ? global.Theory.midiToName(n.midi, n.preferFlat)
+          : global.Theory.pcName(n.midi % 12, n.preferFlat))
+        .join(' + ');
 
-      const target = this.currentNote;
-      const targetName = this.exactOctave
-        ? global.Theory.midiToName(target.midi, target.preferFlat)
-        : global.Theory.pcName(target.midi % 12, target.preferFlat);
+      this._clearTimers();
+      this._updateCountdownUI(null);
+      this.rightCount++;
+      this.streak++;
+      this.noteState = 'correct';
+      this.updateScoreUI();
+      global.PianoAudio.playChime();
+      this.setFeedback(`✔ Correct! ${names}${this.streak >= 3 ? ` · 🔥 ${this.streak} in a row!` : ''}`, 'ok');
+
+      const preferFlat = this.currentNotes[0] ? this.currentNotes[0].preferFlat : false;
+      this.currentNotes = [];
+      this.renderStaff();
+      if (this.piano) this.piano.setNotes([], null, preferFlat, { mode: 'exact' });
+
+      this.nextTimer = setTimeout(() => this.spawnNextNote(), 650);
+    },
+
+    _triggerWrong(playedMidi) {
+      const preferFlat = this.currentNotes[0] ? this.currentNotes[0].preferFlat : false;
       const playedName = this.exactOctave
-        ? global.Theory.midiToName(playedMidi, target.preferFlat)
-        : global.Theory.pcName(playedMidi % 12, target.preferFlat);
+        ? global.Theory.midiToName(playedMidi, preferFlat)
+        : global.Theory.pcName(playedMidi % 12, preferFlat);
 
-      if (this.isMatch(playedMidi, target.midi)) {
-        this._clearTimers();
-        this._updateCountdownUI(null);
-        this.rightCount++;
-        this.streak++;
-        this.noteState = 'correct';
-        this.updateScoreUI();
-        global.PianoAudio.playChime();
-        this.setFeedback(`✔ Correct! ${targetName}${this.streak >= 3 ? ` · 🔥 ${this.streak} in a row!` : ''}`, 'ok');
+      this.wrongCount++;
+      this.streak = 0;
+      this.noteState = 'wrong';
+      this.updateScoreUI();
+      global.PianoAudio.playBuzz();
+      this.setFeedback(`✕ Wrong — you played ${playedName}. Try again!`, 'err');
+      this.renderStaff();
 
-        // Note disappears immediately after chime, then next random note appears cleanly
-        this.currentNote = null;
-        this.renderStaff();
-        if (this.piano) this.piano.setNotes([], null, target.preferFlat, { mode: 'exact' });
+      clearTimeout(this.wrongFlashTimer);
+      this.wrongFlashTimer = setTimeout(() => {
+        if (this.currentNotes.length && this.noteState === 'wrong') {
+          this.noteState = 'active';
+          this.renderStaff();
+        }
+      }, 420);
+    },
 
-        this.nextTimer = setTimeout(() => this.spawnNextNote(), 650);
-      } else {
-        this.wrongCount++;
-        this.streak = 0;
-        this.noteState = 'wrong';
-        this.updateScoreUI();
-        global.PianoAudio.playBuzz();
-        this.setFeedback(`✕ Wrong — you played ${playedName}. Try again!`, 'err');
-        this.renderStaff();
+    // USB-C / Web MIDI Handler (supports single note & simultaneous multi-note chords!)
+    handleMidiEvent(evt) {
+      if (!global.MidiInput || !global.MidiInput.isTabActive('tab-notes-trainer')) return;
+      if (!this.running || this.paused || !this.currentNotes.length || this.noteState === 'correct') return;
 
-        clearTimeout(this.wrongFlashTimer);
-        this.wrongFlashTimer = setTimeout(() => {
-          if (this.currentNote && this.noteState === 'wrong') {
-            this.noteState = 'active';
-            this.renderStaff();
+      if (evt.type === 'noteon') {
+        const playedMidi = evt.note;
+        const matchesAny = this.currentNotes.some(t => this.isMatch(playedMidi, t.midi));
+        if (!matchesAny) {
+          this._triggerWrong(playedMidi);
+          return;
+        }
+
+        // Single note: instant win
+        if (this.currentNotes.length === 1) {
+          this.currentNotes[0].matched = true;
+          this._completeRound();
+          return;
+        }
+
+        // Multi-note: mark every target note currently held down (or just struck) as matched
+        const heldArr = Array.from(evt.held || [playedMidi]);
+        const hasWrongHeld = heldArr.some(hm => !this.currentNotes.some(t => this.isMatch(hm, t.midi)));
+
+        this.currentNotes.forEach(t => {
+          if (heldArr.some(hm => this.isMatch(hm, t.midi))) {
+            t.matched = true;
           }
-        }, 420);
+        });
+
+        const matchedCnt = this.currentNotes.filter(t => t.matched).length;
+        if (!hasWrongHeld && matchedCnt === this.currentNotes.length) {
+          this._completeRound();
+        } else {
+          this.noteState = 'active';
+          this.setFeedback(`🎹 ${matchedCnt} of ${this.currentNotes.length} notes matched — hold the remaining note(s)!`, '');
+          this.renderStaff();
+        }
+      } else if (evt.type === 'noteoff' || evt.type === 'sustainoff') {
+        // Keep visual staff in sync if user lifts keys before completing a multi-note chord
+        if (this.currentNotes.length > 1 && this.noteState !== 'correct') {
+          const heldArr = Array.from(evt.held || []);
+          this.currentNotes.forEach(t => {
+            t.matched = heldArr.some(hm => this.isMatch(hm, t.midi));
+          });
+          this.renderStaff();
+        }
+      }
+    },
+
+    // On-screen keyboard tap or Live Mic handler
+    handlePlayedMidi(playedMidi, source) {
+      if (!this.running || this.paused || !this.currentNotes.length || this.noteState === 'correct') return;
+
+      // Find an unmatched target that matches playedMidi (or any matching target)
+      let hitTarget = this.currentNotes.find(t => !t.matched && this.isMatch(playedMidi, t.midi));
+      if (!hitTarget) {
+        hitTarget = this.currentNotes.find(t => this.isMatch(playedMidi, t.midi));
+      }
+
+      if (!hitTarget) {
+        this._triggerWrong(playedMidi);
+        return;
+      }
+
+      hitTarget.matched = true;
+      const matchedCnt = this.currentNotes.filter(t => t.matched).length;
+
+      if (matchedCnt === this.currentNotes.length) {
+        this._completeRound();
+      } else {
+        this.noteState = 'active';
+        const matchedMidis = this.currentNotes.filter(t => t.matched).map(t => t.midi);
+        const preferFlat = this.currentNotes[0] ? this.currentNotes[0].preferFlat : false;
+        if (this.piano) {
+          this.piano.setNotes(matchedMidis, null, preferFlat, { mode: 'exact' });
+        }
+        this.setFeedback(`✔ ${matchedCnt} of ${this.currentNotes.length} notes matched — tap the remaining note(s)!`, '');
+        this.renderStaff();
       }
     },
 
@@ -667,7 +832,7 @@
       const bassBottomY   = 224; // G2 (step 18) -> A3 (26)=182.4, C4 (28)=172.0, C1 (7)=281.2
       const leftBarX = 42;
       const rightBarX = this.showCGuides ? 474 : (W - 22);
-      const nx = this.showCGuides ? 268 : 286;
+      const nxBase = this.showCGuides ? 268 : 286;
 
       const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
       const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
@@ -692,81 +857,116 @@
 
       // C1–C7 Octave Reference Indicators next to the staff & off-staff ledger zones
       if (this.showCGuides) {
-        const c4Y = this.currentNote
-          ? (this.currentNote.clef === 'bass' ? yForBass(28) : yForTreble(28))
-          : Math.round((yForTreble(28) + yForBass(28)) / 2);
+        const noteYs = this.currentNotes.map(n => {
+          const p = midiToStaffPos(n.midi, n.preferFlat);
+          return n.clef === 'treble' ? yForTreble(p.step) : yForBass(p.step);
+        });
+
+        const singleBass = this.currentNotes.length === 1 && this.currentNotes[0].clef === 'bass';
+        const singleTreb = this.currentNotes.length === 1 && this.currentNotes[0].clef === 'treble';
+        const c4Y = singleBass ? yForBass(28) : (singleTreb ? yForTreble(28) : Math.round((yForTreble(28) + yForBass(28)) / 2));
 
         const cMarkers = [
-          { label: 'C7', y: yForTreble(49), offStaff: true,  clef: 'treble' },
-          { label: 'C6', y: yForTreble(42), offStaff: true,  clef: 'treble' },
-          { label: 'C5', y: yForTreble(35), offStaff: false, clef: 'treble' },
-          { label: 'C4', y: c4Y,            offStaff: true,  clef: 'mid'    },
-          { label: 'C3', y: yForBass(21),   offStaff: false, clef: 'bass'   },
-          { label: 'C2', y: yForBass(14),   offStaff: true,  clef: 'bass'   },
-          { label: 'C1', y: yForBass(7),    offStaff: true,  clef: 'bass'   }
+          { label: 'C7', y: yForTreble(49), offStaff: true },
+          { label: 'C6', y: yForTreble(42), offStaff: true },
+          { label: 'C5', y: yForTreble(35), offStaff: false },
+          { label: 'C4', y: c4Y,            offStaff: true },
+          { label: 'C3', y: yForBass(21),   offStaff: false },
+          { label: 'C2', y: yForBass(14),   offStaff: true },
+          { label: 'C1', y: yForBass(7),    offStaff: true }
         ];
 
-        const noteY = this.currentNote
-          ? (this.currentNote.clef === 'treble'
-              ? yForTreble(midiToStaffPos(this.currentNote.midi, this.currentNote.preferFlat).step)
-              : yForBass(midiToStaffPos(this.currentNote.midi, this.currentNote.preferFlat).step))
-          : null;
-
         cMarkers.forEach((m) => {
-          const isNear = noteY !== null && Math.abs(noteY - m.y) <= (stepPx * 4.5);
+          const isNear = noteYs.some(ny => Math.abs(ny - m.y) <= (stepPx * 4.5));
           const strokeCol = isNear ? '#0284c7' : '#94a3b8';
           const pillFill  = isNear ? '#0284c7' : (m.offStaff ? '#e2e8f0' : '#f1f5f9');
           const pillStroke = isNear ? '#0369a1' : '#94a3b8';
           const textCol   = isNear ? '#ffffff' : '#334155';
 
           if (m.offStaff) {
-            // Subtle dotted reference line from note column across to the C label
-            s += `<line x1="${nx + 24}" y1="${m.y}" x2="${rightBarX + 8}" y2="${m.y}" stroke="${strokeCol}" stroke-width="${isNear ? '1.3' : '1'}" stroke-dasharray="3 4" opacity="${isNear ? '0.85' : '0.55'}"/>`;
+            s += `<line x1="${nxBase + 26}" y1="${m.y}" x2="${rightBarX + 8}" y2="${m.y}" stroke="${strokeCol}" stroke-width="${isNear ? '1.3' : '1'}" stroke-dasharray="3 4" opacity="${isNear ? '0.85' : '0.55'}"/>`;
           } else {
-            // Short tick right beside the barline for in-staff C5 and C3
             s += `<line x1="${rightBarX}" y1="${m.y}" x2="${rightBarX + 8}" y2="${m.y}" stroke="${strokeCol}" stroke-width="1.3"/>`;
           }
 
-          // Rounded octave indicator badge (C1..C7)
           s += `<rect x="${rightBarX + 9}" y="${m.y - 8.5}" width="32" height="17" rx="5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="1"/>`;
           s += `<text x="${rightBarX + 25}" y="${m.y + 3.8}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${textCol}">${m.label}</text>`;
         });
       }
 
-      if (this.currentNote) {
-        const { midi, clef, preferFlat } = this.currentNote;
-        const pos = midiToStaffPos(midi, preferFlat);
-        const y = clef === 'treble' ? yForTreble(pos.step) : yForBass(pos.step);
-        const color = this.noteState === 'wrong' ? '#dc2626' : '#0284c7';
+      if (this.currentNotes.length) {
+        const drawClefGroup = (clef) => {
+          const items = this.currentNotes
+            .filter(n => n.clef === clef)
+            .map(n => Object.assign({}, n, midiToStaffPos(n.midi, n.preferFlat)))
+            .sort((a, b) => a.step - b.step);
+          if (!items.length) return;
 
-        const minLine = clef === 'treble' ? 30 : 18;
-        const maxLine = clef === 'treble' ? 38 : 26;
-        if (pos.step < minLine) {
-          for (let st = minLine - 2; st >= pos.step; st -= 2) {
-            const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
-            s += `<line x1="${nx - 17}" y1="${ly}" x2="${nx + 17}" y2="${ly}" stroke="#0f172a" stroke-width="1.6"/>`;
+          const minLine = clef === 'treble' ? 30 : 18;
+          const maxLine = clef === 'treble' ? 38 : 26;
+          const midLine = clef === 'treble' ? 34 : 22;
+
+          let prevStep = -999;
+          let shifted = false;
+          let accCol = 0;
+
+          items.forEach((it) => {
+            const y = clef === 'treble' ? yForTreble(it.step) : yForBass(it.step);
+            shifted = (it.step - prevStep === 1 && !shifted);
+            const nx = nxBase + (shifted ? 15 : 0);
+            prevStep = it.step;
+
+            let color = (clef === 'bass' && this.currentNotes.length > 1) ? '#d97706' : '#0284c7';
+            if (it.matched) color = '#16a34a';
+            else if (this.noteState === 'wrong') color = '#dc2626';
+
+            if (it.step < minLine) {
+              for (let st = minLine - 2; st >= it.step; st -= 2) {
+                const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
+                s += `<line x1="${nx - 16}" y1="${ly}" x2="${nx + 16}" y2="${ly}" stroke="#0f172a" stroke-width="1.5"/>`;
+              }
+            } else if (it.step > maxLine) {
+              for (let st = maxLine + 2; st <= it.step; st += 2) {
+                const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
+                s += `<line x1="${nx - 16}" y1="${ly}" x2="${nx + 16}" y2="${ly}" stroke="#0f172a" stroke-width="1.5"/>`;
+              }
+            }
+
+            if (it.acc) {
+              const ax = nxBase - 24 - (accCol % 2) * 15;
+              accCol++;
+              s += `<text x="${ax}" y="${y + 6.5}" font-size="20" font-weight="800" fill="${color}">${it.acc}</text>`;
+            }
+
+            s += `<ellipse cx="${nx}" cy="${y}" rx="8.4" ry="5.8" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.2"/>`;
+
+            // Draw stem cleanly for single note in this clef (for multi-note chords in same clef, draw shared stem)
+            if (items.length === 1) {
+              if (it.step >= midLine) {
+                s += `<line x1="${nx - 7.5}" y1="${y + 2}" x2="${nx - 7.5}" y2="${y + 34}" stroke="#0f172a" stroke-width="1.9"/>`;
+              } else {
+                s += `<line x1="${nx + 7.5}" y1="${y - 2}" x2="${nx + 7.5}" y2="${y - 34}" stroke="#0f172a" stroke-width="1.9"/>`;
+              }
+            }
+          });
+
+          // Shared chord stem when 2+ notes appear in the same clef
+          if (items.length > 1) {
+            const lowY = clef === 'treble' ? yForTreble(items[0].step) : yForBass(items[0].step);
+            const highY = clef === 'treble' ? yForTreble(items[items.length - 1].step) : yForBass(items[items.length - 1].step);
+            const avgStep = (items[0].step + items[items.length - 1].step) / 2;
+            if (avgStep >= midLine) {
+              s += `<line x1="${nxBase - 7.5}" y1="${highY + 2}" x2="${nxBase - 7.5}" y2="${lowY + 32}" stroke="#0f172a" stroke-width="1.9"/>`;
+            } else {
+              s += `<line x1="${nxBase + 7.5}" y1="${lowY - 2}" x2="${nxBase + 7.5}" y2="${highY - 32}" stroke="#0f172a" stroke-width="1.9"/>`;
+            }
           }
-        } else if (pos.step > maxLine) {
-          for (let st = maxLine + 2; st <= pos.step; st += 2) {
-            const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
-            s += `<line x1="${nx - 17}" y1="${ly}" x2="${nx + 17}" y2="${ly}" stroke="#0f172a" stroke-width="1.6"/>`;
-          }
-        }
+        };
 
-        if (pos.acc) {
-          s += `<text x="${nx - 26}" y="${y + 7}" font-size="22" font-weight="800" fill="${color}">${pos.acc}</text>`;
-        }
-
-        s += `<ellipse cx="${nx}" cy="${y}" rx="8.4" ry="5.8" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.2"/>`;
-
-        const midLine = clef === 'treble' ? 34 : 22;
-        if (pos.step >= midLine) {
-          s += `<line x1="${nx - 7.5}" y1="${y + 2}" x2="${nx - 7.5}" y2="${y + 34}" stroke="#0f172a" stroke-width="1.9"/>`;
-        } else {
-          s += `<line x1="${nx + 7.5}" y1="${y - 2}" x2="${nx + 7.5}" y2="${y - 34}" stroke="#0f172a" stroke-width="1.9"/>`;
-        }
+        drawClefGroup('treble');
+        drawClefGroup('bass');
       } else if (!this.running) {
-        s += `<text x="${nx}" y="158" text-anchor="middle" font-size="13.5" font-weight="700" fill="#64748b">Blank Grand Staff (C1–C7) — Tap ▶ Start Trainer to begin</text>`;
+        s += `<text x="${nxBase}" y="158" text-anchor="middle" font-size="13.5" font-weight="700" fill="#64748b">Blank Grand Staff (C1–C7) — Tap ▶ Start Trainer to begin</text>`;
       }
 
       s += '</svg>';
@@ -906,7 +1106,7 @@
         lvlTxt.textContent = rms >= threshold ? 'Listening ✔' : 'Quiet';
       }
 
-      if (this.running && !this.paused && this.currentNote && this.noteState !== 'correct') {
+      if (this.running && !this.paused && this.currentNotes.length && this.noteState !== 'correct') {
         const freq = detectPitchYin(activeBuf, this.micCtx.sampleRate, rms, threshold);
         if (freq > 0) {
           const detectedMidi = Math.round(69 + 12 * Math.log2(freq / 440));

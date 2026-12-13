@@ -138,8 +138,95 @@
       });
       this.populateKeySigDropdown();
       this.bindControls();
+      this._midiMatchedLatch = false;
+      this._revMidiReleased = true;
+      if (global.MidiInput) {
+        global.MidiInput.subscribe((evt) => this.handleMidiEvent(evt));
+      }
       this.initialized = true;
       this.syncDecks(true);
+    },
+
+    handleMidiEvent(evt) {
+      const fb = document.getElementById('df-midi-feedback');
+      if (!global.MidiInput || !global.MidiInput.isConnected()) {
+        if (fb) fb.style.display = 'none';
+        this._midiMatchedLatch = false;
+        return;
+      }
+      if (!global.MidiInput.isTabActive('tab-deck-flashcards')) return;
+
+      // Mode B: Integrated Reverse Finder — live MIDI chord identification with Hold-Last-Chord
+      if (this.mode === 'reverse') {
+        if (evt.type === 'noteon') {
+          if (this._revMidiReleased) {
+            this.revSelectedNotes.clear();
+            this._revMidiReleased = false;
+          }
+          evt.held.forEach(n => this.revSelectedNotes.add(n));
+          this.renderReverse();
+        } else if (evt.type === 'noteoff' || evt.type === 'sustainoff') {
+          if (!evt.held || evt.held.size === 0) {
+            // Keep the last played chord visible so user can read it or tap "+ Add to Study Deck"
+            this._revMidiReleased = true;
+          } else {
+            this.revSelectedNotes = new Set(evt.held);
+            this.renderReverse();
+          }
+        }
+        return;
+      }
+
+      // Mode A: Study Cards — check played MIDI chord against current flashcard
+      if (!this.cards.length) {
+        if (fb) fb.style.display = 'none';
+        return;
+      }
+      const card = this.cards[Math.min(this.idx, this.cards.length - 1)];
+      const v = this._resolveCardVoicing(card);
+      const exactBass = (card.bassPc !== null && card.bassPc !== undefined && card.bassPc !== card.rootPc) ? card.bassPc : null;
+
+      if (!evt.held || evt.held.size === 0) {
+        this._midiMatchedLatch = false;
+        if (fb) {
+          fb.style.display = 'inline-block';
+          fb.className = 'midi-pill';
+          fb.textContent = '🎹 MIDI Ready — play the chord shown on the staff';
+        }
+        return;
+      }
+
+      const res = global.MidiInput.checkChordMatch(evt.held, v.allNotes, exactBass, v.preferFlat);
+      if (fb) fb.style.display = 'inline-block';
+
+      if (res.matched) {
+        if (!this._midiMatchedLatch) {
+          this._midiMatchedLatch = true;
+          global.PianoAudio.playChime();
+          if (!this.flipped) {
+            this.flipped = true;
+            this.renderFlipState();
+          }
+        }
+        if (fb) {
+          fb.className = 'midi-pill ok';
+          fb.textContent = `🎹 ✔ Correct! ${v.symbolName} (${res.heldNames.join(' – ')})`;
+        }
+      } else {
+        this._midiMatchedLatch = false;
+        if (fb) {
+          if (res.bassWrong) {
+            fb.className = 'midi-pill warn';
+            fb.textContent = `🎹 Almost! Put ${global.Theory.pcName(exactBass, v.preferFlat)} in the bass`;
+          } else if (res.extraCount > 0) {
+            fb.className = 'midi-pill err';
+            fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (mismatch)`;
+          } else {
+            fb.className = 'midi-pill';
+            fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (${res.matchedCount}/${res.totalRequired})`;
+          }
+        }
+      }
     },
 
     populateKeySigDropdown() {
@@ -598,6 +685,7 @@
       this.cards = this._getSourceCards();
       this.idx = 0;
       this.flipped = false;
+      this._midiMatchedLatch = false;
       this.closeEditPanel();
       this.renderCard();
     },
@@ -606,6 +694,7 @@
       if (!this.cards.length) return;
       this.idx = (this.idx + delta + this.cards.length) % this.cards.length;
       this.flipped = false;
+      this._midiMatchedLatch = false;
       this.closeEditPanel();
       this.renderCard();
     },
@@ -618,6 +707,7 @@
       }
       this.idx = 0;
       this.flipped = false;
+      this._midiMatchedLatch = false;
       this.closeEditPanel();
       this.renderCard();
     },

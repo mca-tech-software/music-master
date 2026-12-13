@@ -126,7 +126,60 @@
         document.getElementById('jz-status').textContent = `Added "${title}" to active deck!`;
       });
 
+      this._midiMatchedLatch = false;
+      if (global.MidiInput) {
+        global.MidiInput.subscribe((evt) => this.handleMidiEvent(evt));
+      }
       this.render();
+    },
+
+    handleMidiEvent(evt) {
+      const fb = document.getElementById('jz-midi-feedback');
+      if (!global.MidiInput || !global.MidiInput.isConnected()) {
+        if (fb) fb.style.display = 'none';
+        this._midiMatchedLatch = false;
+        return;
+      }
+      if (!global.MidiInput.isTabActive('tab-jazz')) return;
+
+      const { lh, rh, title } = this.computeVoicing();
+      const all = [...lh, ...rh];
+      const preferFlat = global.Theory.FLAT_KEY_PCS.has(this.rootPc);
+
+      if (!evt.held || evt.held.size === 0) {
+        this._midiMatchedLatch = false;
+        if (fb) {
+          fb.style.display = 'inline-block';
+          fb.className = 'midi-pill';
+          fb.textContent = `🎹 MIDI Ready — play ${title}`;
+        }
+        return;
+      }
+
+      const res = global.MidiInput.checkChordMatch(evt.held, all, null, preferFlat);
+      if (fb) fb.style.display = 'inline-block';
+
+      if (res.matched) {
+        if (!this._midiMatchedLatch) {
+          this._midiMatchedLatch = true;
+          global.PianoAudio.playChime();
+        }
+        if (fb) {
+          fb.className = 'midi-pill ok';
+          fb.textContent = `🎹 ✔ Matched ${title}! (${res.heldNames.join(' – ')})`;
+        }
+      } else {
+        this._midiMatchedLatch = false;
+        if (fb) {
+          if (res.extraCount > 0) {
+            fb.className = 'midi-pill err';
+            fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (check voicing tones)`;
+          } else {
+            fb.className = 'midi-pill';
+            fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (${res.matchedCount}/${res.totalRequired})`;
+          }
+        }
+      }
     },
 
     getFamily() {

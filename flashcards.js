@@ -39,8 +39,64 @@
     init() {
       this.piano = new global.PianoKeyboard(document.getElementById('fc-piano'), { lowOct: 2, highOct: 5 });
       this.bindControls();
+      this._midiMatchedLatch = false;
+      if (global.MidiInput) {
+        global.MidiInput.subscribe((evt) => this.handleMidiEvent(evt));
+      }
       this.syncActiveDeckLabel();
       this.render();
+    },
+
+    handleMidiEvent(evt) {
+      const fb = document.getElementById('fc-midi-feedback');
+      if (!global.MidiInput || !global.MidiInput.isConnected()) {
+        if (fb) fb.style.display = 'none';
+        this._midiMatchedLatch = false;
+        return;
+      }
+      if (!global.MidiInput.isTabActive('tab-flashcards')) return;
+
+      const { all, effectiveBassPc } = this.computeVoicing();
+      const preferFlat = global.Theory.FLAT_KEY_PCS.has(this.rootPc);
+      const name = global.Theory.formatChordName(this.rootPc, this.chordId, effectiveBassPc, global.AppState.useSymbols);
+
+      if (!evt.held || evt.held.size === 0) {
+        this._midiMatchedLatch = false;
+        if (fb) {
+          fb.style.display = 'inline-block';
+          fb.className = 'midi-pill';
+          fb.textContent = `🎹 MIDI Ready — play ${name}`;
+        }
+        return;
+      }
+
+      const res = global.MidiInput.checkChordMatch(evt.held, all, effectiveBassPc, preferFlat);
+      if (fb) fb.style.display = 'inline-block';
+
+      if (res.matched) {
+        if (!this._midiMatchedLatch) {
+          this._midiMatchedLatch = true;
+          global.PianoAudio.playChime();
+        }
+        if (fb) {
+          fb.className = 'midi-pill ok';
+          fb.textContent = `🎹 ✔ Matched ${name}! (${res.heldNames.join(' – ')})`;
+        }
+      } else {
+        this._midiMatchedLatch = false;
+        if (fb) {
+          if (res.bassWrong) {
+            fb.className = 'midi-pill warn';
+            fb.textContent = `🎹 Almost! Put ${global.Theory.pcName(effectiveBassPc, preferFlat)} in the bass`;
+          } else if (res.extraCount > 0) {
+            fb.className = 'midi-pill err';
+            fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (check chord tones)`;
+          } else {
+            fb.className = 'midi-pill';
+            fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (${res.matchedCount}/${res.totalRequired})`;
+          }
+        }
+      }
     },
 
     bindControls() {

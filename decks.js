@@ -25,7 +25,69 @@
       this.piano = new global.PianoKeyboard(document.getElementById('dk-piano'));
       this.populateAddControls();
       this.bindControls();
+      this._midiMatchedLatch = false;
+      if (global.MidiInput) {
+        global.MidiInput.subscribe((evt) => this.handleMidiEvent(evt));
+      }
       this.render();
+    },
+
+    handleMidiEvent(evt) {
+      const fb = document.getElementById('dk-midi-feedback');
+      if (!global.MidiInput || !global.MidiInput.isConnected()) {
+        if (fb) fb.style.display = 'none';
+        this._midiMatchedLatch = false;
+        return;
+      }
+      if (!global.MidiInput.isTabActive('tab-decks')) return;
+
+      const deck = global.AppState.decks[this.deckIdx];
+      if (!deck || !deck.cards.length) {
+        if (fb) fb.style.display = 'none';
+        return;
+      }
+      const cur = deck.cards[Math.min(this.cardIdx, deck.cards.length - 1)];
+      const { name, midi } = this._cardDisplay(cur);
+      const preferFlat = global.Theory.FLAT_KEY_PCS.has(cur.rootPc);
+      const exactBass = (cur.bassPc !== null && cur.bassPc !== undefined && cur.bassPc !== cur.rootPc) ? cur.bassPc : null;
+
+      if (!evt.held || evt.held.size === 0) {
+        this._midiMatchedLatch = false;
+        if (fb) {
+          fb.style.display = 'inline-block';
+          fb.className = 'midi-pill';
+          fb.textContent = `🎹 MIDI Ready — play ${name}`;
+        }
+        return;
+      }
+
+      const res = global.MidiInput.checkChordMatch(evt.held, midi, exactBass, preferFlat);
+      if (fb) fb.style.display = 'inline-block';
+
+      if (res.matched) {
+        if (!this._midiMatchedLatch) {
+          this._midiMatchedLatch = true;
+          global.PianoAudio.playChime();
+        }
+        if (fb) {
+          fb.className = 'midi-pill ok';
+          fb.textContent = `🎹 ✔ Matched ${name}! (${res.heldNames.join(' – ')})`;
+        }
+      } else {
+        this._midiMatchedLatch = false;
+        if (fb) {
+          if (res.bassWrong) {
+            fb.className = 'midi-pill warn';
+            fb.textContent = `🎹 Almost! Put ${global.Theory.pcName(exactBass, preferFlat)} in the bass (${res.heldNames.join(' – ')})`;
+          } else if (res.extraCount > 0) {
+            fb.className = 'midi-pill err';
+            fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (check chord tones)`;
+          } else {
+            fb.className = 'midi-pill';
+            fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (${res.matchedCount}/${res.totalRequired})`;
+          }
+        }
+      }
     },
 
     populateAddControls() {
@@ -806,6 +868,7 @@
       const { name, midi, bass } = this._cardDisplay(cur);
       const preferFlat = global.Theory.FLAT_KEY_PCS.has(cur.rootPc);
 
+      this._midiMatchedLatch = false;
       titleEl.textContent = `${this.cardIdx + 1}/${deck.cards.length}:  ${name}`;
       subEl.textContent = `${cur.beats || 4} beats  ·  Notes: ${midi.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ')}`;
       if (this.piano) this.piano.setNotes(midi, bass, preferFlat);

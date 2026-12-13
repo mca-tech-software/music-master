@@ -52,6 +52,7 @@
       this.showLabels = true;
       this.activeNotes = new Set();
       this.bassNotes = new Set();
+      this.midiNotes = new Set();
       this.preferFlat = false;
       this.voicings = [];
       this.voicingIdx = 0;
@@ -355,6 +356,16 @@
       return changed;
     }
 
+    setMidiNotes(midiSet) {
+      this.midiNotes = new Set(midiSet || []);
+      if (getGlobalInstrument() !== 'piano' || !this.keysEl) return;
+      const keys = this.keysEl.querySelectorAll('[data-midi]');
+      keys.forEach((k) => {
+        const m = Number(k.dataset.midi);
+        k.classList.toggle('midi-live', this.midiNotes.has(m));
+      });
+    }
+
     centerOnMidi(midi) {
       if (getGlobalInstrument() !== 'piano' || !this.scrollEl || !this.keysEl) return;
       const targetMidi = (typeof midi === 'number' && !Number.isNaN(midi)) ? midi : 60;
@@ -419,6 +430,7 @@
           const isNote = this.activeNotes.has(m);
           if (isBass) k.classList.add('active-bass');
           else if (isNote) k.classList.add('active-note');
+          if (this.midiNotes.has(m)) k.classList.add('midi-live');
 
           if (this.showLabels) {
             if (isBass) {
@@ -455,6 +467,7 @@
           const isNote = this.activeNotes.has(m);
           if (isBass) k.classList.add('active-bass');
           else if (isNote) k.classList.add('active-note');
+          if (this.midiNotes.has(m)) k.classList.add('midi-live');
 
           if (this.showLabels) {
             const lbl = document.createElement('span');

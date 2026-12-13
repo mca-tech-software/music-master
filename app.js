@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v44';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v45';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -151,6 +151,7 @@
     guitarLeftHanded: false,
     guitarLabelMode: 'both',
     notesMicSensitivity: 5,
+    midiThruAudio: false,
     activeDeckIdx: 0,
     reviewPile: [],
     decks: defaultDecks(),
@@ -218,6 +219,9 @@
         if (typeof parsed.notesMicSensitivity === 'number') {
           this.notesMicSensitivity = Math.max(1, Math.min(10, Math.round(parsed.notesMicSensitivity)));
         }
+        if (typeof parsed.midiThruAudio === 'boolean') {
+          this.midiThruAudio = parsed.midiThruAudio;
+        }
         if (Array.isArray(parsed.reviewPile)) this.reviewPile = parsed.reviewPile;
         if (Array.isArray(parsed.decks) && parsed.decks.length) this.decks = parsed.decks;
         if (typeof parsed.activeDeckIdx === 'number' && parsed.activeDeckIdx >= 0 && parsed.activeDeckIdx < this.decks.length) {
@@ -240,6 +244,7 @@
           guitarLeftHanded: this.guitarLeftHanded,
           guitarLabelMode: this.guitarLabelMode,
           notesMicSensitivity: this.notesMicSensitivity,
+          midiThruAudio: this.midiThruAudio,
           activeDeckIdx: this.activeDeckIdx,
           reviewPile: this.reviewPile,
           decks: this.decks
@@ -258,7 +263,8 @@
         guitarCapoKey: this.guitarCapoKey,
         guitarLeftHanded: Boolean(this.guitarLeftHanded),
         guitarLabelMode: this.guitarLabelMode,
-        notesMicSensitivity: this.notesMicSensitivity
+        notesMicSensitivity: this.notesMicSensitivity,
+        midiThruAudio: Boolean(this.midiThruAudio)
       };
     },
 
@@ -294,6 +300,10 @@
       if (typeof settings.notesMicSensitivity === 'number') {
         this.notesMicSensitivity = Math.max(1, Math.min(10, Math.round(settings.notesMicSensitivity)));
         if (typeof global.syncMicSensitivityUI === 'function') global.syncMicSensitivityUI();
+      }
+      if (typeof settings.midiThruAudio === 'boolean') {
+        this.midiThruAudio = settings.midiThruAudio;
+        if (typeof global.syncMidiThruUI === 'function') global.syncMidiThruUI();
       }
       if (typeof global.syncInstrumentUI === 'function') global.syncInstrumentUI();
       if (global.PianoKeyboard && typeof global.PianoKeyboard.syncAll === 'function') {
@@ -435,6 +445,37 @@
       });
     }
 
+    // Global USB-C / Web MIDI Controls (Header + Settings)
+    const hdrMidiBtn = document.getElementById('btn-midi');
+    const setMidiBtn = document.getElementById('btn-settings-midi');
+    const midiThruBtn = document.getElementById('btn-settings-midi-thru');
+
+    const syncMidiThruUI = () => {
+      if (!midiThruBtn) return;
+      const on = Boolean(AppState.midiThruAudio);
+      midiThruBtn.textContent = on ? 'MIDI Thru Sound: ON' : 'MIDI Thru Sound: OFF';
+      midiThruBtn.classList.toggle('active-pill', on);
+    };
+    global.syncMidiThruUI = syncMidiThruUI;
+    syncMidiThruUI();
+
+    if (hdrMidiBtn && global.MidiInput) {
+      hdrMidiBtn.addEventListener('click', () => global.MidiInput.toggle());
+    }
+    if (setMidiBtn && global.MidiInput) {
+      setMidiBtn.addEventListener('click', () => global.MidiInput.toggle());
+    }
+    if (midiThruBtn) {
+      midiThruBtn.addEventListener('click', () => {
+        AppState.midiThruAudio = !AppState.midiThruAudio;
+        AppState.save();
+        syncMidiThruUI();
+      });
+    }
+    if (global.MidiInput) {
+      global.MidiInput.syncUI();
+    }
+
     document.body.addEventListener('pointerdown', () => {
       if (AppState.soundEnabled) global.PianoAudio.unlock();
     }, { once: true });
@@ -528,7 +569,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 44) : 44;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 45) : 45;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

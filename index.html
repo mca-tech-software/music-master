@@ -8,16 +8,16 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="44">
+  <meta name="app-version" content="45">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=44">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=44">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=44">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=44">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=44">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=44">
-  <link rel="manifest" href="manifest.json?v=44">
-  <link rel="stylesheet" href="styles.css?v=44">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=45">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=45">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=45">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=45">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=45">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=45">
+  <link rel="manifest" href="manifest.json?v=45">
+  <link rel="stylesheet" href="styles.css?v=45">
 </head>
 <body>
   <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" style="display:none;">
@@ -33,6 +33,7 @@
       <div class="symbol-legend">° = Diminished · ø = Half-Dim (m7♭5) · + = Augmented · Δ = Major 7/9</div>
     </div>
     <div class="header-actions">
+      <button type="button" class="btn" id="btn-midi" title="Connect a USB-C or Bluetooth MIDI keyboard (e.g., Roland FP-90X)">🎹 MIDI: OFF</button>
       <button type="button" class="btn btn-green" id="btn-cof">🎯 Circle of Fifths</button>
       <button type="button" class="btn" id="btn-settings" aria-label="Settings" title="Sound, Notation & Color Palette">⚙️ Settings</button>
     </div>
@@ -145,6 +146,7 @@
               <button type="button" class="btn btn-sm" id="df-edit-cancel">Cancel</button>
             </div>
           </div>
+          <div style="text-align:center;margin-bottom:6px;"><span class="midi-pill" id="df-midi-feedback" style="display:none;">🎹 MIDI Ready</span></div>
         </div>
 
         <!-- INTEGRATED REVERSE FINDER VIEW -->
@@ -184,6 +186,7 @@
             <button type="button" class="btn btn-green" id="nt-start-stop">▶ Start Trainer</button>
             <button type="button" class="btn btn-amber" id="nt-pause-resume" style="display:none;">⏸ Pause</button>
             <button type="button" class="btn" id="nt-skip">⏭ Next Note</button>
+            <button type="button" class="btn btn-sm" id="nt-midi-btn" title="Connect USB-C / Bluetooth MIDI keyboard">🎹 MIDI: OFF</button>
             <button type="button" class="btn btn-sm" id="nt-mic-btn" title="Optionally listen via microphone for your real piano or guitar">🎤 Live Mic: OFF</button>
           </div>
           <div class="row-flex nt-scoreboard">
@@ -205,6 +208,14 @@
                 <option value="bass">Bass + Ledger Below (C1–C4)</option>
                 <option value="ledger">Middle &amp; Ledger Lines Only</option>
                 <option value="guitar">Guitar Range (E2–E5)</option>
+              </select>
+              <label class="small muted" for="nt-note-count"><strong>Notes:</strong></label>
+              <select id="nt-note-count" class="select-input" title="Choose single note or multiple simultaneous notes across Bass &amp; Treble">
+                <option value="1" selected>1 Note (Single)</option>
+                <option value="2">2 Notes (Both Hands)</option>
+                <option value="3">3 Notes (Grand Staff)</option>
+                <option value="4">4 Notes (Both Hands)</option>
+                <option value="mix">Random (1–4 Notes)</option>
               </select>
               <button type="button" class="btn btn-sm" id="nt-accidentals">Accidentals: Naturals Only</button>
               <button type="button" class="btn btn-sm" id="nt-octave-mode" title="OFF: any octave of the right note name is correct. ON: must match the exact octave.">Exact Octave: OFF</button>
@@ -252,6 +263,7 @@
           <div class="big-chord" id="fc-title">C</div>
           <div class="chord-sub" id="fc-sub"></div>
           <div class="small" id="fc-status" style="color:#4ade80;"></div>
+          <div><span class="midi-pill" id="fc-midi-feedback" style="display:none;">🎹 MIDI Ready</span></div>
         </div>
 
         <div class="staff-box" id="fc-staff-svg"></div>
@@ -323,6 +335,7 @@
           <div class="big-chord" id="jz-title">Dm9</div>
           <div class="chord-sub" id="jz-sub"></div>
           <div class="small" id="jz-status" style="color:#4ade80;"></div>
+          <div><span class="midi-pill" id="jz-midi-feedback" style="display:none;">🎹 MIDI Ready</span></div>
         </div>
 
         <div class="staff-box" id="jz-staff-svg"></div>
@@ -386,6 +399,7 @@
           <div class="big-chord" id="dk-now-title">1/4: Dm9</div>
           <div class="chord-sub" id="dk-now-sub"></div>
           <div class="small" id="dk-status" style="color:#4ade80;min-height:18px;"></div>
+          <div><span class="midi-pill" id="dk-midi-feedback" style="display:none;">🎹 MIDI Ready</span></div>
           <div class="beat-bar" id="dk-beat-bar"></div>
         </div>
 
@@ -696,7 +710,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v44</footer>
+  <footer class="app-footer">Music Master · v45</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -767,6 +781,16 @@
         </div>
         <div class="settings-row">
           <div>
+            <strong>USB-C / Web MIDI Keyboard Input</strong>
+            <div class="small muted" id="settings-midi-status">Disconnected · Tap Connect to use a USB-C MIDI keyboard across all tabs.</div>
+          </div>
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm btn-green" id="btn-settings-midi">🎹 Connect USB-C MIDI</button>
+            <button type="button" class="btn btn-sm" id="btn-settings-midi-thru" title="Play Music Master's built-in piano sound when pressing MIDI keys (leave OFF if using your keyboard's own speakers)">MIDI Thru Sound: OFF</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div>
             <strong>Notes Trainer Mic Sensitivity</strong>
             <div class="small muted">Adjust Live Mic pickup for piano or guitar (1 = loud/close, 10 = soft/far)</div>
           </div>
@@ -777,8 +801,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v44)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v44</div>
+            <strong>App Updates (v45)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v45</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -807,19 +831,20 @@
     </div>
   </div>
 
-  <script src="theme.js?v=44"></script>
-  <script src="theory.js?v=44"></script>
-  <script src="audio.js?v=44"></script>
-  <script src="guitar.js?v=44"></script>
-  <script src="piano.js?v=44"></script>
-  <script src="deck-flashcards.js?v=44"></script>
-  <script src="notes-trainer.js?v=44"></script>
-  <script src="flashcards.js?v=44"></script>
-  <script src="jazz.js?v=44"></script>
-  <script src="decks.js?v=44"></script>
-  <script src="circle.js?v=44"></script>
-  <script src="harmony.js?v=44"></script>
-  <script src="vocal.js?v=44"></script>
-  <script src="app.js?v=44"></script>
+  <script src="theme.js?v=45"></script>
+  <script src="theory.js?v=45"></script>
+  <script src="audio.js?v=45"></script>
+  <script src="midi.js?v=45"></script>
+  <script src="guitar.js?v=45"></script>
+  <script src="piano.js?v=45"></script>
+  <script src="deck-flashcards.js?v=45"></script>
+  <script src="notes-trainer.js?v=45"></script>
+  <script src="flashcards.js?v=45"></script>
+  <script src="jazz.js?v=45"></script>
+  <script src="decks.js?v=45"></script>
+  <script src="circle.js?v=45"></script>
+  <script src="harmony.js?v=45"></script>
+  <script src="vocal.js?v=45"></script>
+  <script src="app.js?v=45"></script>
 </body>
 </html>
