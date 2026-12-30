@@ -8,16 +8,16 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="45">
+  <meta name="app-version" content="46">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=45">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=45">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=45">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=45">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=45">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=45">
-  <link rel="manifest" href="manifest.json?v=45">
-  <link rel="stylesheet" href="styles.css?v=45">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=46">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=46">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=46">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=46">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=46">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=46">
+  <link rel="manifest" href="manifest.json?v=46">
+  <link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body>
   <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" style="display:none;">
@@ -43,10 +43,11 @@
     <button type="button" class="tab-btn active" data-tab="tab-decks">1. My Decks</button>
     <button type="button" class="tab-btn" data-tab="tab-deck-flashcards">2. Flashcards</button>
     <button type="button" class="tab-btn" data-tab="tab-notes-trainer">3. Notes Trainer</button>
-    <button type="button" class="tab-btn" data-tab="tab-flashcards">4. Chord Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-jazz">5. Jazz Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-harmony">6. Harmony</button>
-    <button type="button" class="tab-btn" data-tab="tab-vocal">7. Vocal Coach</button>
+    <button type="button" class="tab-btn" data-tab="tab-rhythm">4. Rhythm Coach</button>
+    <button type="button" class="tab-btn" data-tab="tab-flashcards">5. Chord Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-jazz">6. Jazz Builder</button>
+    <button type="button" class="tab-btn" data-tab="tab-harmony">7. Harmony</button>
+    <button type="button" class="tab-btn" data-tab="tab-vocal">8. Vocal Coach</button>
   </nav>
 
   <main class="main-container">
@@ -244,6 +245,128 @@
         </div>
         <div class="feedback-banner" id="nt-feedback" style="text-align:center;margin-bottom:6px;">Blank Grand Staff — tap ▶ Start Trainer, then hit the matching key or guitar fret.</div>
         <div id="nt-piano"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RHYTHM COACH -->
+    <section id="tab-rhythm" class="tab-panel">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm active-pill" id="rh-mode-free">🎵 Free-Play Monitor</button>
+            <button type="button" class="btn btn-sm" id="rh-mode-exercise">🎯 Guided Exercises</button>
+            <button type="button" class="btn btn-green" id="rh-start-stop">▶ Start Metronome</button>
+            <button type="button" class="btn btn-amber" id="rh-pause-resume" style="display:none;">⏸ Pause</button>
+            <button type="button" class="btn btn-sm" id="rh-midi-btn" title="Connect USB-C / Bluetooth MIDI keyboard">🎹 MIDI: OFF</button>
+          </div>
+          <div class="row-flex">
+            <span class="badge nt-score-right">On-Beat: <strong id="rh-stat-onbeat">—</strong></span>
+            <span class="badge">Tendency: <strong id="rh-stat-drift">—</strong></span>
+            <span class="badge">🔥 Streak: <strong id="rh-stat-streak">0 (Best 0)</strong></span>
+            <span class="badge nt-score-wrong">Off/Miss: <strong id="rh-stat-missed">0</strong></span>
+            <button type="button" class="btn btn-sm" id="rh-reset-stats">↺ Reset</button>
+          </div>
+        </div>
+
+        <!-- Tempo, Grid & Exercise Controls -->
+        <div class="filter-section" style="margin-bottom:10px;">
+          <div class="row-between" style="gap:10px;margin-bottom:8px;">
+            <div class="row-flex">
+              <label class="small muted" for="rh-bpm-num"><strong>Tempo (BPM):</strong></label>
+              <button type="button" class="btn btn-sm" id="rh-bpm-m5" title="Decrease 5 BPM">−5</button>
+              <button type="button" class="btn btn-sm" id="rh-bpm-m1" title="Decrease 1 BPM">−1</button>
+              <input type="number" id="rh-bpm-num" class="select-input" min="20" max="200" value="72" style="width:70px;text-align:center;font-weight:800;" aria-label="Custom BPM">
+              <button type="button" class="btn btn-sm" id="rh-bpm-p1" title="Increase 1 BPM">+1</button>
+              <button type="button" class="btn btn-sm" id="rh-bpm-p5" title="Increase 5 BPM">+5</button>
+              <input type="range" id="rh-bpm-slider" min="20" max="200" step="1" value="72" style="width:125px;">
+              <button type="button" class="btn btn-sm" id="rh-tap-tempo" title="Tap repeatedly to set tempo">👆 Tap Tempo</button>
+            </div>
+            <div class="row-flex">
+              <button type="button" class="btn btn-sm" id="rh-click-toggle" title="Toggle audible metronome click or visual-only silent mode">🔊 Click: ON</button>
+            </div>
+          </div>
+
+          <!-- Free-Play Specific Options -->
+          <div class="row-flex" id="rh-free-controls" style="margin-bottom:8px;">
+            <label class="small muted" for="rh-timesig"><strong>Time Sig:</strong></label>
+            <select id="rh-timesig" class="select-input">
+              <option value="4/4" selected>4/4</option>
+              <option value="3/4">3/4</option>
+              <option value="6/8">6/8</option>
+            </select>
+            <label class="small muted" for="rh-subdiv"><strong>Grid:</strong></label>
+            <select id="rh-subdiv" class="select-input">
+              <option value="quarter">Quarter Notes (1/4)</option>
+              <option value="eighth" selected>8th Notes (1/8)</option>
+              <option value="triplet">Triplets (1/3)</option>
+              <option value="sixteenth">16th Notes (1/16)</option>
+            </select>
+            <button type="button" class="btn btn-sm" id="rh-feel" title="Toggle straight vs. jazz triplet swing 8th notes">Feel: Straight</button>
+          </div>
+
+          <!-- Guided Exercise Specific Options -->
+          <div class="row-flex" id="rh-exercise-controls" style="display:none;margin-bottom:8px;">
+            <label class="small muted" for="rh-exercise-select"><strong>Exercise:</strong></label>
+            <select id="rh-exercise-select" class="select-input"></select>
+            <button type="button" class="btn btn-sm active-pill" id="rh-hand-any" title="Play any key on your MIDI keyboard or tap pad">Any Key</button>
+            <button type="button" class="btn btn-sm" id="rh-hand-split" title="Left Hand plays keys below C4; Right Hand plays C4 and above">Two-Hand Split (C4)</button>
+          </div>
+          <div class="small muted" id="rh-exercise-desc" style="display:none;margin-bottom:8px;"></div>
+
+          <!-- Flexible Timing Window (Custom ms) & Audio Offset Calibration -->
+          <div class="row-between" style="gap:10px;border-top:1px solid var(--border);padding-top:8px;">
+            <div class="row-flex">
+              <span class="small muted"><strong>On-Beat Window:</strong></span>
+              <button type="button" class="btn btn-sm" data-rh-tol="20">Tight ±20ms</button>
+              <button type="button" class="btn btn-sm active-pill" data-rh-tol="35">Std ±35ms</button>
+              <button type="button" class="btn btn-sm" data-rh-tol="55">Relaxed ±55ms</button>
+              <label class="small muted" for="rh-tol-custom">Custom ±</label>
+              <input type="number" id="rh-tol-custom" class="select-input" min="15" max="200" step="5" value="35" style="width:68px;text-align:center;" title="Enter any custom timing window from 15ms to 200ms">
+              <span class="small muted">ms</span>
+            </div>
+            <div class="row-flex">
+              <label class="small muted" for="rh-offset-slider"><strong>Audio Offset:</strong></label>
+              <input type="range" id="rh-offset-slider" min="-100" max="100" step="2" value="0" style="width:105px;" title="Calibrate speaker or adapter latency">
+              <span class="badge" id="rh-offset-val">0ms</span>
+              <button type="button" class="btn btn-sm" id="rh-offset-reset" title="Reset audio offset to 0ms">0</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Beat Pulse Indicator -->
+        <div class="rh-beat-dots" id="rh-beat-dots"></div>
+
+        <!-- Live Early / On-Beat / Late Gauge -->
+        <div class="rh-gauge-wrap">
+          <div class="rh-gauge-labels">
+            <span>◀ EARLY</span>
+            <span class="rh-gauge-readout" id="rh-gauge-readout">On-Beat Window: ±35ms</span>
+            <span>LATE ▶</span>
+          </div>
+          <div class="rh-gauge-track">
+            <div class="rh-gauge-pocket" id="rh-gauge-pocket"></div>
+            <div class="rh-gauge-center"></div>
+            <div class="rh-gauge-needle" id="rh-gauge-needle"></div>
+          </div>
+        </div>
+
+        <!-- Visual Timeline / Exercise Rhythm Strip -->
+        <div class="rh-strip-box" id="rh-strip-svg"></div>
+
+        <div class="feedback-banner" id="rh-feedback" style="text-align:center;margin:8px 0;">Set your BPM and tap ▶ Start Metronome — play along on your USB-C MIDI keyboard or tap pad below.</div>
+
+        <!-- On-Screen Touch Pads (works on iPad Pro without USB-C MIDI) -->
+        <button type="button" class="rh-tap-pad" id="rh-pad-any">
+          🥁 Tap Beat Pad <span class="small muted" style="font-weight:600;">(or play any MIDI key / press Space)</span>
+        </button>
+        <div class="rh-pad-split-wrap" id="rh-pad-split-wrap" style="display:none;">
+          <button type="button" class="rh-tap-pad rh-pad-lh" id="rh-pad-lh">
+            👈 Left Hand Pad <span class="small muted">(MIDI &lt; C4 · Key F)</span>
+          </button>
+          <button type="button" class="rh-tap-pad rh-pad-rh" id="rh-pad-rh">
+            👉 Right Hand Pad <span class="small muted">(MIDI ≥ C4 · Key J)</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -710,7 +833,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v45</footer>
+  <footer class="app-footer">Music Master · v46</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -771,7 +894,7 @@
         <div class="settings-row">
           <div>
             <strong>Instrument Display</strong>
-            <div class="small muted">Choose Piano or Guitar fretboard across all 7 tabs (with Capo &amp; Left-Handed flip)</div>
+            <div class="small muted">Choose Piano or Guitar fretboard across all 8 tabs (with Capo &amp; Left-Handed flip)</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm active-pill" id="btn-inst-piano">🎹 Piano</button>
@@ -801,8 +924,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v45)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v45</div>
+            <strong>App Updates (v46)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v46</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -831,20 +954,21 @@
     </div>
   </div>
 
-  <script src="theme.js?v=45"></script>
-  <script src="theory.js?v=45"></script>
-  <script src="audio.js?v=45"></script>
-  <script src="midi.js?v=45"></script>
-  <script src="guitar.js?v=45"></script>
-  <script src="piano.js?v=45"></script>
-  <script src="deck-flashcards.js?v=45"></script>
-  <script src="notes-trainer.js?v=45"></script>
-  <script src="flashcards.js?v=45"></script>
-  <script src="jazz.js?v=45"></script>
-  <script src="decks.js?v=45"></script>
-  <script src="circle.js?v=45"></script>
-  <script src="harmony.js?v=45"></script>
-  <script src="vocal.js?v=45"></script>
-  <script src="app.js?v=45"></script>
+  <script src="theme.js?v=46"></script>
+  <script src="theory.js?v=46"></script>
+  <script src="audio.js?v=46"></script>
+  <script src="midi.js?v=46"></script>
+  <script src="guitar.js?v=46"></script>
+  <script src="piano.js?v=46"></script>
+  <script src="deck-flashcards.js?v=46"></script>
+  <script src="notes-trainer.js?v=46"></script>
+  <script src="rhythm.js?v=46"></script>
+  <script src="flashcards.js?v=46"></script>
+  <script src="jazz.js?v=46"></script>
+  <script src="decks.js?v=46"></script>
+  <script src="circle.js?v=46"></script>
+  <script src="harmony.js?v=46"></script>
+  <script src="vocal.js?v=46"></script>
+  <script src="app.js?v=46"></script>
 </body>
 </html>

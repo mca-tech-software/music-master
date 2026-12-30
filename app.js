@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v45';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v46';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -152,6 +152,9 @@
     guitarLabelMode: 'both',
     notesMicSensitivity: 5,
     midiThruAudio: false,
+    rhythmBpm: 72,
+    rhythmToleranceMs: 35,
+    rhythmOffsetMs: 0,
     activeDeckIdx: 0,
     reviewPile: [],
     decks: defaultDecks(),
@@ -222,6 +225,15 @@
         if (typeof parsed.midiThruAudio === 'boolean') {
           this.midiThruAudio = parsed.midiThruAudio;
         }
+        if (typeof parsed.rhythmBpm === 'number') {
+          this.rhythmBpm = Math.max(20, Math.min(200, Math.round(parsed.rhythmBpm)));
+        }
+        if (typeof parsed.rhythmToleranceMs === 'number') {
+          this.rhythmToleranceMs = Math.max(15, Math.min(200, Math.round(parsed.rhythmToleranceMs)));
+        }
+        if (typeof parsed.rhythmOffsetMs === 'number') {
+          this.rhythmOffsetMs = Math.max(-100, Math.min(100, Math.round(parsed.rhythmOffsetMs)));
+        }
         if (Array.isArray(parsed.reviewPile)) this.reviewPile = parsed.reviewPile;
         if (Array.isArray(parsed.decks) && parsed.decks.length) this.decks = parsed.decks;
         if (typeof parsed.activeDeckIdx === 'number' && parsed.activeDeckIdx >= 0 && parsed.activeDeckIdx < this.decks.length) {
@@ -245,6 +257,9 @@
           guitarLabelMode: this.guitarLabelMode,
           notesMicSensitivity: this.notesMicSensitivity,
           midiThruAudio: this.midiThruAudio,
+          rhythmBpm: this.rhythmBpm,
+          rhythmToleranceMs: this.rhythmToleranceMs,
+          rhythmOffsetMs: this.rhythmOffsetMs,
           activeDeckIdx: this.activeDeckIdx,
           reviewPile: this.reviewPile,
           decks: this.decks
@@ -264,7 +279,10 @@
         guitarLeftHanded: Boolean(this.guitarLeftHanded),
         guitarLabelMode: this.guitarLabelMode,
         notesMicSensitivity: this.notesMicSensitivity,
-        midiThruAudio: Boolean(this.midiThruAudio)
+        midiThruAudio: Boolean(this.midiThruAudio),
+        rhythmBpm: this.rhythmBpm,
+        rhythmToleranceMs: this.rhythmToleranceMs,
+        rhythmOffsetMs: this.rhythmOffsetMs
       };
     },
 
@@ -304,6 +322,15 @@
       if (typeof settings.midiThruAudio === 'boolean') {
         this.midiThruAudio = settings.midiThruAudio;
         if (typeof global.syncMidiThruUI === 'function') global.syncMidiThruUI();
+      }
+      if (typeof settings.rhythmBpm === 'number') this.rhythmBpm = Math.max(20, Math.min(200, Math.round(settings.rhythmBpm)));
+      if (typeof settings.rhythmToleranceMs === 'number') this.rhythmToleranceMs = Math.max(15, Math.min(200, Math.round(settings.rhythmToleranceMs)));
+      if (typeof settings.rhythmOffsetMs === 'number') this.rhythmOffsetMs = Math.max(-100, Math.min(100, Math.round(settings.rhythmOffsetMs)));
+      if (global.RhythmModule && typeof global.RhythmModule.syncControlsUI === 'function') {
+        global.RhythmModule.bpm = this.rhythmBpm;
+        global.RhythmModule.toleranceMs = this.rhythmToleranceMs;
+        global.RhythmModule.offsetMs = this.rhythmOffsetMs;
+        global.RhythmModule.syncControlsUI();
       }
       if (typeof global.syncInstrumentUI === 'function') global.syncInstrumentUI();
       if (global.PianoKeyboard && typeof global.PianoKeyboard.syncAll === 'function') {
@@ -542,6 +569,9 @@
           global.NotesTrainerModule.stop();
           global.NotesTrainerModule.stopMic();
         }
+        if (target !== 'tab-rhythm' && global.RhythmModule) {
+          global.RhythmModule.stop();
+        }
       });
     });
 
@@ -550,6 +580,7 @@
       ['My Decks', global.DecksModule],
       ['Deck Flashcards', global.DeckFlashcardsModule],
       ['Notes Trainer', global.NotesTrainerModule],
+      ['Rhythm Coach', global.RhythmModule],
       ['Chord Builder', global.FlashcardsModule],
       ['Jazz Builder', global.JazzModule],
       ['Harmony', global.HarmonyModule],
@@ -569,7 +600,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 45) : 45;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 46) : 46;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

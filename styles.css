@@ -1833,3 +1833,162 @@ body.is-dragging-card {
   color: #f87171;
   border-color: #ef4444;
 }
+
+/* Rhythm Coach Styles (v46) */
+.rh-beat-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0 10px;
+}
+.rh-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  border: 2px solid var(--border);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  transition: transform 0.08s ease, background-color 0.08s ease, border-color 0.08s ease;
+}
+.rh-dot.accent {
+  background: #f59e0b;
+  border-color: #fde68a;
+  color: #0f172a;
+  transform: scale(1.16);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.65);
+}
+.rh-dot.active {
+  background: var(--accent);
+  border-color: #bae6fd;
+  color: #0f172a;
+  transform: scale(1.12);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+}
+.rh-dot.countin {
+  background: #a855f7;
+  border-color: #e9d5ff;
+  color: #ffffff;
+  transform: scale(1.14);
+}
+.rh-dot.gap {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: #f59e0b;
+  color: #fbbf24;
+  transform: scale(1.08);
+}
+
+.rh-gauge-wrap {
+  max-width: 640px;
+  margin: 0 auto 10px;
+}
+.rh-gauge-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.rh-gauge-readout {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.rh-gauge-readout.ok { color: #4ade80; }
+.rh-gauge-readout.warn { color: #fbbf24; }
+.rh-gauge-readout.err { color: #f87171; }
+
+.rh-gauge-track {
+  position: relative;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.rh-gauge-pocket {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 30%;
+  background: rgba(34, 197, 94, 0.24);
+  border-left: 1px dashed rgba(74, 222, 128, 0.6);
+  border-right: 1px dashed rgba(74, 222, 128, 0.6);
+}
+.rh-gauge-center {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(248, 250, 252, 0.55);
+}
+.rh-gauge-needle {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 50%;
+  width: 14px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: #94a3b8;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  transition: left 0.06s ease-out;
+}
+
+.rh-strip-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px;
+  margin-bottom: 8px;
+}
+
+.rh-tap-pad {
+  width: 100%;
+  min-height: 68px;
+  border-radius: 14px;
+  border: 2px solid var(--accent);
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-3) 100%);
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.06s ease, background 0.06s ease, box-shadow 0.06s ease;
+}
+.rh-tap-pad.pad-pressed {
+  transform: scale(0.985);
+  background: rgba(56, 189, 248, 0.28);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
+}
+.rh-pad-split-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.rh-pad-lh {
+  border-color: #f59e0b;
+}
+.rh-pad-lh.pad-pressed {
+  background: rgba(245, 158, 11, 0.28);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.5);
+}
