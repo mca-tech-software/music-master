@@ -42,7 +42,11 @@
         try { ctx.close().catch(() => {}); } catch (e) {}
       }
     }
-    ctx = new AC();
+    try {
+      ctx = new AC({ latencyHint: 'interactive' });
+    } catch (e) {
+      ctx = new AC();
+    }
     masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(masterVolume, ctx.currentTime);
     masterGain.connect(ctx.destination);
@@ -323,7 +327,7 @@
     const duration = opts.duration || 1.3;
     const ordered = Array.from(new Set(midiNotes)).sort((a, b) => a - b);
     const vol = Math.min(0.26, 0.72 / Math.max(1, ordered.length));
-    const now = c.currentTime + 0.015;
+    const now = c.currentTime + (opts.immediate ? 0.002 : 0.012);
 
     if (style === 'arp') {
       ordered.forEach((m, i) => {
@@ -457,6 +461,24 @@
       }
     });
   }
+
+  // App-wide instant touch helper: fires on pointerdown with zero iPadOS finger-up delay
+  // while preventing duplicate synthetic click firing and keeping keyboard accessibility.
+  global.bindInstantTap = function (el, handler, options) {
+    if (!el || typeof handler !== 'function') return;
+    const stopProp = Boolean(options && options.stopPropagation);
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (stopProp) e.stopPropagation();
+      el._lastInstantTapAt = performance.now();
+      handler(e);
+    });
+    el.addEventListener('click', (e) => {
+      if (stopProp) e.stopPropagation();
+      if (performance.now() - (el._lastInstantTapAt || 0) < 650) return;
+      handler(e);
+    });
+  };
 
   global.PianoAudio = {
     getContext: ensureContext,

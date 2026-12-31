@@ -187,10 +187,10 @@
         this.render();
       });
 
-      document.getElementById('fc-play-full').addEventListener('click', () => this.play('block'));
-      document.getElementById('fc-play-arp').addEventListener('click', () => this.play('arp'));
-      document.getElementById('fc-play-lh').addEventListener('click', () => this.play('lh'));
-      document.getElementById('fc-play-rh').addEventListener('click', () => this.play('rh'));
+      global.bindInstantTap(document.getElementById('fc-play-full'), () => this.play('block'));
+      global.bindInstantTap(document.getElementById('fc-play-arp'), () => this.play('arp'));
+      global.bindInstantTap(document.getElementById('fc-play-lh'), () => this.play('lh'));
+      global.bindInstantTap(document.getElementById('fc-play-rh'), () => this.play('rh'));
 
       const deckSel = document.getElementById('fc-deck-select');
       if (deckSel) {
@@ -242,10 +242,10 @@
 
     play(which) {
       const { lh, rh, all } = this.computeVoicing();
-      if (which === 'lh') global.PianoAudio.playNotes(lh, { duration: 1.4 });
-      else if (which === 'rh') global.PianoAudio.playNotes(rh, { duration: 1.4 });
-      else if (which === 'arp') global.PianoAudio.playNotes(all, { duration: 1.8, style: 'arp' });
-      else global.PianoAudio.playNotes(all, { duration: 1.5 });
+      if (which === 'lh') global.PianoAudio.playNotes(lh, { duration: 1.4, immediate: true });
+      else if (which === 'rh') global.PianoAudio.playNotes(rh, { duration: 1.4, immediate: true });
+      else if (which === 'arp') global.PianoAudio.playNotes(all, { duration: 1.8, style: 'arp', immediate: true });
+      else global.PianoAudio.playNotes(all, { duration: 1.5, immediate: true });
     },
 
     renderGrandStaff(lh, rh, preferFlat) {

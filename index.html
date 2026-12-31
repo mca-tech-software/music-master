@@ -8,16 +8,16 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="51">
+  <meta name="app-version" content="52">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=51">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=51">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=51">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=51">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=51">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=51">
-  <link rel="manifest" href="manifest.json?v=51">
-  <link rel="stylesheet" href="styles.css?v=51">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=52">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=52">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=52">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=52">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=52">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=52">
+  <link rel="manifest" href="manifest.json?v=52">
+  <link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body>
   <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" style="display:none;">
@@ -31,7 +31,7 @@
     <div class="header-left">
       <button type="button" class="btn hamburger-btn" id="btn-nav-drawer" aria-label="Open Navigation Menu" aria-controls="nav-drawer" aria-expanded="false" title="Navigation Menu">☰</button>
       <span class="header-section-title" id="header-section-title">1. Songs</span>
-      <span class="version-badge" id="header-version-badge">v51</span>
+      <span class="version-badge" id="header-version-badge">v52</span>
     </div>
     <div class="header-center-legend" title="Chord Symbol Legend">° = Diminished · ø = Half-Dim (m7♭5) · + = Augmented · Δ = Major 7/9</div>
     <div class="header-actions">
@@ -44,7 +44,7 @@
   <div class="nav-drawer-backdrop" id="nav-drawer-backdrop"></div>
   <aside class="nav-drawer" id="nav-drawer" aria-label="Navigation Menu" aria-hidden="true">
     <div class="nav-drawer-header">
-      <div class="brand-title"><img src="icon.svg?v=51" alt="" class="brand-icon"> Music Master <span class="version-badge">v51</span></div>
+      <div class="brand-title"><img src="icon.svg?v=52" alt="" class="brand-icon"> Music Master <span class="version-badge">v52</span></div>
       <button type="button" class="btn btn-sm" id="nav-drawer-close" aria-label="Close Menu">✕</button>
     </div>
     <nav class="nav-drawer-list" role="tablist">
@@ -71,6 +71,7 @@
             <label class="small muted" for="df-deck-select"><strong>Flashcard Deck:</strong></label>
             <select id="df-deck-select" class="select-input"></select>
             <button type="button" class="btn btn-sm" id="df-new-deck">+ New Deck</button>
+            <button type="button" class="btn btn-sm btn-primary" id="df-gen-toggle" title="Generate a sight-reading inversion or diatonic chord deck for any of the 12 keys">✨ Generate Deck</button>
             <button type="button" class="btn btn-sm" id="df-rename-deck">Rename Deck</button>
             <button type="button" class="btn btn-sm btn-danger" id="df-del-deck">Delete Deck</button>
           </div>
@@ -78,10 +79,34 @@
             <label class="small muted" for="df-keysig-select"><strong>Key Sig:</strong></label>
             <select id="df-keysig-select" class="select-input" title="Lock this deck to a single song key signature, or use Auto (Per Chord)"></select>
             <span class="badge" id="df-counter">Card 1 of 4</span>
+            <button type="button" class="btn btn-sm active-pill" id="df-kbd-toggle" title="Hide the on-screen keyboard to enlarge the Grand Staff for pure sight-reading">🎹 Keyboard: ON</button>
             <button type="button" class="btn btn-sm active-pill" id="df-voicing-mode" title="Show LH Root in Bass Clef + RH Chord in Treble Clef, or only the exact stored chord notes">Staff: Grand (LH + RH)</button>
             <button type="button" class="btn btn-sm" id="df-keysig-label-toggle" title="Show or hide the key signature name on the front of the card">Key Sig Label: OFF</button>
             <button type="button" class="btn btn-sm" id="df-front-labels">Front Note Labels: OFF</button>
             <button type="button" class="btn btn-sm active-pill" id="df-c-guides" title="Show C1–C7 octave markers next to the Grand Staff lines">C1–C7 Guides: ON</button>
+          </div>
+        </div>
+
+        <!-- Any-Key Flashcard Deck Generator Panel (v52) -->
+        <div id="df-gen-panel" class="filter-section" style="display:none;margin-bottom:10px;border-color:var(--accent);">
+          <div class="row-between" style="gap:10px;">
+            <div class="row-flex">
+              <strong style="color:var(--accent);">✨ Generate Sight-Reading Deck:</strong>
+              <label class="small muted" for="df-gen-key">Key:</label>
+              <select id="df-gen-key" class="select-input"></select>
+              <label class="small muted" for="df-gen-template">Template:</label>
+              <select id="df-gen-template" class="select-input">
+                <option value="maj-triad-inv" selected>Major Triad Inversions (I, IV, V, vi · Root / 1st / 2nd)</option>
+                <option value="min-triad-inv">Minor Triad Inversions (i, iv, v, V · Root / 1st / 2nd)</option>
+                <option value="seventh-inv">7th Chord Inversions (IΔ7, ii7, V7 · Root / 1st / 2nd / 3rd)</option>
+                <option value="diatonic-triads">Diatonic Triads in Key (I – vii°)</option>
+                <option value="diatonic-sevenths">Diatonic 7th Chords in Key (IΔ7 – viiø7)</option>
+              </select>
+            </div>
+            <div class="row-flex">
+              <button type="button" class="btn btn-sm btn-green" id="df-gen-create">✨ Build Deck</button>
+              <button type="button" class="btn btn-sm" id="df-gen-cancel">Cancel</button>
+            </div>
           </div>
         </div>
 
@@ -974,7 +999,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v51</footer>
+  <footer class="app-footer">Music Master · v52</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -1085,8 +1110,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v51)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v51</div>
+            <strong>App Updates (v52)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v52</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -1130,21 +1155,21 @@
     </div>
   </div>
 
-  <script src="theme.js?v=51"></script>
-  <script src="theory.js?v=51"></script>
-  <script src="audio.js?v=51"></script>
-  <script src="midi.js?v=51"></script>
-  <script src="guitar.js?v=51"></script>
-  <script src="piano.js?v=51"></script>
-  <script src="deck-flashcards.js?v=51"></script>
-  <script src="notes-trainer.js?v=51"></script>
-  <script src="rhythm.js?v=51"></script>
-  <script src="flashcards.js?v=51"></script>
-  <script src="jazz.js?v=51"></script>
-  <script src="decks.js?v=51"></script>
-  <script src="circle.js?v=51"></script>
-  <script src="harmony.js?v=51"></script>
-  <script src="vocal.js?v=51"></script>
-  <script src="app.js?v=51"></script>
+  <script src="theme.js?v=52"></script>
+  <script src="theory.js?v=52"></script>
+  <script src="audio.js?v=52"></script>
+  <script src="midi.js?v=52"></script>
+  <script src="guitar.js?v=52"></script>
+  <script src="piano.js?v=52"></script>
+  <script src="deck-flashcards.js?v=52"></script>
+  <script src="notes-trainer.js?v=52"></script>
+  <script src="rhythm.js?v=52"></script>
+  <script src="flashcards.js?v=52"></script>
+  <script src="jazz.js?v=52"></script>
+  <script src="decks.js?v=52"></script>
+  <script src="circle.js?v=52"></script>
+  <script src="harmony.js?v=52"></script>
+  <script src="vocal.js?v=52"></script>
+  <script src="app.js?v=52"></script>
 </body>
 </html>

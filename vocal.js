@@ -335,8 +335,8 @@
         else this.pauseExercise();
       });
 
-      document.getElementById('vc-play-ref').addEventListener('click', () => {
-        global.PianoAudio.playNotes([this.targetMidi], { duration: 1.5 });
+      global.bindInstantTap(document.getElementById('vc-play-ref'), () => {
+        global.PianoAudio.playNotes([this.targetMidi], { duration: 1.5, immediate: true });
       });
 
       document.getElementById('vc-step-down').addEventListener('click', () => {

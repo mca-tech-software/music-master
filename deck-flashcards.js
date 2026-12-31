@@ -331,14 +331,12 @@
       document.getElementById('df-shuffle').addEventListener('click', () => this.shuffleCards());
       document.getElementById('df-reset-order').addEventListener('click', () => this.loadCardsFromSource());
 
-      document.getElementById('df-play-block').addEventListener('click', (e) => {
-        e.stopPropagation();
+      global.bindInstantTap(document.getElementById('df-play-block'), () => {
         this.playCurrent('block');
-      });
-      document.getElementById('df-play-arp').addEventListener('click', (e) => {
-        e.stopPropagation();
+      }, { stopPropagation: true });
+      global.bindInstantTap(document.getElementById('df-play-arp'), () => {
         this.playCurrent('arp');
-      });
+      }, { stopPropagation: true });
 
       const editBtn = document.getElementById('df-edit-btn');
       if (editBtn) {
@@ -420,6 +418,180 @@
             global.FlashcardsModule.syncActiveDeckLabel();
           }
         });
+      }
+
+      // Hideable Keyboard + Larger Grand Staff Toggle (v52)
+      const kbdBtn = document.getElementById('df-kbd-toggle');
+      const syncKeyboardVisibility = () => {
+        const show = !global.AppState || global.AppState.flashcardsShowKeyboard !== false;
+        const pianoEl = document.getElementById('df-piano');
+        const cardsView = document.getElementById('df-cards-view');
+        if (pianoEl) pianoEl.style.display = show ? '' : 'none';
+        if (cardsView) cardsView.classList.toggle('df-staff-expanded', !show);
+        if (kbdBtn) {
+          kbdBtn.classList.toggle('active-pill', show);
+          kbdBtn.textContent = show ? '🎹 Keyboard: ON' : '🎹 Keyboard: OFF';
+        }
+      };
+      this.syncKeyboardVisibility = syncKeyboardVisibility;
+      syncKeyboardVisibility();
+      if (kbdBtn) {
+        kbdBtn.addEventListener('click', () => {
+          if (global.AppState) {
+            global.AppState.flashcardsShowKeyboard = !(global.AppState.flashcardsShowKeyboard !== false);
+            global.AppState.save();
+          }
+          syncKeyboardVisibility();
+        });
+      }
+
+      // Any-Key Flashcard Deck Generator (v52)
+      const genToggle = document.getElementById('df-gen-toggle');
+      const genPanel = document.getElementById('df-gen-panel');
+      const genKeySel = document.getElementById('df-gen-key');
+      const genTplSel = document.getElementById('df-gen-template');
+      const genCreateBtn = document.getElementById('df-gen-create');
+      const genCancelBtn = document.getElementById('df-gen-cancel');
+
+      if (genKeySel && global.Theory && Array.isArray(global.Theory.DISPLAY_KEYS)) {
+        genKeySel.innerHTML = '';
+        global.Theory.DISPLAY_KEYS.forEach((k, i) => {
+          const opt = document.createElement('option');
+          opt.value = String(i);
+          opt.textContent = k;
+          genKeySel.appendChild(opt);
+        });
+      }
+      if (genToggle && genPanel) {
+        genToggle.addEventListener('click', () => {
+          const open = genPanel.style.display === 'block';
+          genPanel.style.display = open ? 'none' : 'block';
+          genToggle.classList.toggle('active-pill', !open);
+        });
+      }
+      if (genCancelBtn && genPanel) {
+        genCancelBtn.addEventListener('click', () => {
+          genPanel.style.display = 'none';
+          if (genToggle) genToggle.classList.remove('active-pill');
+        });
+      }
+      if (genCreateBtn && genKeySel && genTplSel) {
+        genCreateBtn.addEventListener('click', () => {
+          const rootPc = Number(genKeySel.value) || 0;
+          const tpl = genTplSel.value || 'maj-triad-inv';
+          this.generateKeyDeck(rootPc, tpl);
+          if (genPanel) genPanel.style.display = 'none';
+          if (genToggle) genToggle.classList.remove('active-pill');
+        });
+      }
+    },
+
+    generateKeyDeck(keyPc, templateId) {
+      const T = global.Theory;
+      const preferFlat = T.FLAT_KEY_PCS.has(keyPc);
+      const keyName = T.pcName(keyPc, preferFlat);
+
+      const buildInversionCards = (rootPc, chordId, intervals, invLabels) => {
+        const useSym = global.AppState ? global.AppState.useSymbols : true;
+        const baseChordName = T.formatChordName(rootPc, chordId, null, useSym);
+        const rootMidi = 60 + rootPc; // C4..B4
+        const baseNotes = intervals.map(iv => rootMidi + iv);
+        const cards = [];
+        for (let inv = 0; inv < intervals.length; inv++) {
+          const rh = baseNotes.slice();
+          for (let k = 0; k < inv; k++) rh[k] += 12;
+          rh.sort((a, b) => a - b);
+          // Keep treble staff comfortable (shift down an octave if average > G5)
+          if (rh[rh.length - 1] > 81) {
+            for (let i = 0; i < rh.length; i++) rh[i] -= 12;
+          }
+          const bassNote = rh[0] - 12;
+          const bassPc = ((rh[0] % 12) + 12) % 12;
+          const slashPart = inv === 0 ? '' : '/' + T.pcName(bassPc, T.FLAT_KEY_PCS.has(rootPc));
+          const label = `${baseChordName}${slashPart} (${invLabels[inv]})`;
+          cards.push({
+            rootPc,
+            chordId,
+            bassPc: inv === 0 ? null : bassPc,
+            beats: 4,
+            customMidi: [bassNote, ...rh],
+            customBass: [bassNote],
+            customLabel: label
+          });
+        }
+        return cards;
+      };
+
+      let deckName = '';
+      let keySig = `maj:${keyPc}`;
+      let cards = [];
+
+      if (templateId === 'maj-triad-inv') {
+        deckName = `${keyName} Major — Triad Inversions`;
+        keySig = `maj:${keyPc}`;
+        const degs = [
+          { off: 0, id: 'maj', ivs: [0, 4, 7] },
+          { off: 5, id: 'maj', ivs: [0, 4, 7] },
+          { off: 7, id: 'maj', ivs: [0, 4, 7] },
+          { off: 9, id: 'm',   ivs: [0, 3, 7] }
+        ];
+        degs.forEach(d => {
+          cards.push(...buildInversionCards((keyPc + d.off) % 12, d.id, d.ivs, ['Root', '1st Inv', '2nd Inv']));
+        });
+      } else if (templateId === 'min-triad-inv') {
+        deckName = `${keyName} Minor — Triad Inversions`;
+        keySig = `min:${keyPc}`;
+        const degs = [
+          { off: 0, id: 'm',   ivs: [0, 3, 7] },
+          { off: 5, id: 'm',   ivs: [0, 3, 7] },
+          { off: 7, id: 'm',   ivs: [0, 3, 7] },
+          { off: 7, id: 'maj', ivs: [0, 4, 7] }
+        ];
+        degs.forEach(d => {
+          cards.push(...buildInversionCards((keyPc + d.off) % 12, d.id, d.ivs, ['Root', '1st Inv', '2nd Inv']));
+        });
+      } else if (templateId === 'seventh-inv') {
+        deckName = `${keyName} Major — 7th Chord Inversions`;
+        keySig = `maj:${keyPc}`;
+        const degs = [
+          { off: 0, id: 'maj7', ivs: [0, 4, 7, 11] },
+          { off: 2, id: 'm7',   ivs: [0, 3, 7, 10] },
+          { off: 7, id: '7',    ivs: [0, 4, 7, 10] }
+        ];
+        degs.forEach(d => {
+          cards.push(...buildInversionCards((keyPc + d.off) % 12, d.id, d.ivs, ['Root', '1st Inv', '2nd Inv', '3rd Inv']));
+        });
+      } else if (templateId === 'diatonic-triads') {
+        deckName = `${keyName} Major — Diatonic Triads (I–vii°)`;
+        keySig = `maj:${keyPc}`;
+        const scale = [
+          { off: 0, id: 'maj' }, { off: 2, id: 'm' }, { off: 4, id: 'm' },
+          { off: 5, id: 'maj' }, { off: 7, id: 'maj' }, { off: 9, id: 'm' }, { off: 11, id: 'dim' }
+        ];
+        cards = scale.map(s => ({ rootPc: (keyPc + s.off) % 12, chordId: s.id, bassPc: null, beats: 4 }));
+      } else {
+        deckName = `${keyName} Major — Diatonic 7ths (IΔ7–viiø7)`;
+        keySig = `maj:${keyPc}`;
+        const scale = [
+          { off: 0, id: 'maj7' }, { off: 2, id: 'm7' }, { off: 4, id: 'm7' },
+          { off: 5, id: 'maj7' }, { off: 7, id: '7' },  { off: 9, id: 'm7' }, { off: 11, id: 'm7b5' }
+        ];
+        cards = scale.map(s => ({ rootPc: (keyPc + s.off) % 12, chordId: s.id, bassPc: null, beats: 4 }));
+      }
+
+      global.AppState.decks.push({
+        name: deckName,
+        deckType: 'flashcard',
+        keySig,
+        cards
+      });
+      const newIdx = global.AppState.decks.length - 1;
+      this.sourceKey = `deck:${newIdx}`;
+      global.AppState.activeFlashcardSource = this.sourceKey;
+      global.AppState.save();
+      this.syncDecks(true);
+      if (typeof global.syncAllBuilderDeckPickers === 'function') {
+        global.syncAllBuilderDeckPickers();
       }
     },
 
@@ -673,7 +845,7 @@
     playCurrent(style) {
       if (!this.cards.length) return;
       const v = this._resolveCardVoicing(this.cards[this.idx]);
-      global.PianoAudio.playNotes(v.allMidi, { duration: style === 'arp' ? 1.8 : 1.5, style: style || 'block' });
+      global.PianoAudio.playNotes(v.allMidi, { duration: style === 'arp' ? 1.8 : 1.5, style: style || 'block', immediate: true });
     },
 
     renderStaffSvg(v) {
@@ -712,7 +884,7 @@
       const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
       const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
 
-      let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:540px;height:auto;display:block;margin:0 auto;">`;
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" class="df-staff-svg" style="height:auto;display:block;margin:0 auto;">`;
 
       const topBarY = (hasTreble ? trebleBottomY : bassBottomY) - 4 * (stepPx * 2);
       const botBarY = hasBass ? bassBottomY : trebleBottomY;

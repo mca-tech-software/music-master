@@ -2324,3 +2324,48 @@ body.is-dragging-card {
   border-color: var(--accent);
   color: #fff;
 }
+
+
+/* === v52 App-Wide iPadOS No-Text-Selection & Enlarged Flashcard Grand Staff === */
+body,
+button,
+.btn,
+.tab-btn,
+.piano-keys,
+.p-white,
+.p-black,
+.guitar-board,
+.guitar-hit,
+.guitar-dot,
+.chip,
+.seq-card,
+.rh-tap-pad,
+.flip-scene,
+.flip-face,
+.midi-status-pill {
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+  user-select: text !important;
+}
+
+.df-staff-svg {
+  max-width: 560px;
+  transition: max-width 0.18s ease;
+}
+
+.df-staff-expanded .df-staff-svg {
+  max-width: 820px;
+}
+
+.df-staff-expanded .flip-scene {
+  min-height: 410px;
+}

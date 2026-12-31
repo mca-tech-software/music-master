@@ -111,10 +111,10 @@
         this.render();
       });
 
-      document.getElementById('jz-play-full').addEventListener('click', () => this.play('full'));
-      document.getElementById('jz-play-arp').addEventListener('click', () => this.play('arp'));
-      document.getElementById('jz-play-lh').addEventListener('click', () => this.play('lh'));
-      document.getElementById('jz-play-rh').addEventListener('click', () => this.play('rh'));
+      global.bindInstantTap(document.getElementById('jz-play-full'), () => this.play('full'));
+      global.bindInstantTap(document.getElementById('jz-play-arp'), () => this.play('arp'));
+      global.bindInstantTap(document.getElementById('jz-play-lh'), () => this.play('lh'));
+      global.bindInstantTap(document.getElementById('jz-play-rh'), () => this.play('rh'));
       const jzDetectBtn = document.getElementById('jz-midi-detect');
       if (jzDetectBtn) {
         jzDetectBtn.addEventListener('click', () => {
@@ -312,10 +312,10 @@
 
     play(which) {
       const { lh, rh } = this.computeVoicing();
-      if (which === 'lh') global.PianoAudio.playNotes(lh, { duration: 1.5 });
-      else if (which === 'rh') global.PianoAudio.playNotes(rh, { duration: 1.5 });
-      else if (which === 'arp') global.PianoAudio.playNotes([...lh, ...rh], { duration: 1.8, style: 'arp' });
-      else global.PianoAudio.playNotes([...lh, ...rh], { duration: 1.6 });
+      if (which === 'lh') global.PianoAudio.playNotes(lh, { duration: 1.5, immediate: true });
+      else if (which === 'rh') global.PianoAudio.playNotes(rh, { duration: 1.5, immediate: true });
+      else if (which === 'arp') global.PianoAudio.playNotes([...lh, ...rh], { duration: 1.8, style: 'arp', immediate: true });
+      else global.PianoAudio.playNotes([...lh, ...rh], { duration: 1.6, immediate: true });
     },
 
     renderGrandStaff(lh, rh, preferFlat) {

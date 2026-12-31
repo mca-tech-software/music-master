@@ -226,8 +226,8 @@
         this.render();
       });
 
-      document.getElementById('hm-play-all').addEventListener('click', () => this.playCurrent('block'));
-      document.getElementById('hm-play-arp').addEventListener('click', () => this.playCurrent('arp'));
+      global.bindInstantTap(document.getElementById('hm-play-all'), () => this.playCurrent('block'));
+      global.bindInstantTap(document.getElementById('hm-play-arp'), () => this.playCurrent('arp'));
       document.getElementById('hm-add-deck').addEventListener('click', () => this.addCurrentToDeck());
       document.getElementById('hm-stop-prog').addEventListener('click', () => this.stopProgression());
     },
@@ -409,7 +409,7 @@
     playCurrent(style) {
       const { parts } = this.computeHarmonyForDegree(this.selectedDeg);
       const midis = parts.map(p => p.midi);
-      global.PianoAudio.playNotes(midis, { duration: style === 'arp' ? 1.8 : 1.5, style: style || 'block' });
+      global.PianoAudio.playNotes(midis, { duration: style === 'arp' ? 1.8 : 1.5, style: style || 'block', immediate: true });
     },
 
     playProgression(prog) {

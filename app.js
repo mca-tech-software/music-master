@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v51';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v52';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -115,6 +115,111 @@
     showDiagnostic(`Async Error: ${msg}`, stack);
   });
 
+  function defaultStarterFlashcardDecks() {
+    // Helper to build exact stacked RH inversion voicings (plus matching LH bass)
+    const invCard = (rootPc, chordId, bassPc, label, midis) => ({
+      rootPc,
+      chordId,
+      bassPc,
+      beats: 4,
+      customMidi: midis.slice().sort((a, b) => a - b),
+      customBass: [Math.min(...midis)],
+      customLabel: label
+    });
+
+    return [
+      {
+        name: 'Triad Inversions (Major & Minor)',
+        deckType: 'flashcard',
+        keySig: 'maj:0',
+        cards: [
+          invCard(0, 'maj', null, 'C (Root)',          [48, 60, 64, 67]),
+          invCard(0, 'maj', 4,    'C/E (1st Inv)',     [52, 64, 67, 72]),
+          invCard(0, 'maj', 7,    'C/G (2nd Inv)',     [55, 67, 72, 76]),
+          invCard(9, 'm',   null, 'Am (Root)',         [45, 57, 60, 64]),
+          invCard(9, 'm',   0,    'Am/C (1st Inv)',    [48, 60, 64, 69]),
+          invCard(9, 'm',   4,    'Am/E (2nd Inv)',    [52, 64, 69, 72]),
+          invCard(5, 'maj', null, 'F (Root)',          [53, 65, 69, 72]),
+          invCard(5, 'maj', 9,    'F/A (1st Inv)',     [45, 57, 60, 65]),
+          invCard(5, 'maj', 0,    'F/C (2nd Inv)',     [48, 60, 65, 69]),
+          invCard(7, 'maj', null, 'G (Root)',          [43, 55, 59, 62]),
+          invCard(7, 'maj', 11,   'G/B (1st Inv)',     [47, 59, 62, 67]),
+          invCard(7, 'maj', 2,    'G/D (2nd Inv)',     [50, 62, 67, 71])
+        ]
+      },
+      {
+        name: '7th Chord Inversions (Cluster Drill)',
+        deckType: 'flashcard',
+        keySig: 'maj:0',
+        cards: [
+          invCard(0, 'maj7', null, 'CΔ7 (Root)',       [48, 60, 64, 67, 71]),
+          invCard(0, 'maj7', 4,    'CΔ7/E (1st Inv)',  [52, 64, 67, 71, 72]),
+          invCard(0, 'maj7', 7,    'CΔ7/G (2nd Inv)',  [43, 55, 59, 60, 64]),
+          invCard(0, 'maj7', 11,   'CΔ7/B (3rd Inv)',  [47, 59, 60, 64, 67]),
+          invCard(2, 'm7',   null, 'Dm7 (Root)',       [50, 62, 65, 69, 72]),
+          invCard(2, 'm7',   5,    'Dm7/F (1st Inv)',  [53, 65, 69, 72, 74]),
+          invCard(2, 'm7',   9,    'Dm7/A (2nd Inv)',  [45, 57, 60, 62, 65]),
+          invCard(2, 'm7',   0,    'Dm7/C (3rd Inv)',  [48, 60, 62, 65, 69]),
+          invCard(7, '7',    null, 'G7 (Root)',        [43, 55, 59, 62, 65]),
+          invCard(7, '7',    11,   'G7/B (1st Inv)',   [47, 59, 62, 65, 67]),
+          invCard(7, '7',    2,    'G7/D (2nd Inv)',   [50, 62, 65, 67, 71]),
+          invCard(7, '7',    5,    'G7/F (3rd Inv)',   [53, 65, 67, 71, 74])
+        ]
+      },
+      {
+        name: 'Jazz Shells & ii–V–I Voicings',
+        deckType: 'flashcard',
+        keySig: 'auto',
+        cards: [
+          invCard(2,  'm9',   null, 'Dm9 (Shell)',     [50, 60, 64, 65, 69]),
+          invCard(7,  '13',   null, 'G13 (Shell)',     [43, 53, 59, 64, 69]),
+          invCard(0,  'maj9', null, 'CΔ9 (Shell)',     [48, 59, 62, 64, 67]),
+          invCard(7,  'm9',   null, 'Gm9 (Shell)',     [43, 53, 58, 62, 69]),
+          invCard(0,  '13',   null, 'C13 (Shell)',     [48, 58, 64, 69, 74]),
+          invCard(5,  'maj9', null, 'FΔ9 (Shell)',     [41, 52, 57, 60, 67]),
+          invCard(0,  'm9',   null, 'Cm9 (Shell)',     [48, 58, 62, 63, 67]),
+          invCard(5,  '13',   null, 'F13 (Shell)',     [41, 51, 57, 62, 67]),
+          invCard(10, 'maj9', null, 'B♭Δ9 (Shell)',    [46, 57, 60, 62, 65]),
+          invCard(5,  'm9',   null, 'Fm9 (Shell)',     [41, 51, 55, 56, 60]),
+          invCard(10, '13',   null, 'B♭13 (Shell)',    [46, 56, 62, 67, 72]),
+          invCard(3,  'maj9', null, 'E♭Δ9 (Shell)',    [51, 62, 65, 67, 70])
+        ]
+      },
+      {
+        name: 'Common Ballad Slash Chords',
+        deckType: 'flashcard',
+        keySig: 'maj:0',
+        cards: [
+          { rootPc: 0, chordId: 'maj', bassPc: 4,  beats: 4 },
+          { rootPc: 7, chordId: 'maj', bassPc: 11, beats: 4 },
+          { rootPc: 5, chordId: 'maj', bassPc: 7,  beats: 4 },
+          { rootPc: 9, chordId: 'm7',  bassPc: 7,  beats: 4 },
+          { rootPc: 2, chordId: 'maj', bassPc: 6,  beats: 4 },
+          { rootPc: 5, chordId: 'maj', bassPc: 9,  beats: 4 },
+          { rootPc: 0, chordId: 'maj', bassPc: 7,  beats: 4 },
+          { rootPc: 2, chordId: 'm7',  bassPc: 7,  beats: 4 }
+        ]
+      },
+      {
+        name: 'Color & Tension Chords (° ø + sus)',
+        deckType: 'flashcard',
+        keySig: 'auto',
+        cards: [
+          { rootPc: 11, chordId: 'dim7',  bassPc: null, beats: 4 },
+          { rootPc: 11, chordId: 'm7b5',  bassPc: null, beats: 4 },
+          { rootPc: 0,  chordId: 'aug',   bassPc: null, beats: 4 },
+          { rootPc: 0,  chordId: 'sus4',  bassPc: null, beats: 4 },
+          { rootPc: 6,  chordId: 'dim7',  bassPc: null, beats: 4 },
+          { rootPc: 4,  chordId: 'm7b5',  bassPc: null, beats: 4 },
+          { rootPc: 7,  chordId: 'aug',   bassPc: null, beats: 4 },
+          { rootPc: 2,  chordId: '7sus4', bassPc: null, beats: 4 },
+          { rootPc: 1,  chordId: 'dim7',  bassPc: null, beats: 4 },
+          { rootPc: 9,  chordId: 'm7b5',  bassPc: null, beats: 4 }
+        ]
+      }
+    ];
+  }
+
   function defaultDecks() {
     return [
       {
@@ -165,6 +270,8 @@
     rhythmSongVoicing: 'jazz-shell',
     activeTab: 'tab-decks',
     activeFlashcardSource: '',
+    flashcardsShowKeyboard: true,
+    seededStarterFlashcardsV52: false,
     activeDeckIdx: 0,
     reviewPile: [],
     decks: defaultDecks(),
@@ -217,10 +324,32 @@
       return changed;
     },
 
+    seedStarterFlashcardsIfNeeded() {
+      if (this.seededStarterFlashcardsV52) return;
+      const starters = defaultStarterFlashcardDecks();
+      const existingNames = new Set(
+        this.decks
+          .filter(d => d && d.deckType === 'flashcard')
+          .map(d => String(d.name || '').trim().toLowerCase())
+      );
+      starters.forEach(st => {
+        const key = String(st.name || '').trim().toLowerCase();
+        if (!existingNames.has(key)) {
+          this.decks.push(st);
+          existingNames.add(key);
+        }
+      });
+      this.seededStarterFlashcardsV52 = true;
+      this.save();
+    },
+
     load() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
+        if (!raw) {
+          this.seedStarterFlashcardsIfNeeded();
+          return;
+        }
         const parsed = JSON.parse(raw);
         if (typeof parsed.useSymbols === 'boolean') this.useSymbols = parsed.useSymbols;
         if (typeof parsed.soundEnabled === 'boolean') this.soundEnabled = parsed.soundEnabled;
@@ -272,11 +401,18 @@
         if (typeof parsed.activeFlashcardSource === 'string') {
           this.activeFlashcardSource = parsed.activeFlashcardSource;
         }
+        if (typeof parsed.flashcardsShowKeyboard === 'boolean') {
+          this.flashcardsShowKeyboard = parsed.flashcardsShowKeyboard;
+        }
+        if (typeof parsed.seededStarterFlashcardsV52 === 'boolean') {
+          this.seededStarterFlashcardsV52 = parsed.seededStarterFlashcardsV52;
+        }
         if (typeof parsed.activeDeckIdx === 'number' && parsed.activeDeckIdx >= 0 && parsed.activeDeckIdx < this.decks.length) {
           this.activeDeckIdx = parsed.activeDeckIdx;
         } else {
           this.activeDeckIdx = 0;
         }
+        this.seedStarterFlashcardsIfNeeded();
         this.deduplicateState();
       } catch (e) {}
     },
@@ -309,6 +445,8 @@
           rhythmSongVoicing: this.rhythmSongVoicing,
           activeTab: this.activeTab,
           activeFlashcardSource: this.activeFlashcardSource,
+          flashcardsShowKeyboard: this.flashcardsShowKeyboard,
+          seededStarterFlashcardsV52: this.seededStarterFlashcardsV52,
           activeDeckIdx: this.activeDeckIdx,
           reviewPile: this.reviewPile,
           decks: this.decks
@@ -336,7 +474,8 @@
         rhythmToleranceMs: this.rhythmToleranceMs,
         rhythmOffsetMs: this.rhythmOffsetMs,
         rhythmSubClick: Boolean(this.rhythmSubClick),
-        rhythmSongVoicing: this.rhythmSongVoicing || 'jazz-shell'
+        rhythmSongVoicing: this.rhythmSongVoicing || 'jazz-shell',
+        flashcardsShowKeyboard: Boolean(this.flashcardsShowKeyboard)
       };
     },
 
@@ -407,6 +546,12 @@
       }
       if (typeof settings.rhythmOffsetMs === 'number') this.rhythmOffsetMs = Math.max(-200, Math.min(200, Math.round(settings.rhythmOffsetMs)));
       if (typeof settings.rhythmSubClick === 'boolean') this.rhythmSubClick = settings.rhythmSubClick;
+      if (typeof settings.flashcardsShowKeyboard === 'boolean') {
+        this.flashcardsShowKeyboard = settings.flashcardsShowKeyboard;
+        if (global.DeckFlashcardsModule && typeof global.DeckFlashcardsModule.syncKeyboardVisibility === 'function') {
+          global.DeckFlashcardsModule.syncKeyboardVisibility();
+        }
+      }
       if (global.RhythmModule && typeof global.RhythmModule.syncControlsUI === 'function') {
         global.RhythmModule.bpm = this.rhythmBpm;
         global.RhythmModule.toleranceMs = this.rhythmToleranceMs;
@@ -452,7 +597,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 51,
+        backupVersion: 52,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -1117,7 +1262,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 51) : 51;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 52) : 52;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

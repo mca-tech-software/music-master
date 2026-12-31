@@ -221,7 +221,7 @@
         }
       });
 
-      this.btnStrum = this._mkBtn('🎸 Strum', () => this.strumCurrent());
+      this.btnStrum = this._mkBtn('🎸 Strum', () => this.strumCurrent(), true);
       this.btnStrum.classList.add('btn-primary');
 
       this.guitarControls.append(
@@ -272,12 +272,16 @@
       this.container.appendChild(this.wrap);
     }
 
-    _mkBtn(text, fn) {
+    _mkBtn(text, fn, instant) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'btn btn-sm';
       b.textContent = text;
-      b.addEventListener('click', fn);
+      if (instant && typeof global.bindInstantTap === 'function') {
+        global.bindInstantTap(b, fn);
+      } else {
+        b.addEventListener('click', fn);
+      }
       return b;
     }
 
@@ -291,15 +295,15 @@
     strumCurrent() {
       if (this.currentMode === 'exact') {
         const all = Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
-        if (all.length) global.PianoAudio.playNotes(all, { style: 'strum', duration: 1.5 });
+        if (all.length) global.PianoAudio.playNotes(all, { style: 'strum', duration: 1.5, immediate: true });
         return;
       }
       const v = this.voicings[this.voicingIdx];
       if (v && v.midis && v.midis.length) {
-        global.PianoAudio.playNotes(v.midis, { style: 'strum', duration: 1.5 });
+        global.PianoAudio.playNotes(v.midis, { style: 'strum', duration: 1.5, immediate: true });
       } else {
         const all = Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
-        if (all.length) global.PianoAudio.playNotes(all, { style: 'strum', duration: 1.5 });
+        if (all.length) global.PianoAudio.playNotes(all, { style: 'strum', duration: 1.5, immediate: true });
       }
     }
 
@@ -444,8 +448,8 @@
             k.appendChild(lbl);
           }
 
-          k.addEventListener('click', () => {
-            global.PianoAudio.playNotes([m], { duration: 0.7 });
+          global.bindInstantTap(k, () => {
+            global.PianoAudio.playNotes([m], { duration: 0.7, immediate: true });
             if (this.onKeyClick) this.onKeyClick(m);
           });
 
@@ -475,11 +479,10 @@
             k.appendChild(lbl);
           }
 
-          k.addEventListener('click', (e) => {
-            e.stopPropagation();
-            global.PianoAudio.playNotes([m], { duration: 0.7 });
+          global.bindInstantTap(k, () => {
+            global.PianoAudio.playNotes([m], { duration: 0.7, immediate: true });
             if (this.onKeyClick) this.onKeyClick(m);
-          });
+          }, { stopPropagation: true });
 
           this.keysEl.appendChild(k);
         }
@@ -796,8 +799,8 @@
         openHit.style.width = '26px';
         openHit.style.height = '26px';
         openHit.title = `${global.Theory.midiToName(openMidi, this.preferFlat)} (Open${capo > 0 ? ' @ Capo ' + capo : ''})`;
-        openHit.addEventListener('click', () => {
-          global.PianoAudio.playNotes([openMidi], { duration: 0.7 });
+        global.bindInstantTap(openHit, () => {
+          global.PianoAudio.playNotes([openMidi], { duration: 0.7, immediate: true });
           if (this.onKeyClick) this.onKeyClick(openMidi);
         });
 
@@ -824,8 +827,8 @@
           const fHint = (active && active.finger) ? ` · Finger ${active.finger}` : '';
           hit.title = `${global.Theory.midiToName(midi, this.preferFlat)} (String ${6 - sIdx}, Fret ${f}${fHint})`;
 
-          hit.addEventListener('click', () => {
-            global.PianoAudio.playNotes([midi], { duration: 0.7 });
+          global.bindInstantTap(hit, () => {
+            global.PianoAudio.playNotes([midi], { duration: 0.7, immediate: true });
             if (this.onKeyClick) this.onKeyClick(midi);
           });
 
