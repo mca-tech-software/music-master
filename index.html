@@ -8,16 +8,16 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="54">
+  <meta name="app-version" content="55">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=54">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=54">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=54">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=54">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=54">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=54">
-  <link rel="manifest" href="manifest.json?v=54">
-  <link rel="stylesheet" href="styles.css?v=54">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=55">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=55">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=55">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=55">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=55">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=55">
+  <link rel="manifest" href="manifest.json?v=55">
+  <link rel="stylesheet" href="styles.css?v=55">
 </head>
 <body>
   <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" style="display:none;">
@@ -31,7 +31,7 @@
     <div class="header-left">
       <button type="button" class="btn hamburger-btn" id="btn-nav-drawer" aria-label="Open Navigation Menu" aria-controls="nav-drawer" aria-expanded="false" title="Navigation Menu">☰</button>
       <span class="header-section-title" id="header-section-title">1. Songs</span>
-      <span class="version-badge" id="header-version-badge">v54</span>
+      <span class="version-badge" id="header-version-badge">v55</span>
     </div>
     <div class="header-center-legend" title="Chord Symbol Legend">° = Diminished · ø = Half-Dim (m7♭5) · + = Augmented · Δ = Major 7/9</div>
     <div class="header-actions">
@@ -44,7 +44,7 @@
   <div class="nav-drawer-backdrop" id="nav-drawer-backdrop"></div>
   <aside class="nav-drawer" id="nav-drawer" aria-label="Navigation Menu" aria-hidden="true">
     <div class="nav-drawer-header">
-      <div class="brand-title"><img src="icon.svg?v=54" alt="" class="brand-icon"> Music Master <span class="version-badge">v54</span></div>
+      <div class="brand-title"><img src="icon.svg?v=55" alt="" class="brand-icon"> Music Master <span class="version-badge">v55</span></div>
       <button type="button" class="btn btn-sm" id="nav-drawer-close" aria-label="Close Menu">✕</button>
     </div>
     <nav class="nav-drawer-list" role="tablist">
@@ -87,7 +87,7 @@
           </div>
         </div>
 
-        <!-- Any-Key Flashcard Deck Generator Panel (v54) -->
+        <!-- Any-Key Flashcard Deck Generator Panel (v55) -->
         <div id="df-gen-panel" class="filter-section" style="display:none;margin-bottom:10px;border-color:var(--accent);">
           <div class="row-between" style="gap:10px;">
             <div class="row-flex">
@@ -223,14 +223,19 @@
           <span class="small muted" id="nt-mic-level-txt" style="min-width:74px;text-align:right;">Quiet</span>
         </div>
         <div class="feedback-banner" id="nt-feedback" style="text-align:center;margin-bottom:6px;">Blank Grand Staff — tap ▶ Start Trainer, then hit the matching key or guitar fret.</div>
-        <!-- Spoken Note Mode Panel (Voice / iPad Dictation + Quick Note Pad) -->
+        <!-- Device-Aware Input Panel (Note-Name Pad on iPadOS / Continuous Voice on Android & Desktop) -->
         <div id="nt-voice-panel" class="filter-section nt-voice-panel" style="display:none;margin-bottom:8px;border-color:var(--accent);">
-          <div class="row-between" style="gap:8px;margin-bottom:6px;">
-            <span class="badge" id="nt-voice-mode-badge" style="color:var(--accent);">🎤 Voice Mode</span>
-            <span class="small muted" id="nt-voice-heard">Say any note name ("E", "C sharp", "B flat") — no octave needed</span>
-          </div>
-          <div class="row-flex" id="nt-voice-dict-row" style="margin-bottom:8px;">
-            <input type="text" id="nt-voice-input" class="select-input nt-voice-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Tap here → iPad 🎤 mic, say 'E', 'C sharp', 'B flat'..." aria-label="Spoken note dictation input">
+          <div class="row-between" style="gap:8px;margin-bottom:8px;">
+            <div class="row-flex" style="gap:6px;">
+              <span class="badge" id="nt-voice-mode-badge" style="color:var(--accent);">🔤 Note-Name Pad</span>
+              <span class="small muted" id="nt-voice-heard">Tap any note letter (or ♭ / ♯ first) — no octave needed</span>
+            </div>
+            <div class="row-flex" style="gap:4px;" title="Saved per device (iPad vs. phone)">
+              <span class="small muted">Mode:</span>
+              <button type="button" class="btn btn-sm active-pill" data-nt-input-mode="auto">Auto</button>
+              <button type="button" class="btn btn-sm" data-nt-input-mode="notepad">Note Pad</button>
+              <button type="button" class="btn btn-sm" data-nt-input-mode="voice">Voice Mic</button>
+            </div>
           </div>
           <div class="nt-vpad-row">
             <button type="button" class="btn btn-sm" id="nt-vpad-flat" title="Tap before a letter for Flat">♭</button>
@@ -314,10 +319,13 @@
           </div>
           <div class="row-flex">
             <span class="badge nt-score-right">On-Beat: <strong id="rh-stat-onbeat">—</strong></span>
+            <span class="badge rh-hand-badge" id="rh-stat-lh-wrap" style="display:none;">LH: <strong id="rh-stat-lh">—</strong></span>
+            <span class="badge rh-hand-badge" id="rh-stat-rh-wrap" style="display:none;">RH: <strong id="rh-stat-rh">—</strong></span>
             <span class="badge">Tendency: <strong id="rh-stat-drift">—</strong></span>
             <span class="badge">🔥 Streak: <strong id="rh-stat-streak">0 (Best 0)</strong></span>
             <span class="badge nt-score-wrong">Off/Miss: <strong id="rh-stat-missed">0</strong></span>
             <button type="button" class="btn btn-sm" id="rh-reset-stats">↺ Reset</button>
+            <button type="button" class="btn btn-sm" id="rh-top-shelf-toggle" data-collapse-target="rh-controls-shelf" data-collapse-label="Controls" title="Show or hide the Rhythm Coach controls shelf (state saved)">▾ Controls</button>
           </div>
         </div>
 
@@ -398,6 +406,7 @@
               <button type="button" class="btn btn-sm" data-rh-level="beginner" title="±80ms, 72 BPM, Easy Shells + Block Chords, Timing Only">🌱 Beginner</button>
               <button type="button" class="btn btn-sm active-pill" data-rh-level="intermediate" title="±50ms, 76 BPM">🎹 Intermediate</button>
               <button type="button" class="btn btn-sm" data-rh-level="advanced" title="±30ms, 84 BPM">🔥 Advanced</button>
+              <button type="button" class="btn btn-sm" id="rh-hi-toggle" title="Toggle Guided Hand Independence training pack across all 3 levels (auto-enables Two-Hand Split at C4)">👐 Hand Independence</button>
             </div>
           </div>
 
@@ -439,6 +448,11 @@
             <select id="rh-exercise-select" class="select-input"></select>
             <button type="button" class="btn btn-sm active-pill" id="rh-hand-any" title="Play any key on your MIDI keyboard or tap pad">Any Key</button>
             <button type="button" class="btn btn-sm" id="rh-hand-split" title="Left Hand plays keys below C4; Right Hand plays C4 and above">Two-Hand Split (C4)</button>
+            <span class="row-flex" id="rh-hand-solo-wrap" style="display:none;gap:4px;">
+              <button type="button" class="btn btn-sm active-pill" data-rh-solo="both" title="Practice both hands together">👐 Both</button>
+              <button type="button" class="btn btn-sm" data-rh-solo="lh" title="Isolate Left Hand only">👈 LH Only</button>
+              <button type="button" class="btn btn-sm" data-rh-solo="rh" title="Isolate Right Hand only">👉 RH Only</button>
+            </span>
             <button type="button" class="btn btn-sm" id="rh-ex-grade-mode" title="Timing Only accepts any key; Exact Notes grades the written anchor notes (C3 / G4) over MIDI">⏱ Grade: Timing Only</button>
             <button type="button" class="btn btn-sm active-pill" id="rh-ex-staff-labels" title="Show anchor note labels (C3 / G4) on the Grand Staff">Staff Labels: ON</button>
           </div>
@@ -1021,7 +1035,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v54</footer>
+  <footer class="app-footer">Music Master · v55</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -1067,8 +1081,8 @@
       <div class="settings-section" style="margin-bottom:12px;">
         <div class="settings-row">
           <div>
-            <strong>App Updates (v54)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v54</div>
+            <strong>App Updates (v55)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v55</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -1181,21 +1195,21 @@
     </div>
   </div>
 
-  <script src="theme.js?v=54"></script>
-  <script src="theory.js?v=54"></script>
-  <script src="audio.js?v=54"></script>
-  <script src="midi.js?v=54"></script>
-  <script src="guitar.js?v=54"></script>
-  <script src="piano.js?v=54"></script>
-  <script src="deck-flashcards.js?v=54"></script>
-  <script src="notes-trainer.js?v=54"></script>
-  <script src="rhythm.js?v=54"></script>
-  <script src="flashcards.js?v=54"></script>
-  <script src="jazz.js?v=54"></script>
-  <script src="decks.js?v=54"></script>
-  <script src="circle.js?v=54"></script>
-  <script src="harmony.js?v=54"></script>
-  <script src="vocal.js?v=54"></script>
-  <script src="app.js?v=54"></script>
+  <script src="theme.js?v=55"></script>
+  <script src="theory.js?v=55"></script>
+  <script src="audio.js?v=55"></script>
+  <script src="midi.js?v=55"></script>
+  <script src="guitar.js?v=55"></script>
+  <script src="piano.js?v=55"></script>
+  <script src="deck-flashcards.js?v=55"></script>
+  <script src="notes-trainer.js?v=55"></script>
+  <script src="rhythm.js?v=55"></script>
+  <script src="flashcards.js?v=55"></script>
+  <script src="jazz.js?v=55"></script>
+  <script src="decks.js?v=55"></script>
+  <script src="circle.js?v=55"></script>
+  <script src="harmony.js?v=55"></script>
+  <script src="vocal.js?v=55"></script>
+  <script src="app.js?v=55"></script>
 </body>
 </html>

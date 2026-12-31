@@ -159,6 +159,7 @@
     micActive: false,
     speechRec: null,
     speechSupported: false,
+    inputModePref: 'auto', // 'auto' | 'notepad' | 'voice' (saved per device)
     lastVoiceAnswerAt: 0,
     lastVoiceToken: '',
     ntShowKeyboard: true,
@@ -192,6 +193,12 @@
         mode: 'exact',
         onKeyClick: (midi) => this.handlePlayedMidi(midi, 'touch')
       });
+      try {
+        const savedPref = global.localStorage.getItem('music_master_nt_input_mode_device_v1');
+        if (savedPref === 'auto' || savedPref === 'notepad' || savedPref === 'voice') {
+          this.inputModePref = savedPref;
+        }
+      } catch (e) {}
       this.bindControls();
       if (global.MidiInput) {
         global.MidiInput.subscribe((evt) => this.handleMidiEvent(evt));
@@ -399,7 +406,7 @@
         if (kbdBtn) {
           kbdBtn.classList.toggle('active-pill', show);
           if (this.micActive) {
-            kbdBtn.textContent = '🎹 Keyboard: Hidden (Voice)';
+            kbdBtn.textContent = this._resolveInputMode() === 'voice' ? '🎹 Keyboard: Hidden (Voice)' : '🎹 Keyboard: Hidden (Pad)';
           } else if (!show && midiConn && autoHide && this._midiKbdOverride === null) {
             kbdBtn.textContent = '🎹 Keyboard: Auto-Hidden';
           } else {
@@ -428,42 +435,21 @@
         });
       }
 
-      // Voice Dictation Input (iPadOS Chrome / MIDIWeb Browser fallback)
-      const dictInput = document.getElementById('nt-voice-input');
-      if (dictInput) {
-        let dictTimer = null;
-        dictInput.addEventListener('input', () => {
-          clearTimeout(dictTimer);
-          const raw = dictInput.value || '';
-          if (!raw.trim()) return;
-          const hasAccWord = /(sharp|flat|natural|#|♯|♭)/i.test(raw);
-          const delay = hasAccWord ? 90 : 380;
-          dictTimer = setTimeout(() => {
-            const txt = (dictInput.value || '').trim();
-            if (!txt) return;
-            const parsed = this._parseSpokenNotes(txt);
-            if (parsed.length) {
-              dictInput.value = '';
-              parsed.forEach(item => this.submitSpokenNote(item.pc, item.label));
-            }
-          }, delay);
-        });
-        dictInput.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            clearTimeout(dictTimer);
-            const txt = (dictInput.value || '').trim();
-            if (!txt) return;
-            const parsed = this._parseSpokenNotes(txt);
-            dictInput.value = '';
-            if (parsed.length) {
-              parsed.forEach(item => this.submitSpokenNote(item.pc, item.label));
-            } else {
-              this._setVoiceHeard(`Heard "${txt}" — say a note like "E", "C sharp", or "B flat"`);
-            }
+      // Per-device Input Mode Selector (Auto / Note Pad / Voice Mic)
+      document.querySelectorAll('[data-nt-input-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-nt-input-mode');
+          if (mode !== 'auto' && mode !== 'notepad' && mode !== 'voice') return;
+          this.inputModePref = mode;
+          try { global.localStorage.setItem('music_master_nt_input_mode_device_v1', mode); } catch (e) {}
+          this._syncInputModeUI();
+          if (this.micActive) {
+            this.stopMic();
+            this.startMic();
           }
         });
-      }
+      });
+      this._syncInputModeUI();
 
       // Optional Quick Note-Name Pad (for silent practice or quick taps when keyboard is hidden)
       let pendingAcc = 0;
@@ -1224,21 +1210,60 @@
       }
     },
 
-    // Spoken Note Recognition Mode (Live Web Speech API + Automatic iPadOS Chrome / MIDIWeb Browser Dictation Fallback)
-    startMic() {
+    _isIPadOrMidiWeb() {
+      const ua = (global.navigator && global.navigator.userAgent) ? global.navigator.userAgent : '';
+      const isIOS = /iPad|iPhone|iPod/i.test(ua);
+      const isIPadOSDesktopUA = /Macintosh/i.test(ua) && global.navigator && global.navigator.maxTouchPoints > 1;
+      const isMidiWeb = /MIDIWeb/i.test(ua);
+      return isIOS || isIPadOSDesktopUA || isMidiWeb;
+    },
+
+    _hasNativeSpeechAPI() {
+      return Boolean(global.SpeechRecognition || global.webkitSpeechRecognition) && !this._isIPadOrMidiWeb();
+    },
+
+    _resolveInputMode() {
+      if (this.inputModePref === 'notepad') return 'notepad';
+      if (this.inputModePref === 'voice') return 'voice';
+      return this._hasNativeSpeechAPI() ? 'voice' : 'notepad';
+    },
+
+    _syncInputModeUI() {
+      const resolved = this._resolveInputMode();
+      document.querySelectorAll('[data-nt-input-mode]').forEach(btn => {
+        btn.classList.toggle('active-pill', btn.getAttribute('data-nt-input-mode') === this.inputModePref);
+      });
       const btn = document.getElementById('nt-mic-btn');
+      if (btn) {
+        if (this.micActive) {
+          btn.textContent = resolved === 'voice' ? '🎤 Voice Mode: ON' : '🔤 Note Pad: ON';
+          btn.classList.add('btn-danger');
+        } else {
+          btn.textContent = resolved === 'voice' ? '🎤 Voice Mode: OFF' : '🔤 Note Pad: OFF';
+          btn.classList.remove('btn-danger');
+        }
+      }
+    },
+
+    // Device-Aware Input Mode (Continuous Web Speech on Android/Desktop, clean Note-Name Pad on iPadOS / MIDIWeb)
+    startMic() {
       const panel = document.getElementById('nt-voice-panel');
       const statusBadge = document.getElementById('nt-voice-mode-badge');
-      const dictRow = document.getElementById('nt-voice-dict-row');
+      const resolved = this._resolveInputMode();
 
       this.micActive = true;
-      if (btn) {
-        btn.textContent = '🎤 Voice Mode: ON';
-        btn.classList.add('btn-danger');
-      }
+      this._syncInputModeUI();
       if (panel) panel.style.display = 'block';
       if (typeof this.syncKeyboardVisibility === 'function') this.syncKeyboardVisibility();
       if (!this.running) this.start();
+
+      if (resolved === 'notepad') {
+        this.speechSupported = false;
+        if (statusBadge) statusBadge.textContent = '🔤 Note-Name Pad';
+        this._setVoiceHeard('Tap any letter (or ♭ / ♯ first) — keyboard stays hidden.');
+        this.setFeedback('Note-Name Pad active — tap C–B (or ♭/♯ before a letter) with no octave needed.', 'ok');
+        return;
+      }
 
       const SpeechRec = global.SpeechRecognition || global.webkitSpeechRecognition;
       if (SpeechRec) {
@@ -1256,7 +1281,7 @@
               global.PianoAudio.setMicActive(true, 'notes-trainer');
             }
             if (statusBadge) statusBadge.textContent = '🎤 Live Voice Active';
-            this._setVoiceHeard('Listening… say "E", "C sharp", "B flat", etc.');
+            this._setVoiceHeard('Listening continuously… say "E", "C sharp", "B flat", etc.');
             this.setFeedback('Voice Mode active — say the note name on the staff (no octave needed).', 'ok');
           };
 
@@ -1288,11 +1313,10 @@
 
           rec.onerror = (ev) => {
             const code = ev && ev.error ? ev.error : 'unavailable';
-            if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+            if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture' || code === 'network') {
               this.speechSupported = false;
-              if (statusBadge) statusBadge.textContent = '🎤 iPad Dictation / Quick Pad';
-              if (dictRow) dictRow.style.display = 'flex';
-              this._setVoiceHeard('Browser live speech blocked — tap the Dictation box + iPad 🎤 mic, or use the quick note buttons.');
+              if (statusBadge) statusBadge.textContent = '🔤 Note-Name Pad (Voice Unavailable)';
+              this._setVoiceHeard('Continuous speech unavailable in this browser — use the Note-Name Pad below.');
             }
           };
 
@@ -1304,22 +1328,17 @@
 
           this.speechRec = rec;
           rec.start();
-          if (dictRow) dictRow.style.display = 'flex';
           return;
         } catch (e) {
           this.speechSupported = false;
         }
       }
 
+      // Clean fallback to Note-Name Pad if browser lacks SpeechRecognition
       this.speechSupported = false;
-      if (statusBadge) statusBadge.textContent = '🎤 iPad Dictation / Quick Pad';
-      if (dictRow) dictRow.style.display = 'flex';
-      this._setVoiceHeard('Tap the Dictation box below, tap your iPad 🎤 mic, and say "E", "C sharp", or "B flat".');
-      this.setFeedback('Voice Mode active — keyboard hidden. Use iPad 🎤 Dictation or the note buttons below.', 'ok');
-      const dictInput = document.getElementById('nt-voice-input');
-      if (dictInput) {
-        try { dictInput.focus(); } catch (e) {}
-      }
+      if (statusBadge) statusBadge.textContent = '🔤 Note-Name Pad';
+      this._setVoiceHeard('Continuous voice not supported on this browser — use the Note-Name Pad below.');
+      this.setFeedback('Note-Name Pad active — tap C–B (or ♭/♯ before a letter) with no octave needed.', 'ok');
     },
 
     stopMic() {
@@ -1333,15 +1352,9 @@
         this.speechRec = null;
       }
 
-      const btn = document.getElementById('nt-mic-btn');
-      if (btn) {
-        btn.textContent = '🎤 Voice Mode: OFF';
-        btn.classList.remove('btn-danger');
-      }
+      this._syncInputModeUI();
       const panel = document.getElementById('nt-voice-panel');
       if (panel) panel.style.display = 'none';
-      const dictInput = document.getElementById('nt-voice-input');
-      if (dictInput) dictInput.value = '';
       if (typeof this.syncKeyboardVisibility === 'function') this.syncKeyboardVisibility();
     },
 

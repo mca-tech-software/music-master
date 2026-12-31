@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v54';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v55';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -607,7 +607,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 54,
+        backupVersion: 55,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -1272,22 +1272,44 @@
     // Final sync so Flashcards badge always matches the loaded active deck
     try { global.syncAllBuilderDeckPickers(); } catch (e) {}
 
-    // Generic Collapsible Control Shelves across all tabs (v51)
+    // Generic Collapsible Control Shelves across all tabs (v55: multi-button sync + saved Rhythm Coach shelf state)
+    const syncCollapseTarget = (targetId) => {
+      const panel = document.getElementById(targetId);
+      if (!panel) return;
+      const isCollapsed = panel.classList.contains('shelf-collapsed');
+      document.querySelectorAll(`[data-collapse-target="${targetId}"]`).forEach(b => {
+        const baseLabel = b.getAttribute('data-collapse-label') || b.textContent.replace(/^[▾▸]\s*/, '');
+        b.setAttribute('data-collapse-label', baseLabel);
+        b.textContent = `${isCollapsed ? '▸' : '▾'} ${baseLabel}`;
+        b.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      });
+    };
+    try {
+      const rhShelf = document.getElementById('rh-controls-shelf');
+      if (rhShelf && global.localStorage.getItem('music_master_rh_shelf_collapsed_v1') === '1') {
+        rhShelf.classList.add('shelf-collapsed');
+      }
+    } catch (e) {}
+    const seenCollapseTargets = new Set();
     document.querySelectorAll('[data-collapse-target]').forEach(btn => {
       const targetId = btn.getAttribute('data-collapse-target');
       const panel = document.getElementById(targetId);
       if (!panel) return;
-      const syncBtn = () => {
-        const isCollapsed = panel.classList.contains('shelf-collapsed');
-        const baseLabel = btn.getAttribute('data-collapse-label') || btn.textContent.replace(/^[▾▸]\s*/, '');
-        btn.setAttribute('data-collapse-label', baseLabel);
-        btn.textContent = `${isCollapsed ? '▸' : '▾'} ${baseLabel}`;
-        btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
-      };
-      syncBtn();
+      if (!seenCollapseTargets.has(targetId)) {
+        seenCollapseTargets.add(targetId);
+        syncCollapseTarget(targetId);
+      }
       btn.addEventListener('click', () => {
         panel.classList.toggle('shelf-collapsed');
-        syncBtn();
+        syncCollapseTarget(targetId);
+        if (targetId === 'rh-controls-shelf') {
+          try {
+            global.localStorage.setItem(
+              'music_master_rh_shelf_collapsed_v1',
+              panel.classList.contains('shelf-collapsed') ? '1' : '0'
+            );
+          } catch (e) {}
+        }
       });
     });
     if (AppState.activeTab && AppState.activeTab !== 'tab-decks') {
@@ -1296,7 +1318,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 54) : 54;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 55) : 55;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

@@ -285,6 +285,186 @@
       any: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
       lh:  [0, 2, 4, 6, 8, 10],
       rh:  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    },
+    {
+      id: 'hi-beg-hold-move',
+      pack: 'Hand Independence',
+      level: 'beginner',
+      handIndep: true,
+      name: '🌱 Hold & Move (LH Whole · RH Quarters)',
+      desc: 'Beginner Hand Independence: Left Hand holds beat 1 while Right Hand plays steady quarter notes.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1, 2, 3, 4, 5, 6, 7],
+      lh:  [0, 4],
+      rh:  [0, 1, 2, 3, 4, 5, 6, 7]
+    },
+    {
+      id: 'hi-beg-hold-move-swap',
+      pack: 'Hand Independence',
+      level: 'beginner',
+      handIndep: true,
+      name: '🌱 Hold & Move Swap (LH Quarters · RH Whole)',
+      desc: 'Beginner Hand Independence (Swapped): Right Hand holds beat 1 while Left Hand plays steady quarter notes.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1, 2, 3, 4, 5, 6, 7],
+      lh:  [0, 1, 2, 3, 4, 5, 6, 7],
+      rh:  [0, 4]
+    },
+    {
+      id: 'hi-beg-2v1',
+      pack: 'Hand Independence',
+      level: 'beginner',
+      handIndep: true,
+      name: '🌱 2-Against-1 (LH Halves · RH Quarters)',
+      desc: 'Beginner Hand Independence: Left Hand plays half notes (1 & 3) while Right Hand plays steady quarters (1–2–3–4).',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1, 2, 3, 4, 5, 6, 7],
+      lh:  [0, 2, 4, 6],
+      rh:  [0, 1, 2, 3, 4, 5, 6, 7]
+    },
+    {
+      id: 'hi-beg-2v1-swap',
+      pack: 'Hand Independence',
+      level: 'beginner',
+      handIndep: true,
+      name: '🌱 2-Against-1 Swap (LH Quarters · RH Halves)',
+      desc: 'Beginner Hand Independence (Swapped): Left Hand plays steady quarters while Right Hand plays half notes on 1 & 3.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1, 2, 3, 4, 5, 6, 7],
+      lh:  [0, 1, 2, 3, 4, 5, 6, 7],
+      rh:  [0, 2, 4, 6]
+    },
+    {
+      id: 'hi-beg-alternating',
+      pack: 'Hand Independence',
+      level: 'beginner',
+      handIndep: true,
+      name: '🌱 Alternating Hands (LH 1&3 · RH 2&4)',
+      desc: 'Beginner Hand Independence: Left Hand plays beats 1 & 3 while Right Hand answers cleanly on beats 2 & 4.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1, 2, 3, 4, 5, 6, 7],
+      lh:  [0, 2, 4, 6],
+      rh:  [1, 3, 5, 7]
+    },
+    {
+      id: 'hi-int-steady-sync',
+      pack: 'Hand Independence',
+      level: 'intermediate',
+      handIndep: true,
+      name: '🎹 Steady Bass + Syncopated RH (Straight)',
+      desc: 'Intermediate Hand Independence: Left Hand locks steady quarter notes while Right Hand plays offbeat 8th-note syncopations.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 0.5, 1, 2, 3, 3.5, 4, 4.5, 5, 6, 7, 7.5],
+      lh:  [0, 1, 2, 3, 4, 5, 6, 7],
+      rh:  [0.5, 2, 3.5, 4.5, 6, 7.5]
+    },
+    {
+      id: 'hi-int-half-swing',
+      pack: 'Hand Independence',
+      level: 'intermediate',
+      handIndep: true,
+      name: '🎹 Half-Note Bass + Swing 8ths (Swing)',
+      desc: 'Intermediate Hand Independence: Left Hand plays calm half notes on 1 & 3 against swung Right Hand jazz comping.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'swing',
+      gapBars: [],
+      any: [0, 1.5, 2, 2.5, 4, 5.5, 6, 6.5],
+      lh:  [0, 2, 4, 6],
+      rh:  [0, 1.5, 2.5, 4, 5.5, 6.5]
+    },
+    {
+      id: 'hi-int-role-swap',
+      pack: 'Hand Independence',
+      level: 'intermediate',
+      handIndep: true,
+      name: '🎹 Role Swap (Syncopated LH · Steady RH)',
+      desc: 'Intermediate Hand Independence: Flip the roles — Left Hand plays syncopated bass while Right Hand keeps a steady quarter pulse.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1, 1.5, 2, 3, 4, 5, 5.5, 6, 7],
+      lh:  [0, 1.5, 3, 4, 5.5, 7],
+      rh:  [0, 1, 2, 3, 4, 5, 6, 7]
+    },
+    {
+      id: 'hi-adv-2v3',
+      pack: 'Hand Independence',
+      level: 'advanced',
+      handIndep: true,
+      name: '🔥 2-Against-3 Polyrhythm (LH Halves · RH Triplets)',
+      desc: 'Advanced Hand Independence: Left Hand plays 2 even half notes per bar while Right Hand plays 3 even half-note triplets.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1.333, 2, 2.667, 4, 5.333, 6, 6.667],
+      lh:  [0, 2, 4, 6],
+      rh:  [0, 1.333, 2.667, 4, 5.333, 6.667]
+    },
+    {
+      id: 'hi-adv-2v3-swap',
+      pack: 'Hand Independence',
+      level: 'advanced',
+      handIndep: true,
+      name: '🔥 2-Against-3 Swap (LH Triplets · RH Halves)',
+      desc: 'Advanced Hand Independence (Swapped): Left Hand plays 3 even triplets per bar against Right Hand half notes on 1 & 3.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1.333, 2, 2.667, 4, 5.333, 6, 6.667],
+      lh:  [0, 1.333, 2.667, 4, 5.333, 6.667],
+      rh:  [0, 2, 4, 6]
+    },
+    {
+      id: 'hi-adv-walking-jazz',
+      pack: 'Hand Independence',
+      level: 'advanced',
+      handIndep: true,
+      name: '🔥 Walking Bass + Jazz Comping (Swing)',
+      desc: 'Advanced Hand Independence: Left Hand walks steady quarter notes while Right Hand plays Charleston & & of 4 anticipations.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'swing',
+      gapBars: [],
+      any: [0, 1, 1.5, 2, 3, 3.5, 4, 5, 5.5, 6, 7, 7.5],
+      lh:  [0, 1, 2, 3, 4, 5, 6, 7],
+      rh:  [0, 1.5, 3.5, 5.5, 7.5]
+    },
+    {
+      id: 'hi-adv-bossa-split',
+      pack: 'Hand Independence',
+      level: 'advanced',
+      handIndep: true,
+      name: '🔥 Bossa Split (LH Ostinato · RH Clave)',
+      desc: 'Advanced Hand Independence: Straight 8th-note Brazilian split — LH dotted-quarter/8th bass ostinato vs. RH syncopated comping.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1.5, 2, 3, 3.5, 4, 4.5, 5.5, 6, 7.5],
+      lh:  [0, 1.5, 2, 3.5, 4, 5.5, 6, 7.5],
+      rh:  [0, 1.5, 3, 4.5, 6, 7.5]
     }
   ];
 
@@ -359,7 +539,9 @@
 
     // Guided Exercise settings (Grand Staff anchors: LH = C3 [48], RH/Any = G4 [67])
     exerciseId: 'jazz-charleston',
-    handMode: 'any',          // 'any' | 'split'
+    handMode: 'any',
+    handIndepOnly: false,
+    handSolo: 'both', // 'both' | 'lh' | 'rh'          // 'any' | 'split'
     exerciseGradeNotes: false, // false = Timing Only, true = Exact Notes (C3 / G4)
 
     // Song Play-Along settings (connected to 1. Songs)
@@ -408,7 +590,11 @@
       missed: 0,
       streak: 0,
       bestStreak: 0,
-      deltas: []
+      deltas: [],
+      lhOnBeat: 0,
+      lhTotal: 0,
+      rhOnBeat: 0,
+      rhTotal: 0
     },
 
     init() {
@@ -485,11 +671,15 @@
       const sel = document.getElementById('rh-exercise-select');
       if (!sel) return;
       sel.innerHTML = '';
-      const packs = ['Beginner', 'Foundations', 'Smooth Jazz', 'Internal Clock'];
+      const packs = this.handIndepOnly
+        ? ['Hand Independence']
+        : ['Beginner', 'Foundations', 'Smooth Jazz', 'Internal Clock', 'Hand Independence'];
       packs.forEach(pack => {
+        const list = EXERCISES.filter(e => e.pack === pack);
+        if (!list.length) return;
         const grp = document.createElement('optgroup');
-        grp.label = pack;
-        EXERCISES.filter(e => e.pack === pack).forEach(ex => {
+        grp.label = pack === 'Hand Independence' ? '👐 Hand Independence (All Levels)' : pack;
+        list.forEach(ex => {
           const opt = document.createElement('option');
           opt.value = ex.id;
           opt.textContent = ex.name;
@@ -497,7 +687,46 @@
         });
         sel.appendChild(grp);
       });
-      sel.value = this.exerciseId;
+      if (Array.from(sel.options).some(o => o.value === this.exerciseId)) {
+        sel.value = this.exerciseId;
+      } else if (sel.options.length) {
+        this.exerciseId = sel.options[0].value;
+        sel.value = this.exerciseId;
+      }
+    },
+
+    _getFirstHandIndepForLevel(lvl) {
+      const match = EXERCISES.find(e => e.handIndep && e.level === lvl);
+      return match ? match.id : 'hi-beg-hold-move';
+    },
+
+    toggleHandIndependenceMode(forceState) {
+      const next = (typeof forceState === 'boolean') ? forceState : !this.handIndepOnly;
+      this.handIndepOnly = next;
+      if (next) {
+        this.mode = 'exercise';
+        this.handMode = 'split';
+        const curEx = this.getActiveExercise();
+        if (!curEx || !curEx.handIndep) {
+          this.exerciseId = this._getFirstHandIndepForLevel(this.level);
+        }
+      }
+      this.populateExercises();
+      this.buildExerciseTargets();
+      this.syncControlsUI();
+      this.renderBeatDots(-1);
+      this.renderVisualStrip(0);
+      this.updateStatsUI();
+      if (this.running) {
+        this.paused = false;
+        this._restartClockFromBar(0, true);
+      }
+      this.setBanner(
+        next
+          ? '👐 Guided Hand Independence ON — Two-Hand Split (C4) active. Use Both / LH Only / RH Only to isolate a hand.'
+          : 'Guided Hand Independence filter OFF — all Rhythm Coach exercise packs available.',
+        'ok'
+      );
     },
 
     // Syncs Song Play-Along deck picker & loop card dropdowns with AppState.decks
@@ -771,13 +1000,38 @@
         this.renderVisualStrip(0);
       });
 
+      // Guided Hand Independence Quick Toggle
+      const hiToggleBtn = document.getElementById('rh-hi-toggle');
+      if (hiToggleBtn) {
+        hiToggleBtn.addEventListener('click', () => this.toggleHandIndependenceMode());
+      }
+
+      // Hand-Solo Isolator (Both / LH Only / RH Only)
+      document.querySelectorAll('[data-rh-solo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-rh-solo');
+          if (val !== 'both' && val !== 'lh' && val !== 'rh') return;
+          this.handSolo = val;
+          this.buildExerciseTargets();
+          this.syncControlsUI();
+          this.renderVisualStrip(0);
+          const lbl = val === 'lh' ? '👈 Left Hand Only' : (val === 'rh' ? '👉 Right Hand Only' : '👐 Both Hands');
+          this.setBanner(`Hand Isolator set to ${lbl}.`, 'ok');
+        });
+      });
+
       // Exercise Controls
       document.getElementById('rh-exercise-select').addEventListener('change', (e) => {
         this.exerciseId = e.target.value;
+        const chosen = this.getActiveExercise();
+        if (chosen && chosen.handIndep && this.handMode !== 'split') {
+          this.handMode = 'split';
+        }
         this.syncControlsUI();
         this.buildExerciseTargets();
         this.renderBeatDots(-1);
         this.renderVisualStrip(0);
+        this.updateStatsUI();
         if (this.running) {
           this.paused = false;
           this._restartClockFromBar(0, true);
@@ -953,7 +1207,7 @@
       if (offAuto) {
         offAuto.addEventListener('click', () => {
           if (!this.stats.deltas || !this.stats.deltas.length) {
-            this.setFeedback('Play at least 4–8 beats first so Tendency has an average to calibrate from.', 'warn');
+            this.setBanner('Play at least 4–8 beats first so Tendency has an average to calibrate from.', 'warn');
             return;
           }
           const avg = Math.round(this.stats.deltas.reduce((a, b) => a + b, 0) / this.stats.deltas.length);
@@ -962,7 +1216,7 @@
           setOffset(nextOff);
           this.updateStatsUI();
           const sign = nextOff > 0 ? '+' : '';
-          this.setFeedback(`⚡ Auto-Calibrated Audio Offset to ${sign}${nextOff}ms (applied ${avg >= 0 ? '+' : ''}${avg}ms tendency).`, 'ok');
+          this.setBanner(`⚡ Auto-Calibrated Audio Offset to ${sign}${nextOff}ms (applied ${avg >= 0 ? '+' : ''}${avg}ms tendency).`, 'ok');
         });
       }
 
@@ -1056,30 +1310,48 @@
     applyLevel(lvl) {
       const next = (lvl === 'beginner' || lvl === 'advanced') ? lvl : 'intermediate';
       this.level = next;
+      const activeEx = this.getActiveExercise();
+      const inHandIndep = this.handIndepOnly || (this.mode === 'exercise' && activeEx && activeEx.handIndep);
       if (next === 'beginner') {
         this.toleranceMs = 80;
         this.bpm = 72;
-        this.handMode = 'any';
+        this.handMode = inHandIndep ? 'split' : 'any';
         this.exerciseGradeNotes = false;
         this.songGradeChords = false;
         this.songVoicingMode = 'easy-shell';
         this.songPattern = 'block';
-        const begIds = ['beg-whole', 'beg-half', 'found-quarters', 'beg-quarter-rest'];
-        if (!begIds.includes(this.exerciseId)) {
-          this.exerciseId = 'beg-whole';
-          const exSel = document.getElementById('rh-exercise-select');
-          if (exSel) exSel.value = this.exerciseId;
+        if (inHandIndep) {
+          this.exerciseId = this._getFirstHandIndepForLevel('beginner');
+        } else {
+          const begIds = ['beg-whole', 'beg-half', 'found-quarters', 'beg-quarter-rest'];
+          if (!begIds.includes(this.exerciseId)) {
+            this.exerciseId = 'beg-whole';
+          }
         }
+        const exSel = document.getElementById('rh-exercise-select');
+        if (exSel) exSel.value = this.exerciseId;
         const patSel = document.getElementById('rh-song-pattern');
         if (patSel) patSel.value = 'block';
       } else if (next === 'intermediate') {
         this.toleranceMs = 50;
         this.bpm = 76;
         this.songVoicingMode = 'jazz-shell';
+        if (inHandIndep) {
+          this.handMode = 'split';
+          this.exerciseId = this._getFirstHandIndepForLevel('intermediate');
+          const exSel = document.getElementById('rh-exercise-select');
+          if (exSel) exSel.value = this.exerciseId;
+        }
       } else if (next === 'advanced') {
         this.toleranceMs = 30;
         this.bpm = 84;
         this.songVoicingMode = 'jazz-shell';
+        if (inHandIndep) {
+          this.handMode = 'split';
+          this.exerciseId = this._getFirstHandIndepForLevel('advanced');
+          const exSel = document.getElementById('rh-exercise-select');
+          if (exSel) exSel.value = this.exerciseId;
+        }
       }
       if (global.AppState) {
         global.AppState.rhythmLevel = this.level;
@@ -1092,9 +1364,9 @@
       if (this.mode === 'song') this.buildSongTimeline();
       this.syncControlsUI();
       this.renderGauge();
-      this.renderStrip(0);
+      this.renderVisualStrip(0);
       const label = next === 'beginner' ? '🌱 Beginner (±80ms · 72 BPM)' : (next === 'advanced' ? '🔥 Advanced (±30ms · 84 BPM)' : '🎹 Intermediate (±50ms · 76 BPM)');
-      this.setFeedback(`Level set to ${label}.`, 'ok');
+      this.setBanner(`Level set to ${label}.`, 'ok');
     },
 
     _shouldShowTapPads() {
@@ -1147,18 +1419,22 @@
           });
         }
         if (this.handMode === 'split') {
-          ex.lh.forEach(lb => schedule(offsetMs + applyFeel(lb, ex.feel) * beatMs, () => global.PianoAudio.playNotes([48], { duration: 0.35 })));
-          ex.rh.forEach(lb => schedule(offsetMs + applyFeel(lb, ex.feel) * beatMs, () => global.PianoAudio.playNotes([67], { duration: 0.32 })));
+          if (this.handSolo !== 'rh') {
+            ex.lh.forEach(lb => schedule(offsetMs + applyFeel(lb, ex.feel) * beatMs, () => global.PianoAudio.playNotes([48], { duration: 0.35 })));
+          }
+          if (this.handSolo !== 'lh') {
+            ex.rh.forEach(lb => schedule(offsetMs + applyFeel(lb, ex.feel) * beatMs, () => global.PianoAudio.playNotes([67], { duration: 0.32 })));
+          }
         } else {
           ex.any.forEach(lb => schedule(offsetMs + applyFeel(lb, ex.feel) * beatMs, () => global.PianoAudio.playNotes([67], { duration: 0.35 })));
         }
         schedule(offsetMs + totalBeats * beatMs + 180, () => { this.stopDemo(); this.renderBeatDots(-1); });
-        this.setFeedback(`🔊 Playing demo of "${ex.name}" at ${this.bpm} BPM...`, '');
+        this.setBanner(`🔊 Playing demo of "${ex.name}" at ${this.bpm} BPM...`, '');
       } else if (this.mode === 'song') {
         const barsToPlay = Math.min(2, this.songBars.length || 0);
         if (!barsToPlay) {
           this.stopDemo();
-          this.setFeedback('Add chords to a song first to hear a Song Play-Along demo.', 'warn');
+          this.setBanner('Add chords to a song first to hear a Song Play-Along demo.', 'warn');
           return;
         }
         const totalBeats = barsToPlay * bpb;
@@ -1178,7 +1454,7 @@
           });
         }
         schedule(totalBeats * beatMs + 220, () => { this.stopDemo(); this.renderBeatDots(-1); });
-        this.setFeedback(`🔊 Playing 2-bar Song Play-Along demo at ${this.bpm} BPM...`, '');
+        this.setBanner(`🔊 Playing 2-bar Song Play-Along demo at ${this.bpm} BPM...`, '');
       } else {
         const totalBeats = bpb * 2;
         const offsets = getGridOffsets(this.subdiv, this.feel);
@@ -1193,7 +1469,7 @@
           });
         }
         schedule(totalBeats * beatMs + 150, () => { this.stopDemo(); this.renderBeatDots(-1); });
-        this.setFeedback(`🔊 Playing 2-bar ${this.subdiv} groove demo at ${this.bpm} BPM...`, '');
+        this.setBanner(`🔊 Playing 2-bar ${this.subdiv} groove demo at ${this.bpm} BPM...`, '');
       }
     },
 
@@ -1254,6 +1530,27 @@
         subBtn.classList.toggle('active-pill', this.subClickSound);
         subBtn.textContent = this.subClickSound ? '🔔 & Tick: ON' : '🔔 & Tick: OFF';
       }
+
+      // Guided Hand Independence Quick Toggle & Hand-Solo Isolator
+      const hiBtn = document.getElementById('rh-hi-toggle');
+      if (hiBtn) {
+        hiBtn.classList.toggle('active-pill', this.handIndepOnly);
+        hiBtn.textContent = this.handIndepOnly ? '👐 Hand Independence: ON' : '👐 Hand Independence';
+      }
+      const soloWrap = document.getElementById('rh-hand-solo-wrap');
+      if (soloWrap) {
+        soloWrap.style.display = (isEx && this.handMode === 'split') ? 'inline-flex' : 'none';
+      }
+      document.querySelectorAll('[data-rh-solo]').forEach(btn => {
+        btn.classList.toggle('active-pill', btn.getAttribute('data-rh-solo') === this.handSolo);
+      });
+
+      // Per-Hand Accuracy Badges visibility
+      const showHandBadges = (isEx && this.handMode === 'split') || isSong;
+      const lhBadge = document.getElementById('rh-stat-lh-wrap');
+      const rhBadge = document.getElementById('rh-stat-rh-wrap');
+      if (lhBadge) lhBadge.style.display = showHandBadges ? 'inline-flex' : 'none';
+      if (rhBadge) rhBadge.style.display = showHandBadges ? 'inline-flex' : 'none';
 
       // Exercise Hand Mode & Description
       document.getElementById('rh-hand-any').classList.toggle('active-pill', this.handMode === 'any');
@@ -1351,12 +1648,16 @@
       const targets = [];
       let idSeq = 1;
       if (this.handMode === 'split') {
-        ex.lh.forEach(lb => {
-          targets.push({ id: idSeq++, hand: 'lh', logicalBeat: lb, actualBeat: applyFeel(lb, ex.feel), status: 'pending', deltaMs: null });
-        });
-        ex.rh.forEach(lb => {
-          targets.push({ id: idSeq++, hand: 'rh', logicalBeat: lb, actualBeat: applyFeel(lb, ex.feel), status: 'pending', deltaMs: null });
-        });
+        if (this.handSolo !== 'rh') {
+          ex.lh.forEach(lb => {
+            targets.push({ id: idSeq++, hand: 'lh', logicalBeat: lb, actualBeat: applyFeel(lb, ex.feel), status: 'pending', deltaMs: null });
+          });
+        }
+        if (this.handSolo !== 'lh') {
+          ex.rh.forEach(lb => {
+            targets.push({ id: idSeq++, hand: 'rh', logicalBeat: lb, actualBeat: applyFeel(lb, ex.feel), status: 'pending', deltaMs: null });
+          });
+        }
       } else {
         ex.any.forEach(lb => {
           targets.push({ id: idSeq++, hand: 'any', logicalBeat: lb, actualBeat: applyFeel(lb, ex.feel), status: 'pending', deltaMs: null });
@@ -1495,7 +1796,7 @@
     },
 
     resetStats() {
-      this.stats = { onBeat: 0, earlyLate: 0, offBeat: 0, missed: 0, streak: 0, bestStreak: 0, deltas: [] };
+      this.stats = { onBeat: 0, earlyLate: 0, offBeat: 0, missed: 0, streak: 0, bestStreak: 0, deltas: [], lhOnBeat: 0, lhTotal: 0, rhOnBeat: 0, rhTotal: 0 };
       this.freeHistory = [];
       this.lastDeltaMs = null;
       this.lastGrade = null;
@@ -1647,6 +1948,7 @@
           t.status = 'miss';
           this.stats.missed++;
           this.stats.streak = 0;
+          this._recordHandStat(t.hand, false);
           changed = true;
         }
       });
@@ -1745,6 +2047,7 @@
       if (timingOk && chordOk) {
         t.status = 'ok';
         this.stats.onBeat++;
+        this._recordHandStat(t.hand, true);
         this.stats.streak++;
         if (this.stats.streak > this.stats.bestStreak) this.stats.bestStreak = this.stats.streak;
         this.lastGrade = 'ok';
@@ -1752,6 +2055,7 @@
       } else {
         t.status = 'warn';
         this.stats.earlyLate++;
+        this._recordHandStat(t.hand, false);
         this.stats.streak = 0;
         this.lastGrade = 'warn';
         if (timingOk && !chordOk) {
@@ -1775,6 +2079,10 @@
 
       const isSplit = (this.mode === 'exercise' && this.handMode === 'split') || this.mode === 'song';
       const chan = isSplit ? hand : 'any';
+      if (this.mode === 'exercise' && this.handMode === 'split') {
+        if (this.handSolo === 'lh' && chan === 'rh') return;
+        if (this.handSolo === 'rh' && chan === 'lh') return;
+      }
 
       // In Song Play-Along + MIDI + Timing+Chords, if a target on this hand is inside its 90ms chord-completion grace window,
       // re-evaluate immediately as the remaining fingers of the chord land!
@@ -1912,6 +2220,7 @@
           if (timingOk && noteOk) {
             bestTarget.status = 'ok';
             this.stats.onBeat++;
+            this._recordHandStat(bestTarget.hand, true);
             this.stats.streak++;
             if (this.stats.streak > this.stats.bestStreak) this.stats.bestStreak = this.stats.streak;
             this.lastGrade = 'ok';
@@ -1919,6 +2228,7 @@
           } else {
             bestTarget.status = 'warn';
             this.stats.earlyLate++;
+            this._recordHandStat(bestTarget.hand, false);
             this.stats.streak = 0;
             this.lastGrade = 'warn';
             if (timingOk && !noteOk) {
@@ -1944,6 +2254,7 @@
           bestTarget.status = 'ok';
           bestTarget.deltaMs = deltaMs;
           this.stats.onBeat++;
+          this._recordHandStat(bestTarget.hand, true);
           this.stats.streak++;
           if (this.stats.streak > this.stats.bestStreak) this.stats.bestStreak = this.stats.streak;
           this.lastGrade = 'ok';
@@ -1951,6 +2262,7 @@
           bestTarget.status = 'warn';
           bestTarget.deltaMs = deltaMs;
           this.stats.earlyLate++;
+          this._recordHandStat(bestTarget.hand, false);
           this.stats.streak = 0;
           this.lastGrade = 'warn';
         }
@@ -1966,6 +2278,16 @@
 
       this.renderGauge();
       this.updateStatsUI();
+    },
+
+    _recordHandStat(hand, isOnBeat) {
+      if (hand === 'lh') {
+        this.stats.lhTotal = (this.stats.lhTotal || 0) + 1;
+        if (isOnBeat) this.stats.lhOnBeat = (this.stats.lhOnBeat || 0) + 1;
+      } else if (hand === 'rh') {
+        this.stats.rhTotal = (this.stats.rhTotal || 0) + 1;
+        if (isOnBeat) this.stats.rhOnBeat = (this.stats.rhOnBeat || 0) + 1;
+      }
     },
 
     _recordDelta(deltaMs) {
@@ -2523,6 +2845,19 @@
       if (onEl) onEl.textContent = total ? `${pct}% (${this.stats.onBeat}/${total})` : '—';
       if (strEl) strEl.textContent = `${this.stats.streak} (Best ${this.stats.bestStreak})`;
       if (missEl) missEl.textContent = String(this.stats.offBeat + this.stats.missed);
+
+      const lhEl = document.getElementById('rh-stat-lh');
+      const rhEl = document.getElementById('rh-stat-rh');
+      if (lhEl) {
+        const lt = this.stats.lhTotal || 0;
+        const lo = this.stats.lhOnBeat || 0;
+        lhEl.textContent = lt ? `${Math.round((lo / lt) * 100)}%` : '—';
+      }
+      if (rhEl) {
+        const rt = this.stats.rhTotal || 0;
+        const ro = this.stats.rhOnBeat || 0;
+        rhEl.textContent = rt ? `${Math.round((ro / rt) * 100)}%` : '—';
+      }
 
       if (driftEl) {
         if (!this.stats.deltas.length) {

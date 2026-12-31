@@ -2395,3 +2395,9 @@ textarea,
   font-weight: 800;
   font-size: 1rem;
 }
+
+/* === v55 Rhythm Coach Per-Hand Accuracy Badges === */
+.rh-hand-badge {
+  border-color: var(--accent);
+  color: var(--text);
+}
