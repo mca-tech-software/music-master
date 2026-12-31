@@ -919,10 +919,7 @@
         }
       });
 
-      const midiBtn = document.getElementById('rh-midi-btn');
-      if (midiBtn && global.MidiInput) {
-        midiBtn.addEventListener('click', () => global.MidiInput.toggle());
-      }
+
     },
 
     setMode(nextMode) {
@@ -1084,15 +1081,7 @@
         pauseBtn.style.display = 'none';
       }
 
-      const midiBtn = document.getElementById('rh-midi-btn');
-      if (midiBtn && global.MidiInput) {
-        const conn = global.MidiInput.isConnected();
-        const names = global.MidiInput.getDeviceNames();
-        midiBtn.textContent = conn
-          ? (names.length ? `🎹 MIDI: ${names[0].slice(0, 14)}` : '🎹 MIDI: Waiting...')
-          : '🎹 MIDI: OFF';
-        midiBtn.classList.toggle('btn-green', conn);
-      }
+
     },
 
     buildExerciseTargets() {

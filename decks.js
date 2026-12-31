@@ -18,10 +18,33 @@
     _dragState: null,
     _suppressClickUntil: 0,
 
+    _getSongIndices() {
+      const decks = (global.AppState && Array.isArray(global.AppState.decks)) ? global.AppState.decks : [];
+      const out = [];
+      decks.forEach((d, i) => {
+        if (this.getDeckType(d) === 'song') out.push(i);
+      });
+      return out;
+    },
+
+    _ensureValidSongIdx() {
+      let songIdxs = this._getSongIndices();
+      if (!songIdxs.length) {
+        global.AppState.decks.push({ name: 'My Song', deckType: 'song', cards: [] });
+        global.AppState.save();
+        songIdxs = this._getSongIndices();
+      }
+      if (!songIdxs.includes(this.deckIdx)) {
+        this.deckIdx = songIdxs[0];
+      }
+      return this.deckIdx;
+    },
+
     init() {
       this.deckIdx = (global.AppState && typeof global.AppState.activeDeckIdx === 'number')
         ? Math.min(global.AppState.activeDeckIdx, Math.max(0, global.AppState.decks.length - 1))
         : 0;
+      this._ensureValidSongIdx();
       this.piano = new global.PianoKeyboard(document.getElementById('dk-piano'));
       this.populateAddControls();
       this.bindControls();
@@ -124,52 +147,22 @@
         this.render();
       });
 
-      const createNewItem = (deckType) => {
-        const isSong = deckType !== 'flashcard';
-        const label = isSong ? 'New Song Name:' : 'New Flashcard Deck Name:';
-        const defName = isSong ? 'My Song' : 'My Flashcard Deck';
-        const name = prompt(label, defName);
+      document.getElementById('dk-new').addEventListener('click', () => {
+        const name = prompt('New Song Name:', 'My Song');
         if (!name || !name.trim()) return;
-        global.AppState.decks.push({ name: name.trim(), deckType: isSong ? 'song' : 'flashcard', cards: [] });
+        global.AppState.decks.push({ name: name.trim(), deckType: 'song', cards: [] });
         this.deckIdx = global.AppState.decks.length - 1;
         this.cardIdx = 0;
         this.closeEditPanel();
         this._setStatus('');
         global.AppState.save();
         this.render();
-      };
-
-      document.getElementById('dk-new').addEventListener('click', () => {
-        const curType = this.getDeckType(global.AppState.decks[this.deckIdx]);
-        createNewItem(curType);
       });
-
-      const typeSongBtn = document.getElementById('dk-type-song');
-      const typeFcBtn = document.getElementById('dk-type-flashcard');
-      if (typeSongBtn) {
-        typeSongBtn.addEventListener('click', () => {
-          const d = global.AppState.decks[this.deckIdx];
-          if (!d) return;
-          d.deckType = 'song';
-          this._setStatus('Switched to Song mode — you can duplicate chords freely for song progressions.');
-          global.AppState.save();
-          this.render();
-        });
-      }
-      if (typeFcBtn) {
-        typeFcBtn.addEventListener('click', () => {
-          const d = global.AppState.decks[this.deckIdx];
-          if (!d) return;
-          d.deckType = 'flashcard';
-          this._setStatus('Switched to Flashcard Deck mode — keeps individual unique chords.');
-          global.AppState.save();
-          this.render();
-        });
-      }
 
       document.getElementById('dk-rename').addEventListener('click', () => {
         const d = global.AppState.decks[this.deckIdx];
-        const name = prompt('Rename Deck:', d.name);
+        if (!d) return;
+        const name = prompt('Rename Song:', d.name);
         if (!name || !name.trim()) return;
         d.name = name.trim();
         global.AppState.save();
@@ -178,8 +171,10 @@
 
       document.getElementById('dk-dup').addEventListener('click', () => {
         const d = global.AppState.decks[this.deckIdx];
+        if (!d) return;
         const copy = JSON.parse(JSON.stringify(d));
         copy.name = d.name + ' (Copy)';
+        copy.deckType = 'song';
         global.AppState.decks.push(copy);
         this.deckIdx = global.AppState.decks.length - 1;
         global.AppState.save();
@@ -187,10 +182,14 @@
       });
 
       document.getElementById('dk-del').addEventListener('click', () => {
-        if (global.AppState.decks.length <= 1) return alert('Keep at least one deck.');
+        const songIdxs = this._getSongIndices();
+        if (songIdxs.length <= 1) return alert('Keep at least one song.');
+        const d = global.AppState.decks[this.deckIdx];
+        if (d && !confirm(`Delete song "${d.name}"?`)) return;
         this.stopSong();
         global.AppState.decks.splice(this.deckIdx, 1);
         this.deckIdx = 0;
+        this._ensureValidSongIdx();
         this.cardIdx = 0;
         global.AppState.save();
         this.render();
@@ -251,60 +250,7 @@
         this.addCardToActiveDeck({ rootPc, chordId, bassPc: bassPc === rootPc ? null : bassPc, beats });
       });
 
-      // Local JSON Backup & Import
-      document.getElementById('dk-save-json').addEventListener('click', () => {
-        const deck = global.AppState.decks[this.deckIdx];
-        this._downloadJson(deck.name.replace(/[^a-z0-9_-]+/gi, '_') + '.json', { type: 'single_deck', deck });
-      });
-      document.getElementById('dk-export-all').addEventListener('click', () => {
-        const stamp = new Date().toISOString().slice(0, 10);
-        this._downloadJson(`music-master-backup-${stamp}.json`, {
-          type: 'full_backup',
-          decks: global.AppState.decks,
-          reviewPile: global.AppState.reviewPile,
-          activeDeckIdx: this.deckIdx,
-          settings: global.AppState.getSettingsSnapshot()
-        });
-      });
 
-      const fileInput = document.getElementById('dk-import-file');
-      document.getElementById('dk-import-btn').addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          this._importJsonText(reader.result);
-          fileInput.value = '';
-        };
-        reader.readAsText(file);
-      });
-
-      // Copy/Paste Backup Modal
-      document.getElementById('dk-copypaste-btn').addEventListener('click', () => {
-        const payload = JSON.stringify({
-          type: 'full_backup',
-          decks: global.AppState.decks,
-          reviewPile: global.AppState.reviewPile,
-          activeDeckIdx: this.deckIdx,
-          settings: global.AppState.getSettingsSnapshot()
-        }, null, 2);
-        document.getElementById('backup-textarea').value = payload;
-        document.getElementById('backup-modal').classList.add('open');
-      });
-      document.getElementById('backup-close').addEventListener('click', () => {
-        document.getElementById('backup-modal').classList.remove('open');
-      });
-      document.getElementById('backup-copy').addEventListener('click', () => {
-        const ta = document.getElementById('backup-textarea');
-        ta.select();
-        navigator.clipboard && navigator.clipboard.writeText(ta.value).catch(() => {});
-        document.getElementById('backup-msg').textContent = 'Copied JSON to clipboard!';
-      });
-      document.getElementById('backup-apply').addEventListener('click', () => {
-        const ok = this._importJsonText(document.getElementById('backup-textarea').value);
-        if (ok) document.getElementById('backup-modal').classList.remove('open');
-      });
     },
 
     _downloadJson(filename, obj) {
@@ -747,32 +693,23 @@
     },
 
     render(shouldPlay) {
+      this._ensureValidSongIdx();
       const sel = document.getElementById('dk-select');
       sel.innerHTML = '';
       global.AppState.decks.forEach((d, i) => {
+        if (this.getDeckType(d) !== 'song') return;
         const opt = document.createElement('option');
         opt.value = i;
-        const icon = this.getDeckType(d) === 'flashcard' ? '🃏' : '🎵';
-        opt.textContent = `${icon} ${d.name} (${d.cards.length} chords)`;
+        opt.textContent = `🎵 ${d.name} (${d.cards.length} chord${d.cards.length === 1 ? '' : 's'})`;
         sel.appendChild(opt);
       });
-      sel.value = this.deckIdx;
+      sel.value = String(this.deckIdx);
 
       global.AppState.activeDeckIdx = this.deckIdx;
       const deck = global.AppState.decks[this.deckIdx];
-      const isSong = this.getDeckType(deck) === 'song';
-
-      const typeSongBtn = document.getElementById('dk-type-song');
-      const typeFcBtn = document.getElementById('dk-type-flashcard');
-      if (typeSongBtn) typeSongBtn.classList.toggle('active-pill', isSong);
-      if (typeFcBtn) typeFcBtn.classList.toggle('active-pill', !isSong);
-
-      const newBtn = document.getElementById('dk-new');
-      if (newBtn) newBtn.textContent = isSong ? '+ New Song' : '+ New Deck';
 
       const dupCardBtn = document.getElementById('dk-dup-card');
       if (dupCardBtn) {
-        dupCardBtn.style.display = isSong ? '' : 'none';
         dupCardBtn.disabled = !deck.cards.length;
       }
       try {
@@ -860,8 +797,8 @@
 
       if (!deck.cards.length) {
         this.closeEditPanel();
-        titleEl.textContent = 'Deck is empty';
-        subEl.textContent = 'Use Add Chord below, or send chords from Flashcards (Reverse Finder), Chord Builder, or Jazz Builder.';
+        titleEl.textContent = 'Song is empty';
+        subEl.textContent = 'Use Append Chord below, or send chords from Chord Builder, Jazz Builder, or Harmony.';
         if (this.piano) this.piano.setNotes([], null, false);
         return;
       }

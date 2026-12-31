@@ -118,32 +118,21 @@
   }
 
   function syncUI(customMsg) {
-    const hdrBtn = document.getElementById('btn-midi');
+    const hdrPill = document.getElementById('header-midi-pill');
     const setBtn = document.getElementById('btn-settings-midi');
     const setStatus = document.getElementById('settings-midi-status');
-    const ntBtn = document.getElementById('nt-midi-btn');
     const names = getDeviceNames();
     const supported = isSupported();
 
-    if (hdrBtn) {
+    if (hdrPill) {
       if (connected) {
-        const shortName = names.length ? names[0].slice(0, 16) : 'Listening';
-        hdrBtn.textContent = names.length ? `🎹 MIDI: ${shortName}` : '🎹 MIDI: Waiting...';
-        hdrBtn.classList.add('btn-green');
-        hdrBtn.classList.remove('btn-amber');
+        hdrPill.style.display = 'inline-flex';
+        hdrPill.textContent = '🎹 MIDI';
+        hdrPill.title = names.length
+          ? `MIDI Connected: ${names.join(', ')} — Tap to open Settings`
+          : 'MIDI Active — Tap to open Settings';
       } else {
-        hdrBtn.textContent = '🎹 MIDI: OFF';
-        hdrBtn.classList.remove('btn-green', 'btn-amber');
-      }
-    }
-
-    if (ntBtn) {
-      if (connected) {
-        ntBtn.textContent = names.length ? `🎹 MIDI: ${names[0].slice(0, 14)}` : '🎹 MIDI: Waiting...';
-        ntBtn.classList.add('btn-green');
-      } else {
-        ntBtn.textContent = '🎹 MIDI: OFF';
-        ntBtn.classList.remove('btn-green');
+        hdrPill.style.display = 'none';
       }
     }
 
@@ -186,6 +175,9 @@
         midiAccess.onstatechange = () => {
           attachAllInputs();
           syncUI();
+          if (global.PianoAudio && typeof global.PianoAudio.recoverIfStalled === 'function') {
+            global.PianoAudio.recoverIfStalled('midi-statechange');
+          }
           notify({ type: 'statechange', connected, devices: getDeviceNames(), held: getHeldSet() });
         };
       }
@@ -195,6 +187,9 @@
       sustainDown = false;
       attachAllInputs();
       syncUI();
+      if (global.PianoAudio && typeof global.PianoAudio.recoverIfStalled === 'function') {
+        global.PianoAudio.recoverIfStalled('midi-connect');
+      }
       notify({ type: 'statechange', connected: true, devices: getDeviceNames(), held: getHeldSet() });
       return true;
     } catch (err) {

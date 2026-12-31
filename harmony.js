@@ -478,13 +478,13 @@
           customLabel: `${item.name} (${item.roman})`
         };
       });
-      global.AppState.decks.push({ name: deckName, cards });
+      global.AppState.decks.push({ name: deckName, deckType: 'song', cards });
       global.DecksModule.deckIdx = global.AppState.decks.length - 1;
       global.DecksModule.cardIdx = 0;
       global.AppState.activeDeckIdx = global.DecksModule.deckIdx;
       global.AppState.save();
       global.DecksModule.render();
-      document.getElementById('hm-status').textContent = `Created new deck "${deckName}" in 1. My Decks!`;
+      document.getElementById('hm-status').textContent = `Created new song "${deckName}" in 1. Songs!`;
     },
 
     renderGrandStaff(parts, preferFlat) {
@@ -699,7 +699,7 @@
         saveBtn.type = 'button';
         saveBtn.className = 'btn btn-sm btn-green';
         saveBtn.textContent = '+ Deck';
-        saveBtn.title = `Create a new deck in 1. My Decks with ${prog.label}`;
+        saveBtn.title = `Create a new song in 1. Songs with ${prog.label}`;
         saveBtn.addEventListener('click', () => this.sendProgressionToDeck(prog));
 
         grp.append(playBtn, saveBtn);

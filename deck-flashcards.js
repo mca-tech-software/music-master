@@ -125,21 +125,16 @@
     showKeySigLabel: false,
     showCGuides: true,
     editingOpen: false,
-    mode: 'cards', // 'cards' | 'reverse'
-    revSelectedNotes: new Set(),
-    revTopMatch: null,
     piano: null,
 
     init() {
       this.piano = new global.PianoKeyboard(document.getElementById('df-piano'), {
         lowOct: 2,
-        highOct: 5,
-        onKeyClick: (midi) => this.onInstrumentTap(midi)
+        highOct: 5
       });
       this.populateKeySigDropdown();
       this.bindControls();
       this._midiMatchedLatch = false;
-      this._revMidiReleased = true;
       if (global.MidiInput) {
         global.MidiInput.subscribe((evt) => this.handleMidiEvent(evt));
       }
@@ -156,28 +151,7 @@
       }
       if (!global.MidiInput.isTabActive('tab-deck-flashcards')) return;
 
-      // Mode B: Integrated Reverse Finder — live MIDI chord identification with Hold-Last-Chord
-      if (this.mode === 'reverse') {
-        if (evt.type === 'noteon') {
-          if (this._revMidiReleased) {
-            this.revSelectedNotes.clear();
-            this._revMidiReleased = false;
-          }
-          evt.held.forEach(n => this.revSelectedNotes.add(n));
-          this.renderReverse();
-        } else if (evt.type === 'noteoff' || evt.type === 'sustainoff') {
-          if (!evt.held || evt.held.size === 0) {
-            // Keep the last played chord visible so user can read it or tap "+ Add to Study Deck"
-            this._revMidiReleased = true;
-          } else {
-            this.revSelectedNotes = new Set(evt.held);
-            this.renderReverse();
-          }
-        }
-        return;
-      }
-
-      // Mode A: Study Cards — check played MIDI chord against current flashcard
+      // Study Cards — check played MIDI chord against current flashcard
       if (!this.cards.length) {
         if (fb) fb.style.display = 'none';
         return;
@@ -291,6 +265,15 @@
     bindControls() {
       document.getElementById('df-deck-select').addEventListener('change', (e) => {
         this.sourceKey = e.target.value;
+        if (global.AppState) {
+          global.AppState.activeFlashcardSource = this.sourceKey;
+          global.AppState.save();
+        }
+        const isReview = this.sourceKey === 'review';
+        const renameBtn = document.getElementById('df-rename-deck');
+        const delBtn = document.getElementById('df-del-deck');
+        if (renameBtn) renameBtn.disabled = isReview;
+        if (delBtn) delBtn.disabled = isReview;
         this._loadKeySigForCurrentSource();
         this.loadCardsFromSource();
       });
@@ -374,142 +357,69 @@
         editCancelBtn.addEventListener('click', () => this.closeEditPanel());
       }
 
-      // Integrated Reverse Finder Mode Toggle & Controls
-      const modeCardsBtn = document.getElementById('df-mode-cards');
-      const modeRevBtn = document.getElementById('df-mode-reverse');
-      if (modeCardsBtn) modeCardsBtn.addEventListener('click', () => this.setMode('cards'));
-      if (modeRevBtn) modeRevBtn.addEventListener('click', () => this.setMode('reverse'));
-
-      const revPlayBtn = document.getElementById('df-rev-play');
-      if (revPlayBtn) {
-        revPlayBtn.addEventListener('click', () => {
-          global.PianoAudio.playNotes(Array.from(this.revSelectedNotes), { duration: 1.4 });
-        });
-      }
-      const revClearBtn = document.getElementById('df-rev-clear');
-      if (revClearBtn) {
-        revClearBtn.addEventListener('click', () => {
-          this.revSelectedNotes.clear();
-          const st = document.getElementById('df-rev-status');
-          if (st) st.textContent = '';
-          this.renderReverse();
-        });
-      }
-      const revAddBtn = document.getElementById('df-rev-add-deck');
-      if (revAddBtn) {
-        revAddBtn.addEventListener('click', () => this.addReverseToDeck());
-      }
-    },
-
-    setMode(nextMode) {
-      this.mode = nextMode === 'reverse' ? 'reverse' : 'cards';
-      const isRev = this.mode === 'reverse';
-      const modeCardsBtn = document.getElementById('df-mode-cards');
-      const modeRevBtn = document.getElementById('df-mode-reverse');
-      if (modeCardsBtn) modeCardsBtn.classList.toggle('active-pill', !isRev);
-      if (modeRevBtn) modeRevBtn.classList.toggle('active-pill', isRev);
-
-      const cardsWrap = document.getElementById('df-cards-view');
-      const revWrap = document.getElementById('df-reverse-view');
-      const cardOnlyTop = document.getElementById('df-card-top-controls');
-      if (cardsWrap) cardsWrap.style.display = isRev ? 'none' : '';
-      if (revWrap) revWrap.style.display = isRev ? '' : 'none';
-      if (cardOnlyTop) cardOnlyTop.style.display = isRev ? 'none' : '';
-
-      if (isRev) {
-        this.closeEditPanel();
-        this.renderReverse();
-      } else {
-        this.renderCard();
-      }
-    },
-
-    onInstrumentTap(midi) {
-      if (this.mode !== 'reverse') return;
-      if (this.revSelectedNotes.has(midi)) this.revSelectedNotes.delete(midi);
-      else this.revSelectedNotes.add(midi);
-      const st = document.getElementById('df-rev-status');
-      if (st) st.textContent = '';
-      this.renderReverse();
-    },
-
-    renderReverse() {
-      const sorted = Array.from(this.revSelectedNotes).sort((a, b) => a - b);
-      const bass = sorted.length ? sorted[0] : null;
-      const matches = global.Theory.identifyChord(sorted, global.AppState.useSymbols);
-      const preferFlat = matches.length ? global.Theory.FLAT_KEY_PCS.has(matches[0].rootPc) : false;
-
-      if (this.piano) {
-        this.piano.setNotes(sorted, bass, preferFlat, { mode: 'exact' });
-      }
-
-      const titleEl = document.getElementById('df-rev-title');
-      const detailEl = document.getElementById('df-rev-detail');
-      const altEl = document.getElementById('df-rev-alts');
-      if (!titleEl || !detailEl || !altEl) return;
-
-      if (!sorted.length) {
-        this.revTopMatch = null;
-        titleEl.textContent = 'Tap keys or frets below to identify any chord';
-        detailEl.textContent = 'Lowest note is highlighted in amber (BASS) for inversions and slash chords.';
-        altEl.textContent = '';
-        return;
-      }
-
-      if (!matches.length) {
-        this.revTopMatch = null;
-        titleEl.textContent = sorted.length === 1 ? global.Theory.midiToName(sorted[0], false) : 'Custom / Unlisted Voicing';
-        detailEl.textContent = 'Selected notes: ' + sorted.map(m => global.Theory.midiToName(m, false)).join(' – ');
-        altEl.textContent = '';
-        return;
-      }
-
-      const top = matches[0];
-      this.revTopMatch = top;
-      titleEl.textContent = top.name;
-      detailEl.textContent = `Formula: ${top.formula}  ·  ${top.role}  ·  Notes: ${sorted.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ')}`;
-      altEl.textContent = matches.length > 1
-        ? 'Enharmonic / Alternate names: ' + matches.slice(1, 5).map(m => m.name).join(', ')
-        : '';
-    },
-
-    addReverseToDeck() {
-      const statusEl = document.getElementById('df-rev-status');
-      if (!this.revTopMatch) {
-        if (statusEl) statusEl.textContent = 'Tap at least 2–3 notes to identify a chord first.';
-        return;
-      }
-      const beatsEl = document.getElementById('df-rev-beats');
-      const beats = beatsEl ? (Number(beatsEl.value) || 4) : 4;
-      const newCard = {
-        rootPc: this.revTopMatch.rootPc,
-        chordId: this.revTopMatch.chordId,
-        bassPc: this.revTopMatch.bassPc,
-        beats
-      };
-
-      if (this.sourceKey === 'review') {
-        global.AppState.reviewPile.push(newCard);
-        global.AppState.deduplicateState();
-        global.AppState.save();
-        if (statusEl) statusEl.textContent = `Added ${this.revTopMatch.name} to ★ Review Pile!`;
-        this.syncDecks(false);
-        return;
-      }
-
-      const targetDeckIdx = Number((this.sourceKey || 'deck:0').split(':')[1]) || 0;
-      if (global.DecksModule && global.AppState.decks[targetDeckIdx]) {
-        global.DecksModule.deckIdx = targetDeckIdx;
-        global.AppState.activeDeckIdx = targetDeckIdx;
-        const res = global.DecksModule.addCardToActiveDeck(newCard);
-        const targetDeck = global.AppState.decks[targetDeckIdx];
-        if (statusEl) {
-          if (res && res.duplicate) {
-            statusEl.textContent = `${this.revTopMatch.name} is already in Flashcard Deck "${targetDeck.name}".`;
-          } else {
-            statusEl.textContent = `Added ${this.revTopMatch.name} (${beats} beats) to "${targetDeck.name}"!`;
+      // Flashcard Deck Management (+ New Deck, Rename Deck, Delete Deck)
+      const newDeckBtn = document.getElementById('df-new-deck');
+      if (newDeckBtn) {
+        newDeckBtn.addEventListener('click', () => {
+          const name = prompt('New Flashcard Deck Name:', 'My Flashcard Deck');
+          if (!name || !name.trim()) return;
+          global.AppState.decks.push({ name: name.trim(), deckType: 'flashcard', cards: [] });
+          const newIdx = global.AppState.decks.length - 1;
+          this.sourceKey = `deck:${newIdx}`;
+          global.AppState.activeFlashcardSource = this.sourceKey;
+          global.AppState.save();
+          this.syncDecks(true);
+          if (global.FlashcardsModule && typeof global.FlashcardsModule.syncActiveDeckLabel === 'function') {
+            global.FlashcardsModule.syncActiveDeckLabel();
           }
-        }
+        });
+      }
+
+      const renameDeckBtn = document.getElementById('df-rename-deck');
+      if (renameDeckBtn) {
+        renameDeckBtn.addEventListener('click', () => {
+          if (this.sourceKey === 'review') return;
+          const idx = Number((this.sourceKey || '').split(':')[1]);
+          const d = global.AppState.decks[idx];
+          if (!d || d.deckType !== 'flashcard') return;
+          const name = prompt('Rename Flashcard Deck:', d.name);
+          if (!name || !name.trim()) return;
+          d.name = name.trim();
+          global.AppState.save();
+          this.syncDecks(false);
+          if (global.FlashcardsModule && typeof global.FlashcardsModule.syncActiveDeckLabel === 'function') {
+            global.FlashcardsModule.syncActiveDeckLabel();
+          }
+        });
+      }
+
+      const delDeckBtn = document.getElementById('df-del-deck');
+      if (delDeckBtn) {
+        delDeckBtn.addEventListener('click', () => {
+          if (this.sourceKey === 'review') return;
+          const idx = Number((this.sourceKey || '').split(':')[1]);
+          const d = global.AppState.decks[idx];
+          if (!d || d.deckType !== 'flashcard') return;
+          if (!confirm(`Delete flashcard deck "${d.name}"?`)) return;
+          global.AppState.decks.splice(idx, 1);
+          if (global.DecksModule && typeof global.DecksModule.deckIdx === 'number') {
+            if (global.DecksModule.deckIdx > idx) global.DecksModule.deckIdx--;
+            else if (global.DecksModule.deckIdx === idx) global.DecksModule.deckIdx = 0;
+          }
+          if (typeof global.AppState.activeDeckIdx === 'number') {
+            if (global.AppState.activeDeckIdx > idx) global.AppState.activeDeckIdx--;
+            else if (global.AppState.activeDeckIdx === idx) global.AppState.activeDeckIdx = 0;
+          }
+          this.sourceKey = '';
+          global.AppState.save();
+          this.syncDecks(true);
+          if (global.DecksModule && typeof global.DecksModule.render === 'function') {
+            global.DecksModule.render();
+          }
+          if (global.FlashcardsModule && typeof global.FlashcardsModule.syncActiveDeckLabel === 'function') {
+            global.FlashcardsModule.syncActiveDeckLabel();
+          }
+        });
       }
     },
 
@@ -520,14 +430,14 @@
       const decks = (global.AppState && global.AppState.decks) ? global.AppState.decks : [];
       const reviewLen = (global.AppState && global.AppState.reviewPile) ? global.AppState.reviewPile.length : 0;
 
-      const prevKey = this.sourceKey;
+      const prevKey = this.sourceKey || (global.AppState && global.AppState.activeFlashcardSource) || '';
       sel.innerHTML = '';
 
       decks.forEach((d, i) => {
+        if (d.deckType !== 'flashcard') return;
         const opt = document.createElement('option');
         opt.value = `deck:${i}`;
-        const icon = d.deckType === 'flashcard' ? '🃏' : '🎵';
-        opt.textContent = `${icon} ${d.name} (${d.cards.length} card${d.cards.length === 1 ? '' : 's'})`;
+        opt.textContent = `🃏 ${d.name} (${d.cards.length} card${d.cards.length === 1 ? '' : 's'})`;
         sel.appendChild(opt);
       });
 
@@ -540,10 +450,17 @@
       if (validValues.includes(prevKey)) {
         this.sourceKey = prevKey;
       } else {
-        const activeIdx = (global.AppState && typeof global.AppState.activeDeckIdx === 'number') ? global.AppState.activeDeckIdx : 0;
-        this.sourceKey = `deck:${Math.min(activeIdx, Math.max(0, decks.length - 1))}`;
+        this.sourceKey = validValues[0] || 'review';
       }
       sel.value = this.sourceKey;
+      if (global.AppState) global.AppState.activeFlashcardSource = this.sourceKey;
+
+      const isReview = this.sourceKey === 'review';
+      const renameBtn = document.getElementById('df-rename-deck');
+      const delBtn = document.getElementById('df-del-deck');
+      if (renameBtn) renameBtn.disabled = isReview;
+      if (delBtn) delBtn.disabled = isReview;
+
       this._loadKeySigForCurrentSource();
 
       if (resetCards || !this.cards.length) {
@@ -962,10 +879,6 @@
     },
 
     renderCard() {
-      if (this.mode === 'reverse') {
-        this.renderReverse();
-        return;
-      }
       const counterEl = document.getElementById('df-counter');
       const frontStaffEl = document.getElementById('df-front-staff');
       const frontClefHint = document.getElementById('df-front-clef-hint');
@@ -979,7 +892,7 @@
         counterEl.textContent = '0 cards';
         frontClefHint.textContent = 'Empty Deck';
         if (frontKeyBadge) frontKeyBadge.style.display = 'none';
-        frontStaffEl.innerHTML = '<div style="padding:32px 12px;color:#475569;font-weight:600;">This deck has no cards yet. Add chords in <strong>1. My Decks</strong>, <strong>5. Chord Builder</strong>, <strong>6. Jazz Builder</strong>, or switch to <strong>🔍 Reverse Finder</strong> above.</div>';
+        frontStaffEl.innerHTML = '<div style="padding:32px 12px;color:#475569;font-weight:600;">This deck has no cards yet. Tap <strong>+ New Deck</strong> above or add chords from <strong>5. Chord Builder</strong>, <strong>6. Jazz Builder</strong>, or <strong>7. Harmony</strong>.</div>';
         backSymbolEl.textContent = 'No Cards';
         backNameEl.textContent = '';
         backNotesEl.textContent = '';

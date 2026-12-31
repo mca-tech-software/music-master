@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v49';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v50';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -160,6 +160,8 @@
     rhythmOffsetMs: 0,
     rhythmSubClick: false,
     rhythmSongVoicing: 'jazz-shell',
+    activeTab: 'tab-decks',
+    activeFlashcardSource: '',
     activeDeckIdx: 0,
     reviewPile: [],
     decks: defaultDecks(),
@@ -252,6 +254,12 @@
         }
         if (Array.isArray(parsed.reviewPile)) this.reviewPile = parsed.reviewPile;
         if (Array.isArray(parsed.decks) && parsed.decks.length) this.decks = parsed.decks;
+        if (typeof parsed.activeTab === 'string' && parsed.activeTab.startsWith('tab-')) {
+          this.activeTab = parsed.activeTab;
+        }
+        if (typeof parsed.activeFlashcardSource === 'string') {
+          this.activeFlashcardSource = parsed.activeFlashcardSource;
+        }
         if (typeof parsed.activeDeckIdx === 'number' && parsed.activeDeckIdx >= 0 && parsed.activeDeckIdx < this.decks.length) {
           this.activeDeckIdx = parsed.activeDeckIdx;
         } else {
@@ -281,6 +289,8 @@
           rhythmOffsetMs: this.rhythmOffsetMs,
           rhythmSubClick: this.rhythmSubClick,
           rhythmSongVoicing: this.rhythmSongVoicing,
+          activeTab: this.activeTab,
+          activeFlashcardSource: this.activeFlashcardSource,
           activeDeckIdx: this.activeDeckIdx,
           reviewPile: this.reviewPile,
           decks: this.decks
@@ -389,6 +399,199 @@
       }
 
       this.save();
+    },
+
+    buildFullBackup() {
+      const activePanel = document.querySelector('.tab-panel.active');
+      const activeTab = (activePanel && activePanel.id) ? activePanel.id : (this.activeTab || 'tab-decks');
+      const session = {
+        activeTab,
+        activeSongIdx: (global.DecksModule && typeof global.DecksModule.deckIdx === 'number') ? global.DecksModule.deckIdx : this.activeDeckIdx,
+        activeSongCardIdx: (global.DecksModule && typeof global.DecksModule.cardIdx === 'number') ? global.DecksModule.cardIdx : 0,
+        songBpm: (global.DecksModule && typeof global.DecksModule.bpm === 'number') ? global.DecksModule.bpm : 90,
+        songStyle: (global.DecksModule && global.DecksModule.style) ? global.DecksModule.style : 'block',
+        songLoop: (global.DecksModule && typeof global.DecksModule.loop === 'boolean') ? global.DecksModule.loop : true,
+        songAutoStep: (global.DecksModule && typeof global.DecksModule.autoStep === 'boolean') ? global.DecksModule.autoStep : true,
+        activeFlashcardSource: (global.DeckFlashcardsModule && global.DeckFlashcardsModule.sourceKey) ? global.DeckFlashcardsModule.sourceKey : (this.activeFlashcardSource || ''),
+        activeFlashcardIdx: (global.DeckFlashcardsModule && typeof global.DeckFlashcardsModule.idx === 'number') ? global.DeckFlashcardsModule.idx : 0,
+        rhythmMode: (global.RhythmModule && global.RhythmModule.mode) ? global.RhythmModule.mode : 'free',
+        rhythmExerciseId: (global.RhythmModule && global.RhythmModule.exerciseId) ? global.RhythmModule.exerciseId : null,
+        rhythmSongDeckIdx: (global.RhythmModule && typeof global.RhythmModule.songDeckIdx === 'number') ? global.RhythmModule.songDeckIdx : 0,
+        rhythmHandMode: (global.RhythmModule && global.RhythmModule.handMode) ? global.RhythmModule.handMode : 'any',
+        rhythmExGradeMode: (global.RhythmModule && global.RhythmModule.exerciseGradeMode) ? global.RhythmModule.exerciseGradeMode : 'timing',
+        rhythmSongGradeMode: (global.RhythmModule && global.RhythmModule.songGradeMode) ? global.RhythmModule.songGradeMode : 'chord'
+      };
+      return {
+        type: 'full_backup',
+        backupVersion: 50,
+        exportedAt: new Date().toISOString(),
+        decks: this.decks,
+        reviewPile: this.reviewPile,
+        activeDeckIdx: session.activeSongIdx,
+        settings: this.getSettingsSnapshot(),
+        session
+      };
+    },
+
+    downloadJson(filename, obj) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+
+    importBackupJson(text) {
+      try {
+        const data = JSON.parse(text);
+        let restoredSettings = false;
+        let restoredSession = false;
+        let addedCount = 0;
+        let skippedDupes = 0;
+        const targetIdxMap = [];
+
+        const mergeDeck = (incoming) => {
+          const sig = this.deckSignature(incoming);
+          const existingIdx = this.decks.findIndex(d => this.deckSignature(d) === sig);
+          if (existingIdx >= 0) {
+            skippedDupes++;
+            return existingIdx;
+          }
+          this.decks.push(incoming);
+          addedCount++;
+          return this.decks.length - 1;
+        };
+
+        let nextDeckIdx = this.activeDeckIdx;
+        if (data.deck && Array.isArray(data.deck.cards)) {
+          nextDeckIdx = mergeDeck(data.deck);
+        } else if (Array.isArray(data.decks)) {
+          data.decks.forEach(d => {
+            if (d && Array.isArray(d.cards)) targetIdxMap.push(mergeDeck(d));
+            else targetIdxMap.push(-1);
+          });
+          if (Array.isArray(data.reviewPile)) {
+            data.reviewPile.forEach(r => this.reviewPile.push(r));
+          }
+          if (typeof data.activeDeckIdx === 'number' && targetIdxMap[data.activeDeckIdx] >= 0) {
+            nextDeckIdx = targetIdxMap[data.activeDeckIdx];
+          }
+        } else {
+          throw new Error('Unrecognized backup format.');
+        }
+
+        if (data.settings && typeof data.settings === 'object') {
+          this.applySettingsSnapshot(data.settings);
+          restoredSettings = true;
+        }
+
+        this.activeDeckIdx = nextDeckIdx;
+        this.deduplicateState();
+
+        // Restore full session state if present (v50+)
+        const sess = (data.session && typeof data.session === 'object') ? data.session : null;
+        if (sess) {
+          restoredSession = true;
+          if (global.DecksModule) {
+            if (typeof sess.activeSongIdx === 'number' && targetIdxMap[sess.activeSongIdx] >= 0) {
+              global.DecksModule.deckIdx = targetIdxMap[sess.activeSongIdx];
+            } else {
+              global.DecksModule.deckIdx = this.activeDeckIdx;
+            }
+            if (typeof sess.activeSongCardIdx === 'number') {
+              global.DecksModule.cardIdx = Math.max(0, sess.activeSongCardIdx);
+            }
+            if (typeof sess.songBpm === 'number') {
+              global.DecksModule.bpm = Math.max(40, Math.min(180, Math.round(sess.songBpm)));
+              const bpmSlider = document.getElementById('dk-bpm');
+              const bpmVal = document.getElementById('dk-bpm-val');
+              if (bpmSlider) bpmSlider.value = String(global.DecksModule.bpm);
+              if (bpmVal) bpmVal.textContent = `${global.DecksModule.bpm} BPM`;
+            }
+            if (sess.songStyle) {
+              global.DecksModule.style = sess.songStyle;
+              const styleSel = document.getElementById('dk-style');
+              if (styleSel) styleSel.value = sess.songStyle;
+            }
+            if (typeof sess.songLoop === 'boolean') {
+              global.DecksModule.loop = sess.songLoop;
+              const loopBtn = document.getElementById('dk-loop');
+              if (loopBtn) {
+                loopBtn.classList.toggle('active-pill', sess.songLoop);
+                loopBtn.textContent = sess.songLoop ? 'Loop: ON' : 'Loop: OFF';
+              }
+            }
+            if (typeof sess.songAutoStep === 'boolean') {
+              global.DecksModule.autoStep = sess.songAutoStep;
+              const autoBtn = document.getElementById('dk-autostep');
+              if (autoBtn) {
+                autoBtn.classList.toggle('active-pill', sess.songAutoStep);
+                autoBtn.textContent = sess.songAutoStep ? 'Auto-play Step: ON' : 'Auto-play Step: OFF';
+              }
+            }
+          }
+
+          if (global.DeckFlashcardsModule) {
+            let mappedFcSource = sess.activeFlashcardSource || '';
+            if (mappedFcSource.startsWith('deck:')) {
+              const origIdx = Number(mappedFcSource.split(':')[1]);
+              if (targetIdxMap[origIdx] >= 0) mappedFcSource = `deck:${targetIdxMap[origIdx]}`;
+            }
+            if (mappedFcSource) {
+              global.DeckFlashcardsModule.sourceKey = mappedFcSource;
+              this.activeFlashcardSource = mappedFcSource;
+            }
+            if (typeof sess.activeFlashcardIdx === 'number') {
+              global.DeckFlashcardsModule.idx = Math.max(0, sess.activeFlashcardIdx);
+            }
+          }
+
+          if (global.RhythmModule) {
+            if (sess.rhythmHandMode) global.RhythmModule.handMode = sess.rhythmHandMode;
+            if (sess.rhythmExGradeMode) global.RhythmModule.exerciseGradeMode = sess.rhythmExGradeMode;
+            if (sess.rhythmSongGradeMode) global.RhythmModule.songGradeMode = sess.rhythmSongGradeMode;
+            if (sess.rhythmExerciseId) global.RhythmModule.exerciseId = sess.rhythmExerciseId;
+            if (typeof sess.rhythmSongDeckIdx === 'number' && targetIdxMap[sess.rhythmSongDeckIdx] >= 0) {
+              global.RhythmModule.songDeckIdx = targetIdxMap[sess.rhythmSongDeckIdx];
+            }
+            if (sess.rhythmMode && typeof global.RhythmModule.setMode === 'function') {
+              global.RhythmModule.setMode(sess.rhythmMode);
+            } else if (typeof global.RhythmModule.syncControlsUI === 'function') {
+              global.RhythmModule.syncControlsUI();
+            }
+          }
+
+          if (typeof sess.activeTab === 'string' && sess.activeTab.startsWith('tab-')) {
+            this.activeTab = sess.activeTab;
+          }
+        } else if (global.DecksModule) {
+          global.DecksModule.deckIdx = this.activeDeckIdx;
+          global.DecksModule.cardIdx = 0;
+        }
+
+        this.save();
+        if (global.DecksModule) global.DecksModule.render();
+        if (global.DeckFlashcardsModule) global.DeckFlashcardsModule.syncDecks(true);
+        if (global.FlashcardsModule) global.FlashcardsModule.rebuildDeck();
+        if (global.RhythmModule && typeof global.RhythmModule.syncSongDecks === 'function') {
+          global.RhythmModule.syncSongDecks(false);
+        }
+        if (restoredSession && typeof global.switchToTab === 'function' && this.activeTab) {
+          global.switchToTab(this.activeTab, false);
+        }
+
+        const dupeNote = skippedDupes > 0 ? ` (${skippedDupes} duplicate item${skippedDupes === 1 ? '' : 's'} skipped)` : '';
+        const extraNote = restoredSession ? ' and restored full session' : (restoredSettings ? ' and restored preferences' : '');
+        alert(`Imported ${addedCount} new item${addedCount === 1 ? '' : 's'}${extraNote}${dupeNote}.`);
+        return true;
+      } catch (err) {
+        alert('Could not import JSON: ' + err.message);
+        return false;
+      }
     }
   };
 
@@ -568,8 +771,8 @@
       });
     }
 
-    // Global USB-C / Web MIDI Controls (Header + Settings)
-    const hdrMidiBtn = document.getElementById('btn-midi');
+    // Centralized USB-C / Web MIDI Controls (Settings + Header Status Pill)
+    const hdrMidiPill = document.getElementById('header-midi-pill');
     const setMidiBtn = document.getElementById('btn-settings-midi');
     const midiThruBtn = document.getElementById('btn-settings-midi-thru');
 
@@ -582,8 +785,10 @@
     global.syncMidiThruUI = syncMidiThruUI;
     syncMidiThruUI();
 
-    if (hdrMidiBtn && global.MidiInput) {
-      hdrMidiBtn.addEventListener('click', () => global.MidiInput.toggle());
+    if (hdrMidiPill) {
+      hdrMidiPill.addEventListener('click', () => {
+        if (settingsModal) settingsModal.classList.add('open');
+      });
     }
     if (setMidiBtn && global.MidiInput) {
       setMidiBtn.addEventListener('click', () => global.MidiInput.toggle());
@@ -599,11 +804,102 @@
       global.MidiInput.syncUI();
     }
 
+    // Centralized Full-Session Backup & Restore (Settings)
+    const exportAllBtn = document.getElementById('settings-export-all');
+    const importBtn = document.getElementById('settings-import-btn');
+    const importFile = document.getElementById('settings-import-file');
+    const copyPasteBtn = document.getElementById('settings-copypaste-btn');
+    const backupModal = document.getElementById('backup-modal');
+    const backupClose = document.getElementById('backup-close');
+    const backupCopy = document.getElementById('backup-copy');
+    const backupApply = document.getElementById('backup-apply');
+
+    if (exportAllBtn) {
+      exportAllBtn.addEventListener('click', () => {
+        const stamp = new Date().toISOString().slice(0, 10);
+        AppState.downloadJson(`music-master-session-${stamp}.json`, AppState.buildFullBackup());
+      });
+    }
+    if (importBtn && importFile) {
+      importBtn.addEventListener('click', () => importFile.click());
+      importFile.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          AppState.importBackupJson(reader.result);
+          importFile.value = '';
+        };
+        reader.readAsText(file);
+      });
+    }
+    if (copyPasteBtn && backupModal) {
+      copyPasteBtn.addEventListener('click', () => {
+        const payload = JSON.stringify(AppState.buildFullBackup(), null, 2);
+        const ta = document.getElementById('backup-textarea');
+        const msg = document.getElementById('backup-msg');
+        if (ta) ta.value = payload;
+        if (msg) msg.textContent = '';
+        backupModal.classList.add('open');
+      });
+    }
+    if (backupClose && backupModal) {
+      backupClose.addEventListener('click', () => backupModal.classList.remove('open'));
+    }
+    if (backupCopy) {
+      backupCopy.addEventListener('click', () => {
+        const ta = document.getElementById('backup-textarea');
+        if (!ta) return;
+        copyTextReliable(ta.value);
+        const msg = document.getElementById('backup-msg');
+        if (msg) msg.textContent = 'Copied JSON to clipboard!';
+      });
+    }
+    if (backupApply && backupModal) {
+      backupApply.addEventListener('click', () => {
+        const ta = document.getElementById('backup-textarea');
+        if (!ta) return;
+        const ok = AppState.importBackupJson(ta.value);
+        if (ok) backupModal.classList.remove('open');
+      });
+    }
+
     document.body.addEventListener('pointerdown', () => {
       if (AppState.soundEnabled) global.PianoAudio.unlock();
     }, { once: true });
 
-    // Header: Circle of Fifths Test (opens circle.html in new window, or fallback modal)
+    // Slide-out Left Navigation Drawer
+    const drawerToggleBtn = document.getElementById('btn-nav-drawer');
+    const drawerEl = document.getElementById('nav-drawer');
+    const drawerBackdrop = document.getElementById('nav-drawer-backdrop');
+    const drawerCloseBtn = document.getElementById('nav-drawer-close');
+    const headerTitleEl = document.getElementById('header-section-title');
+
+    const openNavDrawer = () => {
+      if (!drawerEl || !drawerBackdrop) return;
+      drawerEl.classList.add('open');
+      drawerEl.setAttribute('aria-hidden', 'false');
+      drawerBackdrop.classList.add('open');
+      if (drawerToggleBtn) drawerToggleBtn.setAttribute('aria-expanded', 'true');
+    };
+    const closeNavDrawer = () => {
+      if (!drawerEl || !drawerBackdrop) return;
+      drawerEl.classList.remove('open');
+      drawerEl.setAttribute('aria-hidden', 'true');
+      drawerBackdrop.classList.remove('open');
+      if (drawerToggleBtn) drawerToggleBtn.setAttribute('aria-expanded', 'false');
+    };
+
+    if (drawerToggleBtn) drawerToggleBtn.addEventListener('click', openNavDrawer);
+    if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeNavDrawer);
+    if (drawerBackdrop) drawerBackdrop.addEventListener('click', closeNavDrawer);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && drawerEl && drawerEl.classList.contains('open')) {
+        closeNavDrawer();
+      }
+    });
+
+    // Circle of Fifths (in Drawer — opens circle.html in new window, or fallback modal)
     const cofModal = document.getElementById('cof-modal');
     const cofMount = document.getElementById('cof-modal-body');
     let cofMounted = false;
@@ -617,6 +913,7 @@
     };
 
     document.getElementById('btn-cof').addEventListener('click', () => {
+      closeNavDrawer();
       const win = window.open('circle.html', '_blank', 'width=1120,height=820');
       if (!win || win.closed || typeof win.closed === 'undefined') {
         openCofFallback();
@@ -630,46 +927,63 @@
       window.open('circle.html', '_blank', 'width=1120,height=820');
     });
 
-    // Tabs
+    // Tabs (Drawer Navigation + Section Title Sync)
     const tabBtns = document.querySelectorAll('.tab-btn');
     const panels = document.querySelectorAll('.tab-panel');
+
+    const switchToTab = (target, persist) => {
+      let matchedBtn = null;
+      tabBtns.forEach(b => {
+        const isMatch = b.getAttribute('data-tab') === target;
+        b.classList.toggle('active', isMatch);
+        if (isMatch) matchedBtn = b;
+      });
+      if (!matchedBtn) return;
+      panels.forEach(p => p.classList.toggle('active', p.id === target));
+      if (headerTitleEl) headerTitleEl.textContent = matchedBtn.textContent.trim();
+      AppState.activeTab = target;
+      if (persist !== false) AppState.save();
+
+      if (target === 'tab-deck-flashcards' && global.DeckFlashcardsModule) {
+        global.DeckFlashcardsModule.syncDecks(false);
+      }
+      if (target === 'tab-flashcards' && global.FlashcardsModule) {
+        global.FlashcardsModule.syncActiveDeckLabel();
+      }
+      if (target !== 'tab-vocal' && global.VocalModule) {
+        global.VocalModule.stopExercise();
+      }
+      if (target === 'tab-notes-trainer' && global.NotesTrainerModule && global.NotesTrainerModule.piano) {
+        global.NotesTrainerModule.piano.centerOnMidi(60);
+      } else {
+        // Ensure newly revealed tabs' C1–C7 keyboard starts centered around Middle C (C4)
+        const activePanel = document.getElementById(target);
+        if (activePanel && global.PianoKeyboard && Array.isArray(global.PianoKeyboard._instances)) {
+          global.PianoKeyboard._instances.forEach(p => {
+            if (p.container && activePanel.contains(p.container) && !p._centeredOnReveal) {
+              p._centeredOnReveal = true;
+              p.centerOnMidi(60);
+            }
+          });
+        }
+      }
+      if (target !== 'tab-notes-trainer' && global.NotesTrainerModule) {
+        global.NotesTrainerModule.stop();
+        global.NotesTrainerModule.stopMic();
+      }
+      if (target !== 'tab-rhythm' && global.RhythmModule) {
+        global.RhythmModule.stop();
+      } else if (target === 'tab-rhythm' && global.RhythmModule && typeof global.RhythmModule.syncSongDecks === 'function') {
+        global.RhythmModule.syncSongDecks(false);
+      }
+    };
+    global.switchToTab = switchToTab;
+
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.getAttribute('data-tab');
-        tabBtns.forEach(b => b.classList.toggle('active', b === btn));
-        panels.forEach(p => p.classList.toggle('active', p.id === target));
-        if (target === 'tab-deck-flashcards' && global.DeckFlashcardsModule) {
-          global.DeckFlashcardsModule.syncDecks(false);
-        }
-        if (target === 'tab-flashcards' && global.FlashcardsModule) {
-          global.FlashcardsModule.syncActiveDeckLabel();
-        }
-        if (target !== 'tab-vocal' && global.VocalModule) {
-          global.VocalModule.stopExercise();
-        }
-        if (target === 'tab-notes-trainer' && global.NotesTrainerModule && global.NotesTrainerModule.piano) {
-          global.NotesTrainerModule.piano.centerOnMidi(60);
-        } else {
-          // Ensure newly revealed tabs' C1–C7 keyboard starts centered around Middle C (C4)
-          const activePanel = document.getElementById(target);
-          if (activePanel && global.PianoKeyboard && Array.isArray(global.PianoKeyboard._instances)) {
-            global.PianoKeyboard._instances.forEach(p => {
-              if (p.container && activePanel.contains(p.container) && !p._centeredOnReveal) {
-                p._centeredOnReveal = true;
-                p.centerOnMidi(60);
-              }
-            });
-          }
-        }
-        if (target !== 'tab-notes-trainer' && global.NotesTrainerModule) {
-          global.NotesTrainerModule.stop();
-          global.NotesTrainerModule.stopMic();
-        }
-        if (target !== 'tab-rhythm' && global.RhythmModule) {
-          global.RhythmModule.stop();
-        } else if (target === 'tab-rhythm' && global.RhythmModule && typeof global.RhythmModule.syncSongDecks === 'function') {
-          global.RhythmModule.syncSongDecks(false);
-        }
+        closeNavDrawer();
+        switchToTab(target, true);
       });
     });
 
@@ -695,10 +1009,13 @@
 
     // Final sync so Flashcards badge always matches the loaded active deck
     try { global.FlashcardsModule.syncActiveDeckLabel(); } catch (e) {}
+    if (AppState.activeTab && AppState.activeTab !== 'tab-decks') {
+      try { switchToTab(AppState.activeTab, false); } catch (e) {}
+    }
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 49) : 49;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 50) : 50;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

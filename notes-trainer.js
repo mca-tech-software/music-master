@@ -336,10 +336,7 @@
         else this.startMic();
       });
 
-      const midiBtn = document.getElementById('nt-midi-btn');
-      if (midiBtn && global.MidiInput) {
-        midiBtn.addEventListener('click', () => global.MidiInput.toggle());
-      }
+
     },
 
     syncOptionButtons() {
@@ -1031,6 +1028,9 @@
         this.micBuf = new Float32Array(this.analyser.fftSize);
         this.byteBuf = new Uint8Array(this.analyser.fftSize);
         this.micActive = true;
+        if (global.PianoAudio && typeof global.PianoAudio.setMicActive === 'function') {
+          global.PianoAudio.setMicActive(true, 'notes-trainer');
+        }
         this.recentMidis = [];
 
         if (btn) {
@@ -1049,6 +1049,9 @@
 
     stopMic() {
       this.micActive = false;
+      if (global.PianoAudio && typeof global.PianoAudio.setMicActive === 'function') {
+        global.PianoAudio.setMicActive(false, 'notes-trainer');
+      }
       if (this.rafId) cancelAnimationFrame(this.rafId);
       try { if (this.scriptNode) { this.scriptNode.onaudioprocess = null; this.scriptNode.disconnect(); } } catch (e) {}
       try { if (this.analyser) this.analyser.disconnect(); } catch (e) {}

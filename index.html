@@ -8,16 +8,16 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="49">
+  <meta name="app-version" content="50">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=49">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=49">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=49">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=49">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=49">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=49">
-  <link rel="manifest" href="manifest.json?v=49">
-  <link rel="stylesheet" href="styles.css?v=49">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=50">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=50">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=50">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=50">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=50">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=50">
+  <link rel="manifest" href="manifest.json?v=50">
+  <link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
   <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" style="display:none;">
@@ -28,27 +28,42 @@
     </div>
   </div>
   <header class="app-header">
-    <div class="brand-wrap">
-      <div class="brand-title"><img src="icon.svg" alt="" class="brand-icon"> Music Master</div>
-      <div class="symbol-legend">° = Diminished · ø = Half-Dim (m7♭5) · + = Augmented · Δ = Major 7/9</div>
+    <div class="header-left">
+      <button type="button" class="btn hamburger-btn" id="btn-nav-drawer" aria-label="Open Navigation Menu" aria-controls="nav-drawer" aria-expanded="false" title="Navigation Menu">☰</button>
+      <span class="header-section-title" id="header-section-title">1. Songs</span>
+      <span class="version-badge" id="header-version-badge">v50</span>
     </div>
     <div class="header-actions">
-      <button type="button" class="btn" id="btn-midi" title="Connect a USB-C or Bluetooth MIDI keyboard (e.g., Roland FP-90X)">🎹 MIDI: OFF</button>
-      <button type="button" class="btn btn-green" id="btn-cof">🎯 Circle of Fifths</button>
-      <button type="button" class="btn" id="btn-settings" aria-label="Settings" title="Sound, Notation & Color Palette">⚙️ Settings</button>
+      <button type="button" class="midi-status-pill" id="header-midi-pill" style="display:none;" title="MIDI Connected — Tap to open Settings">🎹 MIDI</button>
+      <button type="button" class="btn settings-icon-btn" id="btn-settings" aria-label="Settings" title="Settings">⚙️</button>
     </div>
   </header>
 
-  <nav class="tab-bar" role="tablist">
-    <button type="button" class="tab-btn active" data-tab="tab-decks">1. My Decks</button>
-    <button type="button" class="tab-btn" data-tab="tab-deck-flashcards">2. Flashcards</button>
-    <button type="button" class="tab-btn" data-tab="tab-notes-trainer">3. Notes Trainer</button>
-    <button type="button" class="tab-btn" data-tab="tab-rhythm">4. Rhythm Coach</button>
-    <button type="button" class="tab-btn" data-tab="tab-flashcards">5. Chord Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-jazz">6. Jazz Builder</button>
-    <button type="button" class="tab-btn" data-tab="tab-harmony">7. Harmony</button>
-    <button type="button" class="tab-btn" data-tab="tab-vocal">8. Vocal Coach</button>
-  </nav>
+  <div class="symbol-legend-bar">
+    <div class="symbol-legend">° = Diminished · ø = Half-Dim (m7♭5) · + = Augmented · Δ = Major 7/9</div>
+  </div>
+
+  <!-- Slide-out Left Navigation Drawer -->
+  <div class="nav-drawer-backdrop" id="nav-drawer-backdrop"></div>
+  <aside class="nav-drawer" id="nav-drawer" aria-label="Navigation Menu" aria-hidden="true">
+    <div class="nav-drawer-header">
+      <div class="brand-title"><img src="icon.svg?v=50" alt="" class="brand-icon"> Music Master <span class="version-badge">v50</span></div>
+      <button type="button" class="btn btn-sm" id="nav-drawer-close" aria-label="Close Menu">✕</button>
+    </div>
+    <nav class="nav-drawer-list" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="tab-decks">1. Songs</button>
+      <button type="button" class="tab-btn" data-tab="tab-deck-flashcards">2. Flashcards</button>
+      <button type="button" class="tab-btn" data-tab="tab-notes-trainer">3. Notes Trainer</button>
+      <button type="button" class="tab-btn" data-tab="tab-rhythm">4. Rhythm Coach</button>
+      <button type="button" class="tab-btn" data-tab="tab-flashcards">5. Chord Builder</button>
+      <button type="button" class="tab-btn" data-tab="tab-jazz">6. Jazz Builder</button>
+      <button type="button" class="tab-btn" data-tab="tab-harmony">7. Harmony</button>
+      <button type="button" class="tab-btn" data-tab="tab-vocal">8. Vocal Coach</button>
+    </nav>
+    <div class="nav-drawer-footer">
+      <button type="button" class="btn btn-green nav-drawer-cof-btn" id="btn-cof">🎯 Circle of Fifths</button>
+    </div>
+  </aside>
 
   <main class="main-container">
     <!-- TAB 1: FLIPPING DECK FLASHCARDS + INTEGRATED REVERSE FINDER -->
@@ -56,10 +71,11 @@
       <div class="card">
         <div class="row-between" style="margin-bottom:10px;">
           <div class="row-flex">
-            <button type="button" class="btn btn-sm active-pill" id="df-mode-cards">🃏 Study Cards</button>
-            <button type="button" class="btn btn-sm" id="df-mode-reverse">🔍 Reverse Finder</button>
-            <label class="small muted" for="df-deck-select"><strong>Study Deck:</strong></label>
+            <label class="small muted" for="df-deck-select"><strong>Flashcard Deck:</strong></label>
             <select id="df-deck-select" class="select-input"></select>
+            <button type="button" class="btn btn-sm" id="df-new-deck">+ New Deck</button>
+            <button type="button" class="btn btn-sm" id="df-rename-deck">Rename Deck</button>
+            <button type="button" class="btn btn-sm btn-danger" id="df-del-deck">Delete Deck</button>
           </div>
           <div class="row-flex" id="df-card-top-controls">
             <label class="small muted" for="df-keysig-select"><strong>Key Sig:</strong></label>
@@ -150,30 +166,6 @@
           <div style="text-align:center;margin-bottom:6px;"><span class="midi-pill" id="df-midi-feedback" style="display:none;">🎹 MIDI Ready</span></div>
         </div>
 
-        <!-- INTEGRATED REVERSE FINDER VIEW -->
-        <div id="df-reverse-view" style="display:none;">
-          <div class="stage-display">
-            <div class="big-chord" id="df-rev-title">Tap keys or frets below to identify any chord</div>
-            <div class="chord-sub" id="df-rev-detail">Lowest note is highlighted in amber (BASS) for inversions and slash chords.</div>
-            <div class="small muted" id="df-rev-alts"></div>
-            <div class="small" id="df-rev-status" style="color:#4ade80;margin-top:4px;"></div>
-          </div>
-          <div class="row-between" style="margin:8px 0 10px;">
-            <div class="row-flex">
-              <button type="button" class="btn btn-primary" id="df-rev-play">▶ Play Selected</button>
-              <button type="button" class="btn" id="df-rev-clear">Clear Keys</button>
-            </div>
-            <div class="row-flex">
-              <select id="df-rev-beats" class="select-input" style="min-height:36px;" title="Beats when adding to Study Deck">
-                <option value="2">2 beats</option>
-                <option value="4" selected>4 beats</option>
-                <option value="6">6 beats</option>
-                <option value="8">8 beats</option>
-              </select>
-              <button type="button" class="btn btn-green" id="df-rev-add-deck">+ Add to Study Deck</button>
-            </div>
-          </div>
-        </div>
 
         <div id="df-piano"></div>
       </div>
@@ -187,7 +179,6 @@
             <button type="button" class="btn btn-green" id="nt-start-stop">▶ Start Trainer</button>
             <button type="button" class="btn btn-amber" id="nt-pause-resume" style="display:none;">⏸ Pause</button>
             <button type="button" class="btn" id="nt-skip">⏭ Next Note</button>
-            <button type="button" class="btn btn-sm" id="nt-midi-btn" title="Connect USB-C / Bluetooth MIDI keyboard">🎹 MIDI: OFF</button>
             <button type="button" class="btn btn-sm" id="nt-mic-btn" title="Optionally listen via microphone for your real piano or guitar">🎤 Live Mic: OFF</button>
           </div>
           <div class="row-flex nt-scoreboard">
@@ -258,7 +249,6 @@
             <button type="button" class="btn btn-sm" id="rh-mode-song">🎶 Song Play-Along</button>
             <button type="button" class="btn btn-green" id="rh-start-stop">▶ Start Metronome</button>
             <button type="button" class="btn btn-amber" id="rh-pause-resume" style="display:none;">⏸ Pause</button>
-            <button type="button" class="btn btn-sm" id="rh-midi-btn" title="Connect USB-C / Bluetooth MIDI keyboard">🎹 MIDI: OFF</button>
           </div>
           <div class="row-flex">
             <span class="badge nt-score-right">On-Beat: <strong id="rh-stat-onbeat">—</strong></span>
@@ -564,20 +554,12 @@
       <div class="card">
         <div class="row-between" style="margin-bottom:10px;">
           <div class="row-flex">
+            <label class="small muted" for="dk-select"><strong>Song:</strong></label>
             <select id="dk-select" class="select-input"></select>
-            <button type="button" class="btn btn-sm active-pill" id="dk-type-song" title="Song mode: allows repeating/duplicating chords for full song progressions">🎵 Song</button>
-            <button type="button" class="btn btn-sm" id="dk-type-flashcard" title="Flashcard Deck mode: keeps individual unique chords for study">🃏 Flashcard Deck</button>
             <button type="button" class="btn btn-sm" id="dk-new">+ New Song</button>
-            <button type="button" class="btn btn-sm" id="dk-rename">Rename</button>
-            <button type="button" class="btn btn-sm" id="dk-dup">Copy Deck</button>
-            <button type="button" class="btn btn-sm btn-danger" id="dk-del">Delete</button>
-          </div>
-          <div class="row-flex">
-            <button type="button" class="btn btn-sm" id="dk-save-json">💾 Save Deck (.json)</button>
-            <button type="button" class="btn btn-sm" id="dk-export-all">📦 Export All (.json)</button>
-            <button type="button" class="btn btn-sm" id="dk-import-btn">📂 Load / Import (.json)</button>
-            <button type="button" class="btn btn-sm" id="dk-copypaste-btn">📋 Copy / Paste Backup</button>
-            <input type="file" id="dk-import-file" accept=".json,application/json" style="display:none;">
+            <button type="button" class="btn btn-sm" id="dk-rename">Rename Song</button>
+            <button type="button" class="btn btn-sm" id="dk-dup">Copy Song</button>
+            <button type="button" class="btn btn-sm btn-danger" id="dk-del">Delete Song</button>
           </div>
         </div>
 
@@ -596,8 +578,8 @@
             <button type="button" class="btn" id="dk-prev">◀ Prev Chord</button>
             <button type="button" class="btn btn-green" id="dk-play-song">▶ Play Song</button>
             <button type="button" class="btn" id="dk-next">Next Chord ▶</button>
-            <button type="button" class="btn btn-sm" id="dk-edit-btn" title="Edit the currently highlighted card">✏️ Edit Card</button>
-            <button type="button" class="btn btn-sm" id="dk-dup-card" title="Duplicate the currently highlighted chord in this song">⧉ Duplicate Card</button>
+            <button type="button" class="btn btn-sm" id="dk-edit-btn" title="Edit the currently highlighted chord">✏️ Edit Chord</button>
+            <button type="button" class="btn btn-sm" id="dk-dup-card" title="Duplicate the currently highlighted chord in this song">⧉ Duplicate Chord</button>
           </div>
           <div class="row-flex">
             <label class="small muted">Tempo:</label>
@@ -619,7 +601,7 @@
       <!-- Inline Edit Highlighted Card Panel -->
       <div id="dk-edit-panel" class="card" style="display:none;border-color:var(--accent);">
         <div class="row-between" style="margin-bottom:8px;">
-          <strong id="dk-edit-heading">✏️ Edit Highlighted Card</strong>
+          <strong id="dk-edit-heading">✏️ Edit Highlighted Chord</strong>
           <span class="small muted" id="dk-edit-custom-note" style="display:none;color:#fbbf24;">Saving replaces this card's custom Jazz/Harmony voicing with the selected chord.</span>
         </div>
         <div class="row-flex">
@@ -646,7 +628,7 @@
         <div id="dk-seq-strip" class="seq-strip"></div>
 
         <div class="filter-section" style="margin-top:12px;">
-          <div class="filter-label" style="margin-bottom:8px;">Append Chord to Active Deck</div>
+          <div class="filter-label" style="margin-bottom:8px;">Append Chord to Active Song</div>
           <div class="row-flex">
             <select id="dk-add-root" class="select-input"></select>
             <select id="dk-add-type" class="select-input"></select>
@@ -1007,13 +989,28 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v49)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v49</div>
+            <strong>App Updates (v50)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v50</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
             <button type="button" class="btn btn-sm" id="btn-force-refresh" title="Clear cached app files and reload fresh from GitHub (keeps all saved decks and settings)">♻️ Force Refresh Files</button>
             <button type="button" class="btn btn-sm btn-green" id="btn-settings-update-now" style="display:none;">⬇ Update Now</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section" style="margin-top:12px;">
+        <div class="settings-row">
+          <div>
+            <strong>💾 Backup &amp; Restore</strong>
+            <div class="small muted">Export or restore one full-session .json with all Songs, Flashcard Decks, Review Pile, active session state, and preferences (v49 backups supported).</div>
+          </div>
+          <div class="row-flex">
+            <button type="button" class="btn btn-sm btn-primary" id="settings-export-all">📦 Export Full Session (.json)</button>
+            <button type="button" class="btn btn-sm" id="settings-import-btn">📂 Load / Import (.json)</button>
+            <button type="button" class="btn btn-sm" id="settings-copypaste-btn">📋 Copy / Paste Backup</button>
+            <input type="file" id="settings-import-file" accept=".json,application/json" style="display:none;">
           </div>
         </div>
       </div>
@@ -1037,21 +1034,21 @@
     </div>
   </div>
 
-  <script src="theme.js?v=49"></script>
-  <script src="theory.js?v=49"></script>
-  <script src="audio.js?v=49"></script>
-  <script src="midi.js?v=49"></script>
-  <script src="guitar.js?v=49"></script>
-  <script src="piano.js?v=49"></script>
-  <script src="deck-flashcards.js?v=49"></script>
-  <script src="notes-trainer.js?v=49"></script>
-  <script src="rhythm.js?v=49"></script>
-  <script src="flashcards.js?v=49"></script>
-  <script src="jazz.js?v=49"></script>
-  <script src="decks.js?v=49"></script>
-  <script src="circle.js?v=49"></script>
-  <script src="harmony.js?v=49"></script>
-  <script src="vocal.js?v=49"></script>
-  <script src="app.js?v=49"></script>
+  <script src="theme.js?v=50"></script>
+  <script src="theory.js?v=50"></script>
+  <script src="audio.js?v=50"></script>
+  <script src="midi.js?v=50"></script>
+  <script src="guitar.js?v=50"></script>
+  <script src="piano.js?v=50"></script>
+  <script src="deck-flashcards.js?v=50"></script>
+  <script src="notes-trainer.js?v=50"></script>
+  <script src="rhythm.js?v=50"></script>
+  <script src="flashcards.js?v=50"></script>
+  <script src="jazz.js?v=50"></script>
+  <script src="decks.js?v=50"></script>
+  <script src="circle.js?v=50"></script>
+  <script src="harmony.js?v=50"></script>
+  <script src="vocal.js?v=50"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>

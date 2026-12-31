@@ -965,6 +965,9 @@
         this.micBuf = new Float32Array(this.analyser.fftSize);
         this.byteBuf = new Uint8Array(this.analyser.fftSize);
         this.micActive = true;
+        if (global.PianoAudio && typeof global.PianoAudio.setMicActive === 'function') {
+          global.PianoAudio.setMicActive(true, 'vocal');
+        }
         if (this.playing) this.micUsedInSession = true;
         this.recentFreqs = [];
         this.frameCount = 0;
@@ -986,6 +989,9 @@
 
     stopMic() {
       this.micActive = false;
+      if (global.PianoAudio && typeof global.PianoAudio.setMicActive === 'function') {
+        global.PianoAudio.setMicActive(false, 'vocal');
+      }
       if (this.rafId) cancelAnimationFrame(this.rafId);
       if (this.wakeHandler) {
         document.body.removeEventListener('pointerdown', this.wakeHandler);

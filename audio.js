@@ -1,4 +1,4 @@
-/* Polyphonic Web Audio Piano Synthesizer (iPad Safari Safe + Master Volume + Warm Feedback Controls) */
+/* Polyphonic Web Audio Piano Synthesizer (iPad Safari & MIDIWeb Browser Auto-Recovery + Master Volume + Warm Feedback Controls) */
 (function (global) {
   'use strict';
 
@@ -9,20 +9,201 @@
   let feedbackEnabled = true;        // Separate toggle for right/wrong chimes & buzzes
   let autoMuteFeedbackOnMidi = true; // Auto-mute chimes/buzzes when USB-C MIDI keyboard is connected
 
+  // Live Mic protection & clock-freeze auto-recovery state
+  const activeMicSources = new Set();
+  let micActiveFlag = false;
+  let lastClockSampleTime = 0;
+  let lastClockSampleWall = 0;
+  let recoveryInFlight = false;
+
+  function isMicActive() {
+    if (micActiveFlag || activeMicSources.size > 0) return true;
+    if (global.NotesTrainerModule && global.NotesTrainerModule.micActive) return true;
+    if (global.VocalModule && global.VocalModule.micActive) return true;
+    return false;
+  }
+
+  function setMicActive(val, sourceKey) {
+    if (sourceKey) {
+      if (val) activeMicSources.add(String(sourceKey));
+      else activeMicSources.delete(String(sourceKey));
+    } else {
+      micActiveFlag = Boolean(val);
+      if (!val) activeMicSources.clear();
+    }
+  }
+
+  function createFreshContext() {
+    const AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return null;
+    if (ctx) {
+      try { ctx.onstatechange = null; } catch (e) {}
+      if (ctx.state !== 'closed') {
+        try { ctx.close().catch(() => {}); } catch (e) {}
+      }
+    }
+    ctx = new AC();
+    masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(masterVolume, ctx.currentTime);
+    masterGain.connect(ctx.destination);
+    lastClockSampleTime = ctx.currentTime;
+    lastClockSampleWall = performance.now();
+
+    const boundCtx = ctx;
+    try {
+      boundCtx.onstatechange = () => {
+        if (ctx !== boundCtx) return;
+        if (boundCtx.state === 'closed' || boundCtx.state === 'interrupted') {
+          if (!isMicActive()) {
+            rebuildContext('statechange:' + boundCtx.state);
+          }
+        }
+      };
+    } catch (e) {}
+
+    return ctx;
+  }
+
+  function rebuildContext(reason) {
+    if (isMicActive()) return ctx;
+    const fresh = createFreshContext();
+    if (fresh && fresh.state !== 'running') {
+      try { fresh.resume().catch(() => {}); } catch (e) {}
+    }
+    return fresh;
+  }
+
+  function isClockFrozen(c) {
+    if (!c || c.state !== 'running') return false;
+    const nowWall = performance.now();
+    const curTime = c.currentTime;
+    if (lastClockSampleWall > 0 && (nowWall - lastClockSampleWall) > 350) {
+      const deltaAudio = curTime - lastClockSampleTime;
+      lastClockSampleTime = curTime;
+      lastClockSampleWall = nowWall;
+      return deltaAudio < 0.001;
+    }
+    if (lastClockSampleWall === 0) {
+      lastClockSampleTime = curTime;
+      lastClockSampleWall = nowWall;
+    }
+    return false;
+  }
+
   function ensureContext() {
     if (!ctx) {
-      const AC = global.AudioContext || global.webkitAudioContext;
-      if (!AC) return null;
-      ctx = new AC();
-      masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(masterVolume, ctx.currentTime);
-      masterGain.connect(ctx.destination);
+      return createFreshContext();
+    }
+    if (ctx.state === 'closed') {
+      return createFreshContext();
+    }
+    if (!isMicActive()) {
+      if (ctx.state === 'interrupted' || isClockFrozen(ctx)) {
+        return rebuildContext('ensure:' + ctx.state);
+      }
     }
     return ctx;
   }
 
+  function recoverIfStalled(reason) {
+    if (isMicActive()) return false;
+    if (!ctx) {
+      createFreshContext();
+      return true;
+    }
+    if (ctx.state === 'closed' || ctx.state === 'interrupted') {
+      rebuildContext(reason || 'stalled');
+      return true;
+    }
+    if (ctx.state === 'suspended') {
+      try { ctx.resume().catch(() => {}); } catch (e) {}
+    }
+    if (recoveryInFlight) return false;
+    recoveryInFlight = true;
+
+    const probedCtx = ctx;
+    const t0 = probedCtx.currentTime;
+    setTimeout(() => {
+      recoveryInFlight = false;
+      if (isMicActive()) return;
+      if (ctx !== probedCtx) return;
+      const stalled = (
+        probedCtx.state === 'closed' ||
+        probedCtx.state === 'interrupted' ||
+        (probedCtx.state === 'running' && (probedCtx.currentTime - t0) < 0.005)
+      );
+      if (stalled) {
+        rebuildContext((reason || 'probe') + ':frozen');
+      } else if (probedCtx.state === 'running') {
+        lastClockSampleTime = probedCtx.currentTime;
+        lastClockSampleWall = performance.now();
+      }
+    }, 180);
+    return true;
+  }
+
+  function runWithHealthyContext(callback) {
+    let c = ensureContext();
+    if (!c) return;
+    if (c.state === 'running') {
+      lastClockSampleTime = c.currentTime;
+      lastClockSampleWall = performance.now();
+      try {
+        callback(c);
+      } catch (e) {
+        if (!isMicActive()) {
+          const fresh = rebuildContext('play-error');
+          if (fresh) {
+            fresh.resume().then(() => { try { callback(fresh); } catch (e2) {} }).catch(() => {});
+          }
+        }
+      }
+      return;
+    }
+
+    const attempted = c;
+    let settled = false;
+    const fallbackTimer = setTimeout(() => {
+      if (settled || isMicActive()) return;
+      settled = true;
+      if (ctx === attempted && attempted.state !== 'running') {
+        const fresh = rebuildContext('resume-timeout');
+        if (fresh) {
+          fresh.resume().then(() => { try { callback(fresh); } catch (e) {} }).catch(() => {});
+        }
+      }
+    }, 260);
+
+    attempted.resume().then(() => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(fallbackTimer);
+      if (!enabled) return;
+      if (attempted.state === 'running') {
+        lastClockSampleTime = attempted.currentTime;
+        lastClockSampleWall = performance.now();
+        callback(attempted);
+      } else if (!isMicActive()) {
+        const fresh = rebuildContext('post-resume-not-running');
+        if (fresh) {
+          fresh.resume().then(() => { if (enabled) callback(fresh); }).catch(() => {});
+        }
+      }
+    }).catch(() => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(fallbackTimer);
+      if (!isMicActive()) {
+        const fresh = rebuildContext('resume-rejected');
+        if (fresh) {
+          fresh.resume().then(() => { if (enabled) callback(fresh); }).catch(() => {});
+        }
+      }
+    });
+  }
+
   function getOutNode(c) {
-    if (!masterGain && c) {
+    if ((!masterGain || masterGain.context !== c) && c) {
       masterGain = c.createGain();
       masterGain.gain.setValueAtTime(masterVolume, c.currentTime);
       masterGain.connect(c.destination);
@@ -165,23 +346,15 @@
   }
 
   function playNotes(midiNotes, options) {
-    if (!enabled) return;
-    const c = ensureContext();
-    if (!c || !midiNotes || !midiNotes.length) return;
-    if (c.state !== 'running') {
-      c.resume().then(() => {
-        if (enabled) schedulePlay(c, midiNotes, options);
-      }).catch(() => {});
-    } else {
-      schedulePlay(c, midiNotes, options);
-    }
+    if (!enabled || !midiNotes || !midiNotes.length) return;
+    runWithHealthyContext((c) => {
+      if (enabled) schedulePlay(c, midiNotes, options);
+    });
   }
 
   function playClick(level) {
     if (!enabled) return;
-    const c = ensureContext();
-    if (!c) return;
-    const fire = () => {
+    runWithHealthyContext((c) => {
       if (!enabled) return;
       const now = c.currentTime + 0.005;
       const osc = c.createOscillator();
@@ -206,20 +379,13 @@
       gain.connect(getOutNode(c));
       osc.start(now);
       osc.stop(now + dur + 0.01);
-    };
-    if (c.state !== 'running') {
-      c.resume().then(fire).catch(() => {});
-    } else {
-      fire();
-    }
+    });
   }
 
   // Warm, low-passed marimba-style confirmation chime (headphone-safe, zero shrill overtones)
   function playChime() {
     if (!shouldPlayFeedback()) return;
-    const c = ensureContext();
-    if (!c) return;
-    const fire = () => {
+    runWithHealthyContext((c) => {
       if (!shouldPlayFeedback()) return;
       const now = c.currentTime + 0.005;
       const filter = c.createBiquadFilter();
@@ -244,20 +410,13 @@
         osc.start(t);
         osc.stop(t + 0.29);
       });
-    };
-    if (c.state !== 'running') {
-      c.resume().then(fire).catch(() => {});
-    } else {
-      fire();
-    }
+    });
   }
 
   // Softened low-pass feedback buzz (headphone-safe)
   function playBuzz() {
     if (!shouldPlayFeedback()) return;
-    const c = ensureContext();
-    if (!c) return;
-    const fire = () => {
+    runWithHealthyContext((c) => {
       if (!shouldPlayFeedback()) return;
       const now = c.currentTime + 0.005;
       const filter = c.createBiquadFilter();
@@ -287,17 +446,24 @@
       osc2.start(now);
       osc1.stop(now + 0.27);
       osc2.stop(now + 0.27);
-    };
-    if (c.state !== 'running') {
-      c.resume().then(fire).catch(() => {});
-    } else {
-      fire();
-    }
+    });
+  }
+
+  // Auto-recover when returning from background in iPadOS PWA / MIDIWeb Browser
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && enabled) {
+        recoverIfStalled('visibility');
+      }
+    });
   }
 
   global.PianoAudio = {
     getContext: ensureContext,
     unlock,
+    recoverIfStalled,
+    setMicActive,
+    isMicActive,
     playNotes,
     playClick,
     playChime,
