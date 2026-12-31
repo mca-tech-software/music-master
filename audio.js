@@ -1,17 +1,33 @@
-/* Polyphonic Web Audio Piano Synthesizer (iPad Safari Safe + Sound ON/OFF Toggle) */
+/* Polyphonic Web Audio Piano Synthesizer (iPad Safari Safe + Master Volume + Warm Feedback Controls) */
 (function (global) {
   'use strict';
 
   let ctx = null;
+  let masterGain = null;
   let enabled = true;
+  let masterVolume = 0.85;           // 0.0 .. 1.0 (works even when iPadOS locks hardware volume over USB-C)
+  let feedbackEnabled = true;        // Separate toggle for right/wrong chimes & buzzes
+  let autoMuteFeedbackOnMidi = true; // Auto-mute chimes/buzzes when USB-C MIDI keyboard is connected
 
   function ensureContext() {
     if (!ctx) {
       const AC = global.AudioContext || global.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+      masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(masterVolume, ctx.currentTime);
+      masterGain.connect(ctx.destination);
     }
     return ctx;
+  }
+
+  function getOutNode(c) {
+    if (!masterGain && c) {
+      masterGain = c.createGain();
+      masterGain.gain.setValueAtTime(masterVolume, c.currentTime);
+      masterGain.connect(c.destination);
+    }
+    return masterGain || (c && c.destination);
   }
 
   function setEnabled(val) {
@@ -21,6 +37,46 @@
 
   function isEnabled() {
     return enabled;
+  }
+
+  function setMasterVolume(vol01) {
+    const clamped = Math.max(0, Math.min(1, Number(vol01)));
+    masterVolume = isNaN(clamped) ? 0.85 : clamped;
+    if (ctx && masterGain) {
+      try {
+        masterGain.gain.setTargetAtTime(masterVolume, ctx.currentTime, 0.015);
+      } catch (e) {
+        masterGain.gain.setValueAtTime(masterVolume, ctx.currentTime);
+      }
+    }
+  }
+
+  function getMasterVolume() {
+    return masterVolume;
+  }
+
+  function setFeedbackEnabled(val) {
+    feedbackEnabled = Boolean(val);
+  }
+
+  function isFeedbackEnabled() {
+    return feedbackEnabled;
+  }
+
+  function setAutoMuteFeedbackOnMidi(val) {
+    autoMuteFeedbackOnMidi = Boolean(val);
+  }
+
+  function isAutoMuteFeedbackOnMidi() {
+    return autoMuteFeedbackOnMidi;
+  }
+
+  function shouldPlayFeedback() {
+    if (!enabled || !feedbackEnabled) return false;
+    if (autoMuteFeedbackOnMidi && global.MidiInput && typeof global.MidiInput.isConnected === 'function' && global.MidiInput.isConnected()) {
+      return false;
+    }
+    return true;
   }
 
   function unlock() {
@@ -34,7 +90,7 @@
       const gain = c.createGain();
       gain.gain.setValueAtTime(0.0001, c.currentTime);
       osc.connect(gain);
-      gain.connect(c.destination);
+      gain.connect(getOutNode(c));
       osc.start(c.currentTime);
       osc.stop(c.currentTime + 0.02);
     } catch (e) {}
@@ -43,11 +99,11 @@
 
   function playTone(c, midi, startTime, duration, volume) {
     const freq = global.Theory.midiToFreq(midi);
-    const master = c.createGain();
-    master.gain.setValueAtTime(0.0001, startTime);
-    master.gain.linearRampToValueAtTime(volume, startTime + 0.015);
-    master.gain.exponentialRampToValueAtTime(volume * 0.45, startTime + Math.min(0.35, duration * 0.4));
-    master.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
+    const env = c.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(volume, startTime + 0.015);
+    env.gain.exponentialRampToValueAtTime(volume * 0.45, startTime + Math.min(0.35, duration * 0.4));
+    env.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
 
     const osc1 = c.createOscillator();
     osc1.type = 'triangle';
@@ -65,12 +121,12 @@
     const g3 = c.createGain();
     g3.gain.setValueAtTime(0.08, startTime);
 
-    osc1.connect(master);
+    osc1.connect(env);
     osc2.connect(g2);
-    g2.connect(master);
+    g2.connect(env);
     osc3.connect(g3);
-    g3.connect(master);
-    master.connect(c.destination);
+    g3.connect(env);
+    env.connect(getOutNode(c));
 
     osc1.start(startTime);
     osc2.start(startTime);
@@ -82,7 +138,7 @@
 
   function schedulePlay(c, midiNotes, options) {
     const opts = options || {};
-    const style = opts.style || 'block'; // block | arp | pulse
+    const style = opts.style || 'block'; // block | arp | pulse | strum
     const duration = opts.duration || 1.3;
     const ordered = Array.from(new Set(midiNotes)).sort((a, b) => a - b);
     const vol = Math.min(0.26, 0.72 / Math.max(1, ordered.length));
@@ -121,7 +177,6 @@
     }
   }
 
-
   function playClick(level) {
     if (!enabled) return;
     const c = ensureContext();
@@ -148,7 +203,7 @@
       gain.gain.linearRampToValueAtTime(amp, now + 0.003);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
       osc.connect(gain);
-      gain.connect(c.destination);
+      gain.connect(getOutNode(c));
       osc.start(now);
       osc.stop(now + dur + 0.01);
     };
@@ -159,41 +214,35 @@
     }
   }
 
-
+  // Warm, low-passed marimba-style confirmation chime (headphone-safe, zero shrill overtones)
   function playChime() {
-    if (!enabled) return;
+    if (!shouldPlayFeedback()) return;
     const c = ensureContext();
     if (!c) return;
     const fire = () => {
-      if (!enabled) return;
+      if (!shouldPlayFeedback()) return;
       const now = c.currentTime + 0.005;
-      const notes = [880, 1318.51]; // A5 -> E6 bright chime
-      notes.forEach((freq, idx) => {
-        const t = now + idx * 0.07;
-        const osc = c.createOscillator();
-        const over = c.createOscillator();
-        const gain = c.createGain();
-        const overGain = c.createGain();
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1350, now);
+      filter.connect(getOutNode(c));
 
+      const notes = [523.25, 783.99]; // Warm C5 -> G5 soft wooden bell
+      notes.forEach((freq, idx) => {
+        const t = now + idx * 0.068;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, t);
-        over.type = 'triangle';
-        over.frequency.setValueAtTime(freq * 2, t);
-        overGain.gain.setValueAtTime(0.18, t);
 
         gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.linearRampToValueAtTime(0.24, t + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0006, t + 0.36);
+        gain.gain.linearRampToValueAtTime(0.14, t + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.0006, t + 0.26);
 
         osc.connect(gain);
-        over.connect(overGain);
-        overGain.connect(gain);
-        gain.connect(c.destination);
-
+        gain.connect(filter);
         osc.start(t);
-        over.start(t);
-        osc.stop(t + 0.4);
-        over.stop(t + 0.4);
+        osc.stop(t + 0.29);
       });
     };
     if (c.state !== 'running') {
@@ -203,22 +252,23 @@
     }
   }
 
+  // Softened low-pass feedback buzz (headphone-safe)
   function playBuzz() {
-    if (!enabled) return;
+    if (!shouldPlayFeedback()) return;
     const c = ensureContext();
     if (!c) return;
     const fire = () => {
-      if (!enabled) return;
+      if (!shouldPlayFeedback()) return;
       const now = c.currentTime + 0.005;
       const filter = c.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(720, now);
+      filter.frequency.setValueAtTime(520, now);
 
       const gain = c.createGain();
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.22, now + 0.012);
-      gain.gain.setValueAtTime(0.20, now + 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+      gain.gain.linearRampToValueAtTime(0.15, now + 0.014);
+      gain.gain.setValueAtTime(0.13, now + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
 
       const osc1 = c.createOscillator();
       osc1.type = 'sawtooth';
@@ -231,12 +281,12 @@
       osc1.connect(filter);
       osc2.connect(filter);
       filter.connect(gain);
-      gain.connect(c.destination);
+      gain.connect(getOutNode(c));
 
       osc1.start(now);
       osc2.start(now);
-      osc1.stop(now + 0.31);
-      osc2.stop(now + 0.31);
+      osc1.stop(now + 0.27);
+      osc2.stop(now + 0.27);
     };
     if (c.state !== 'running') {
       c.resume().then(fire).catch(() => {});
@@ -254,6 +304,12 @@
     playBuzz,
     setEnabled,
     isEnabled,
+    setMasterVolume,
+    getMasterVolume,
+    setFeedbackEnabled,
+    isFeedbackEnabled,
+    setAutoMuteFeedbackOnMidi,
+    isAutoMuteFeedbackOnMidi,
     isReady: () => Boolean(ctx && ctx.state === 'running')
   };
 })(window);

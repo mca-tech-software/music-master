@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v47';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v48';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -145,6 +145,9 @@
   const AppState = {
     useSymbols: true,
     soundEnabled: true,
+    masterVolume: 85,
+    feedbackSounds: true,
+    autoMuteFeedbackOnMidi: true,
     instrument: 'piano',
     guitarCapo: 0,
     guitarCapoKey: '',
@@ -215,6 +218,11 @@
         const parsed = JSON.parse(raw);
         if (typeof parsed.useSymbols === 'boolean') this.useSymbols = parsed.useSymbols;
         if (typeof parsed.soundEnabled === 'boolean') this.soundEnabled = parsed.soundEnabled;
+        if (typeof parsed.masterVolume === 'number') {
+          this.masterVolume = Math.max(0, Math.min(100, Math.round(parsed.masterVolume)));
+        }
+        if (typeof parsed.feedbackSounds === 'boolean') this.feedbackSounds = parsed.feedbackSounds;
+        if (typeof parsed.autoMuteFeedbackOnMidi === 'boolean') this.autoMuteFeedbackOnMidi = parsed.autoMuteFeedbackOnMidi;
         if (parsed.instrument === 'guitar' || parsed.instrument === 'piano') this.instrument = parsed.instrument;
         if (typeof parsed.guitarCapo === 'number') this.guitarCapo = Math.max(0, Math.min(10, parsed.guitarCapo));
         if (typeof parsed.guitarCapoKey === 'string') this.guitarCapoKey = parsed.guitarCapoKey;
@@ -254,6 +262,9 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           useSymbols: this.useSymbols,
           soundEnabled: this.soundEnabled,
+          masterVolume: this.masterVolume,
+          feedbackSounds: this.feedbackSounds,
+          autoMuteFeedbackOnMidi: this.autoMuteFeedbackOnMidi,
           instrument: this.instrument,
           guitarCapo: this.guitarCapo,
           guitarCapoKey: this.guitarCapoKey,
@@ -278,6 +289,9 @@
         customBg: (global.ThemeManager && global.ThemeManager.customBg) ? global.ThemeManager.customBg : '#1e3a5f',
         useSymbols: Boolean(this.useSymbols),
         soundEnabled: Boolean(this.soundEnabled),
+        masterVolume: this.masterVolume,
+        feedbackSounds: Boolean(this.feedbackSounds),
+        autoMuteFeedbackOnMidi: Boolean(this.autoMuteFeedbackOnMidi),
         instrument: this.instrument,
         guitarCapo: this.guitarCapo,
         guitarCapoKey: this.guitarCapoKey,
@@ -304,6 +318,21 @@
         this.soundEnabled = settings.soundEnabled;
         global.PianoAudio.setEnabled(this.soundEnabled);
         if (typeof global.syncAudioUI === 'function') global.syncAudioUI();
+      }
+      if (typeof settings.masterVolume === 'number') {
+        this.masterVolume = Math.max(0, Math.min(100, Math.round(settings.masterVolume)));
+        if (global.PianoAudio && global.PianoAudio.setMasterVolume) global.PianoAudio.setMasterVolume(this.masterVolume / 100);
+        if (typeof global.syncAudioExtrasUI === 'function') global.syncAudioExtrasUI();
+      }
+      if (typeof settings.feedbackSounds === 'boolean') {
+        this.feedbackSounds = settings.feedbackSounds;
+        if (global.PianoAudio && global.PianoAudio.setFeedbackEnabled) global.PianoAudio.setFeedbackEnabled(this.feedbackSounds);
+        if (typeof global.syncAudioExtrasUI === 'function') global.syncAudioExtrasUI();
+      }
+      if (typeof settings.autoMuteFeedbackOnMidi === 'boolean') {
+        this.autoMuteFeedbackOnMidi = settings.autoMuteFeedbackOnMidi;
+        if (global.PianoAudio && global.PianoAudio.setAutoMuteFeedbackOnMidi) global.PianoAudio.setAutoMuteFeedbackOnMidi(this.autoMuteFeedbackOnMidi);
+        if (typeof global.syncAudioExtrasUI === 'function') global.syncAudioExtrasUI();
       }
 
       if (settings.instrument === 'guitar' || settings.instrument === 'piano') {
@@ -411,7 +440,56 @@
     };
     global.syncAudioUI = syncAudioUI;
     global.PianoAudio.setEnabled(AppState.soundEnabled);
+    if (global.PianoAudio.setMasterVolume) global.PianoAudio.setMasterVolume(AppState.masterVolume / 100);
+    if (global.PianoAudio.setFeedbackEnabled) global.PianoAudio.setFeedbackEnabled(AppState.feedbackSounds);
+    if (global.PianoAudio.setAutoMuteFeedbackOnMidi) global.PianoAudio.setAutoMuteFeedbackOnMidi(AppState.autoMuteFeedbackOnMidi);
     syncAudioUI();
+
+    const volSlider = document.getElementById('settings-master-vol');
+    const volVal = document.getElementById('settings-master-vol-val');
+    const fbBtn = document.getElementById('btn-feedback-sound');
+    const fbAutoBtn = document.getElementById('btn-feedback-automute');
+
+    const syncAudioExtrasUI = () => {
+      if (volSlider) volSlider.value = String(AppState.masterVolume);
+      if (volVal) volVal.textContent = `${AppState.masterVolume}%`;
+      if (fbBtn) {
+        fbBtn.textContent = AppState.feedbackSounds ? '🔔 Feedback: ON' : '🔕 Feedback: OFF';
+        fbBtn.classList.toggle('active-pill', AppState.feedbackSounds);
+      }
+      if (fbAutoBtn) {
+        fbAutoBtn.textContent = AppState.autoMuteFeedbackOnMidi ? '🎹 Auto-Mute on MIDI: ON' : '🎹 Auto-Mute on MIDI: OFF';
+        fbAutoBtn.classList.toggle('active-pill', AppState.autoMuteFeedbackOnMidi);
+      }
+    };
+    global.syncAudioExtrasUI = syncAudioExtrasUI;
+    syncAudioExtrasUI();
+
+    if (volSlider) {
+      volSlider.addEventListener('input', (e) => {
+        const v = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+        AppState.masterVolume = v;
+        if (global.PianoAudio.setMasterVolume) global.PianoAudio.setMasterVolume(v / 100);
+        AppState.save();
+        syncAudioExtrasUI();
+      });
+    }
+    if (fbBtn) {
+      fbBtn.addEventListener('click', () => {
+        AppState.feedbackSounds = !AppState.feedbackSounds;
+        if (global.PianoAudio.setFeedbackEnabled) global.PianoAudio.setFeedbackEnabled(AppState.feedbackSounds);
+        AppState.save();
+        syncAudioExtrasUI();
+      });
+    }
+    if (fbAutoBtn) {
+      fbAutoBtn.addEventListener('click', () => {
+        AppState.autoMuteFeedbackOnMidi = !AppState.autoMuteFeedbackOnMidi;
+        if (global.PianoAudio.setAutoMuteFeedbackOnMidi) global.PianoAudio.setAutoMuteFeedbackOnMidi(AppState.autoMuteFeedbackOnMidi);
+        AppState.save();
+        syncAudioExtrasUI();
+      });
+    }
 
     audioBtn.addEventListener('click', () => {
       AppState.soundEnabled = !AppState.soundEnabled;
@@ -610,7 +688,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 47) : 47;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 48) : 48;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

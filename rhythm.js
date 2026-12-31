@@ -2,6 +2,20 @@
 (function (global) {
   'use strict';
 
+  // Grand Staff diatonic step helper (matches Chord Builder — C4 = step 28)
+  const PC_TO_STEP_SHARP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+  const PC_TO_ACC_SHARP  = ['', '♯', '', '♯', '', '', '♯', '', '♯', '', '♯', ''];
+  const PC_TO_STEP_FLAT  = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6];
+  const PC_TO_ACC_FLAT   = ['', '♭', '', '♭', '', '', '♭', '', '♭', '', '♭', ''];
+
+  function midiToStaffPos(midi, preferFlat) {
+    const oct = Math.floor(midi / 12) - 1;
+    const pc = ((midi % 12) + 12) % 12;
+    const stepInOct = (preferFlat ? PC_TO_STEP_FLAT : PC_TO_STEP_SHARP)[pc];
+    const acc = (preferFlat ? PC_TO_ACC_FLAT : PC_TO_ACC_SHARP)[pc];
+    return { step: oct * 7 + stepInOct, acc };
+  }
+
   // Built-in Exercise Library (beat positions are 0-indexed within the multi-bar loop)
   const EXERCISES = [
     {
@@ -173,9 +187,10 @@
     toleranceMs: 35,          // 15..200ms
     offsetMs: 0,              // -100..+100ms
 
-    // Guided Exercise settings
+    // Guided Exercise settings (Grand Staff anchors: LH = C3 [48], RH/Any = G4 [67])
     exerciseId: 'jazz-charleston',
     handMode: 'any',          // 'any' | 'split'
+    exerciseGradeNotes: false, // false = Timing Only, true = Exact Notes (C3 / G4)
 
     // Song Play-Along settings (connected to 1. My Decks)
     songDeckIdx: 0,
@@ -186,6 +201,7 @@
     songLoopStart: 0,         // 0-indexed card start
     songLoopEnd: -1,          // -1 or card index end
     songShowKeyboard: false,
+    songShowStaffLabels: true,
     songPiano: null,
     songBars: [],             // [{ barIdx, cardIdx, name, lhMidis, rhMidis, bassPc, preferFlat, isFirstBarOfChord }]
     songTargets: [],          // [{ id, hand, barIdx, logicalBeat, actualBeat, status, deltaMs, chordInfo, graceTimer }]
@@ -594,6 +610,23 @@
       });
       document.getElementById('rh-hand-any').addEventListener('click', () => this.setHandMode('any'));
       document.getElementById('rh-hand-split').addEventListener('click', () => this.setHandMode('split'));
+      const exGradeBtn = document.getElementById('rh-ex-grade-mode');
+      if (exGradeBtn) {
+        exGradeBtn.addEventListener('click', () => {
+          this.exerciseGradeNotes = !this.exerciseGradeNotes;
+          this.syncControlsUI();
+        });
+      }
+      const exLabelsBtn = document.getElementById('rh-ex-staff-labels');
+      if (exLabelsBtn) {
+        exLabelsBtn.addEventListener('click', () => {
+          this.songShowStaffLabels = !this.songShowStaffLabels;
+          this.syncControlsUI();
+          if (this.mode === 'exercise' || this.mode === 'song') {
+            this.renderVisualStrip(0);
+          }
+        });
+      }
 
       // Song Play-Along Controls
       const rebuildSong = (restartIfRunning) => {
@@ -669,6 +702,17 @@
           this.songPiano.centerOnMidi(60);
         }
       });
+
+      const songLabelsBtn = document.getElementById('rh-song-staff-labels');
+      if (songLabelsBtn) {
+        songLabelsBtn.addEventListener('click', () => {
+          this.songShowStaffLabels = !this.songShowStaffLabels;
+          this.syncControlsUI();
+          if (this.mode === 'song') {
+            this.renderVisualStrip(0);
+          }
+        });
+      }
 
       // Custom Timing Tolerance (Presets + Custom ms input 15..200)
       const setTolerance = (ms) => {
@@ -816,6 +860,18 @@
       // Exercise Hand Mode & Description
       document.getElementById('rh-hand-any').classList.toggle('active-pill', this.handMode === 'any');
       document.getElementById('rh-hand-split').classList.toggle('active-pill', this.handMode === 'split');
+      const exGradeBtn = document.getElementById('rh-ex-grade-mode');
+      if (exGradeBtn) {
+        exGradeBtn.classList.toggle('active-pill', this.exerciseGradeNotes);
+        exGradeBtn.textContent = this.exerciseGradeNotes
+          ? (this.handMode === 'split' ? '🎹 Grade: Exact Notes (C3 / G4)' : '🎹 Grade: Exact Note (G4)')
+          : '⏱ Grade: Timing Only';
+      }
+      const exLabelsBtn = document.getElementById('rh-ex-staff-labels');
+      if (exLabelsBtn) {
+        exLabelsBtn.classList.toggle('active-pill', this.songShowStaffLabels);
+        exLabelsBtn.textContent = this.songShowStaffLabels ? 'Staff Labels: ON' : 'Staff Labels: OFF';
+      }
       const descEl = document.getElementById('rh-exercise-desc');
       if (descEl) {
         if (isEx) {
@@ -842,6 +898,11 @@
       if (songKbdBtn) {
         songKbdBtn.classList.toggle('active-pill', this.songShowKeyboard);
         songKbdBtn.textContent = this.songShowKeyboard ? '🎹 Key Guide: ON' : '🎹 Key Guide: OFF';
+      }
+      const songLabelsBtn = document.getElementById('rh-song-staff-labels');
+      if (songLabelsBtn) {
+        songLabelsBtn.classList.toggle('active-pill', this.songShowStaffLabels);
+        songLabelsBtn.textContent = this.songShowStaffLabels ? 'Staff Labels: ON' : 'Staff Labels: OFF';
       }
 
       // Tolerance Presets & Custom Input
@@ -1402,6 +1463,43 @@
           return;
         }
 
+        // Guided Exercise Exact-Note Grading (when enabled over USB-C MIDI)
+        if (!isSong && source === 'midi' && this.exerciseGradeNotes && typeof midiNote === 'number') {
+          const expectedMidi = bestTarget.hand === 'lh' ? 48 : 67; // C3 for LH, G4 for RH / Any Key
+          const expectedName = bestTarget.hand === 'lh' ? 'C3' : 'G4';
+          const noteOk = (midiNote === expectedMidi);
+          const sign = deltaMs > 0 ? '+' : '';
+          bestTarget.deltaMs = deltaMs;
+          if (timingOk && noteOk) {
+            bestTarget.status = 'ok';
+            this.stats.onBeat++;
+            this.stats.streak++;
+            if (this.stats.streak > this.stats.bestStreak) this.stats.bestStreak = this.stats.streak;
+            this.lastGrade = 'ok';
+            this.lastCustomReadout = `✔ ON BEAT + ${expectedName} (${sign}${deltaMs}ms)`;
+          } else {
+            bestTarget.status = 'warn';
+            this.stats.earlyLate++;
+            this.stats.streak = 0;
+            this.lastGrade = 'warn';
+            if (timingOk && !noteOk) {
+              const playedName = global.Theory ? global.Theory.midiToName(midiNote, false) : String(midiNote);
+              this.lastCustomReadout = `⚠ Good Timing (${sign}${deltaMs}ms) · Play ${expectedName} (hit ${playedName})`;
+            } else if (!timingOk && noteOk) {
+              this.lastCustomReadout = deltaMs < 0
+                ? `◀ ${Math.abs(deltaMs)}ms EARLY · Right Note (${expectedName})`
+                : `▶ ${deltaMs}ms LATE · Right Note (${expectedName})`;
+            } else {
+              this.lastCustomReadout = `⚠ Timing & Note off (target ${expectedName})`;
+            }
+          }
+          this._recordDelta(deltaMs);
+          this.lastDeltaMs = deltaMs;
+          this.renderGauge();
+          this.updateStatsUI();
+          return;
+        }
+
         // Standard Timing-Only Grading (Exercises, Tap Pads, or Song Timing-Only)
         if (timingOk) {
           bestTarget.status = 'ok';
@@ -1566,6 +1664,7 @@
     renderVisualStrip(playheadBeat) {
       const box = document.getElementById('rh-strip-svg');
       if (!box) return;
+      box.classList.toggle('rh-song-staff-mode', this.mode === 'song' || this.mode === 'exercise');
 
       const W = 720;
       const leftX = 56;
@@ -1615,15 +1714,27 @@
       }
 
       if (this.mode === 'song') {
-        // 2-bar scrolling window for Song Play-Along (current bar pair)
-        const H = 212;
-        const rhY = 76;
-        const lhY = 150;
+        // 2-bar Grand Staff Sheet Music View for Song Play-Along (matches Chord Builder Treble + Bass Clefs)
         const totalBars = this.songBars.length;
         if (!totalBars) {
-          box.innerHTML = `<div class="small muted" style="text-align:center;padding:24px;">No chords in selected deck.</div>`;
+          box.innerHTML = `<div class="small muted" style="text-align:center;padding:24px;color:#475569;">No chords in selected deck. Add chords in <strong>1. My Decks</strong>.</div>`;
           return;
         }
+
+        const GW = 760;
+        const GH = 258;
+        const stepPx = 5.4;
+        const trebleBottomY = 104; // E4 (step 30) -> F5 (step 38) = 60.8
+        const bassBottomY   = 204; // G2 (step 18) -> A3 (step 26) = 160.8
+        const topStaffY = trebleBottomY - 8 * stepPx; // 60.8
+
+        const sysLeftX = 24;
+        const noteAreaLeft = 98;
+        const sysRightX = GW - 20;
+        const noteAreaW = sysRightX - noteAreaLeft;
+
+        const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
+        const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
 
         const barsPerView = Math.min(2, totalBars);
         const curBarIdx = Math.floor(playheadBeat / bpb) % totalBars;
@@ -1636,76 +1747,177 @@
 
         const viewBeats = visibleBars.length * bpb;
         const windowStartBeat = windowStartBar * bpb;
-        const xForLocalBeat = (lb) => leftX + (lb / viewBeats) * usableW;
+        // Pad inside each measure slightly so beat 1 notes sit comfortably right of the clef / barline
+        const barW = noteAreaW / visibleBars.length;
+        const xForLocalBeat = (lb) => {
+          const slot = Math.floor(lb / bpb);
+          const inBar = lb - slot * bpb;
+          const barStart = noteAreaLeft + slot * barW;
+          const innerPadL = 34;
+          const innerPadR = 22;
+          return barStart + innerPadL + (inBar / bpb) * (barW - innerPadL - innerPadR);
+        };
 
-        let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="height:auto;display:block;">`;
-        s += `<rect x="${leftX}" y="30" width="${usableW}" height="150" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>`;
+        let s = `<svg viewBox="0 0 ${GW} ${GH}" width="100%" style="height:auto;display:block;margin:0 auto;">`;
 
-        s += `<line x1="${leftX}" y1="${rhY}" x2="${rightX}" y2="${rhY}" stroke="#475569" stroke-width="1.4"/>`;
-        s += `<line x1="${leftX}" y1="${lhY}" x2="${rightX}" y2="${lhY}" stroke="#475569" stroke-width="1.4"/>`;
-        s += `<text x="28" y="${rhY + 4}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#38bdf8">RH</text>`;
-        s += `<text x="28" y="${lhY + 4}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fbbf24">LH</text>`;
+        // Left & right system barlines
+        s += `<line x1="${sysLeftX}" y1="${topStaffY}" x2="${sysLeftX}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.6"/>`;
+        s += `<line x1="${sysRightX}" y1="${topStaffY}" x2="${sysRightX}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.2"/>`;
 
-        // Bar headers (Chord Names) & beat gridlines
+        // 5-line Treble & Bass Staves
+        for (let i = 0; i < 5; i++) {
+          const yt = trebleBottomY - i * (stepPx * 2);
+          const yb = bassBottomY - i * (stepPx * 2);
+          s += `<line x1="${sysLeftX}" y1="${yt}" x2="${sysRightX}" y2="${yt}" stroke="#334155" stroke-width="1.25"/>`;
+          s += `<line x1="${sysLeftX}" y1="${yb}" x2="${sysRightX}" y2="${yb}" stroke="#334155" stroke-width="1.25"/>`;
+        }
+
+        // Treble & Bass Clef glyphs
+        s += `<text x="32" y="${trebleBottomY - 6}" font-size="52" fill="#0f172a" font-family="serif">𝄞</text>`;
+        s += `<text x="34" y="${bassBottomY - 12}" font-size="40" fill="#0f172a" font-family="serif">𝄢</text>`;
+
+        // Measure headers, measure barlines, beat guides & beat count numbers
         visibleBars.forEach((bi, slotIdx) => {
           const barInfo = this.songBars[bi];
-          const bx0 = xForLocalBeat(slotIdx * bpb);
-          s += `<text x="${bx0 + 6}" y="22" font-size="13" font-weight="900" fill="${bi === curBarIdx ? '#38bdf8' : '#94a3b8'}">Bar ${bi + 1}: ${barInfo.name}</text>`;
+          const barStartX = noteAreaLeft + slotIdx * barW;
+          const isCurBar = (bi === curBarIdx);
+
+          if (slotIdx > 0) {
+            s += `<line x1="${barStartX}" y1="${topStaffY}" x2="${barStartX}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="1.8"/>`;
+          }
+
+          // Active bar subtle tint behind staff
+          if (this.running && isCurBar) {
+            s += `<rect x="${barStartX + 1}" y="${topStaffY}" width="${barW - 2}" height="${bassBottomY - topStaffY}" fill="rgba(2,132,199,0.05)"/>`;
+          }
+
+          // Chord symbol header above Treble staff
+          s += `<text x="${barStartX + 12}" y="22" font-size="14" font-weight="900" fill="${isCurBar ? '#0284c7' : '#475569'}">Bar ${bi + 1}: ${barInfo.name}</text>`;
 
           for (let b = 0; b < bpb; b++) {
             const lb = slotIdx * bpb + b;
             const bx = xForLocalBeat(lb);
-            const isBarLine = b === 0;
+            const isBeat1 = (b === 0);
             const isSixEightMid = (this.songTimeSig === '6/8' && b === 3);
-            s += `<line x1="${bx}" y1="30" x2="${bx}" y2="180" stroke="${isBarLine ? '#38bdf8' : (isSixEightMid ? '#64748b' : '#334155')}" stroke-width="${isBarLine ? '2' : '1.1'}"/>`;
-            s += `<text x="${bx + 3}" y="198" font-size="11" font-weight="800" fill="${isBarLine ? '#38bdf8' : '#94a3b8'}">${b + 1}</text>`;
+
+            s += `<line x1="${bx}" y1="${topStaffY - 6}" x2="${bx}" y2="${bassBottomY + 12}" stroke="${isBeat1 ? '#cbd5e1' : (isSixEightMid ? '#cbd5e1' : '#e2e8f0')}" stroke-width="${isBeat1 ? '1.2' : '0.9'}" stroke-dasharray="3 3"/>`;
+            s += `<text x="${bx}" y="${GH - 10}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${isBeat1 ? '#0284c7' : '#475569'}">${b + 1}</text>`;
 
             const andBeat = applyFeel(lb + 0.5, this.songFeel);
             const ax = xForLocalBeat(andBeat);
-            s += `<line x1="${ax}" y1="38" x2="${ax}" y2="172" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3"/>`;
             if (viewBeats <= 8) {
-              s += `<text x="${ax}" y="198" text-anchor="middle" font-size="9.5" font-weight="700" fill="#64748b">&amp;</text>`;
+              s += `<text x="${ax}" y="${GH - 10}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#94a3b8">&amp;</text>`;
             }
           }
         });
 
-        // Draw Song Targets inside this bar window
+        // Track which (barIdx, hand) already showed Staff Labels so repeated comping hits stay uncluttered
+        const labeledBarHands = new Set();
+
+        // Draw Stacked Chord Notes on the Grand Staff for every LH & RH target in this 2-bar window
         this.songTargets.forEach(t => {
           if (t.barIdx < windowStartBar || t.barIdx >= windowStartBar + visibleBars.length) return;
           const localActual = t.actualBeat - windowStartBeat;
-          const nx = xForLocalBeat(localActual);
-          const ny = t.hand === 'lh' ? lhY : rhY;
+          const baseX = xForLocalBeat(localActual);
+          const clef = t.hand === 'lh' ? 'bass' : 'treble';
+          const midiList = t.hand === 'lh' ? t.chordInfo.lhMidis : t.chordInfo.rhMidis;
+          if (!midiList || !midiList.length) return;
+
+          const preferFlat = Boolean(t.chordInfo.preferFlat);
           const isOffbeat = Math.abs((t.logicalBeat % 1) - 0.5) < 0.05;
 
-          let fill = t.hand === 'lh' ? '#fbbf24' : '#38bdf8';
-          if (t.status === 'ok') fill = '#22c55e';
-          else if (t.status === 'warn' || t.status === 'grace') fill = '#f59e0b';
-          else if (t.status === 'miss') fill = '#ef4444';
+          let color = t.hand === 'lh' ? '#d97706' : '#0284c7';
+          if (t.status === 'ok') color = '#16a34a';
+          else if (t.status === 'warn' || t.status === 'grace') color = '#ea580c';
+          else if (t.status === 'miss') color = '#dc2626';
 
-          if (t.hand === 'lh') {
-            s += `<line x1="${nx - 7}" y1="${ny}" x2="${nx - 7}" y2="${ny + 22}" stroke="${fill}" stroke-width="2"/>`;
-            if (isOffbeat) s += `<path d="M${nx - 7} ${ny + 22} Q${nx + 2} ${ny + 16} ${nx + 3} ${ny + 9}" fill="none" stroke="${fill}" stroke-width="2"/>`;
+          const items = midiList
+            .map(m => Object.assign({ midi: m }, midiToStaffPos(m, preferFlat)))
+            .sort((a, b) => a.step - b.step);
+
+          const minLine = clef === 'treble' ? 30 : 18;
+          const maxLine = clef === 'treble' ? 38 : 26;
+          const midLine = clef === 'treble' ? 34 : 22;
+
+          let prevStep = -999;
+          let shifted = false;
+          let accCol = 0;
+
+          const labelKey = `${t.barIdx}:${t.hand}`;
+          const showLabelsHere = this.songShowStaffLabels && !labeledBarHands.has(labelKey);
+          if (showLabelsHere) labeledBarHands.add(labelKey);
+
+          items.forEach((it, idx) => {
+            const y = clef === 'treble' ? yForTreble(it.step) : yForBass(it.step);
+            shifted = (it.step - prevStep === 1 && !shifted);
+            const nx = baseX + (shifted ? 12 : 0);
+            prevStep = it.step;
+
+            // Ledger lines above or below staff
+            if (it.step < minLine) {
+              for (let st = minLine - 2; st >= it.step; st -= 2) {
+                const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
+                s += `<line x1="${nx - 11}" y1="${ly}" x2="${nx + 11}" y2="${ly}" stroke="#0f172a" stroke-width="1.3"/>`;
+              }
+            } else if (it.step > maxLine) {
+              for (let st = maxLine + 2; st <= it.step; st += 2) {
+                const ly = clef === 'treble' ? yForTreble(st) : yForBass(st);
+                s += `<line x1="${nx - 11}" y1="${ly}" x2="${nx + 11}" y2="${ly}" stroke="#0f172a" stroke-width="1.3"/>`;
+              }
+            }
+
+            if (it.acc) {
+              const ax = baseX - 16 - (accCol % 2) * 11;
+              accCol++;
+              s += `<text x="${ax}" y="${y + 4.5}" font-size="14" font-weight="800" fill="${color}">${it.acc}</text>`;
+            }
+
+            s += `<ellipse cx="${nx}" cy="${y}" rx="6.6" ry="4.7" transform="rotate(-18 ${nx} ${y})" fill="${color}" stroke="#0f172a" stroke-width="1.05"/>`;
+
+            if (showLabelsHere && global.Theory) {
+              const lx = baseX + 16 + (shifted ? 10 : 0) + (idx % 2) * 22;
+              s += `<text x="${lx}" y="${y + 3.5}" font-size="9.5" font-weight="800" fill="${color}">${global.Theory.midiToName(it.midi, preferFlat)}</text>`;
+            }
+          });
+
+          // Shared vertical stem (+ 8th-note flag on offbeat '&' hits)
+          const lowY = clef === 'treble' ? yForTreble(items[0].step) : yForBass(items[0].step);
+          const highY = clef === 'treble' ? yForTreble(items[items.length - 1].step) : yForBass(items[items.length - 1].step);
+          const avgStep = (items[0].step + items[items.length - 1].step) / 2;
+
+          if (avgStep >= midLine) {
+            const sx = baseX - 6.0;
+            const syEnd = lowY + 26;
+            s += `<line x1="${sx}" y1="${highY + 1}" x2="${sx}" y2="${syEnd}" stroke="${color}" stroke-width="1.7"/>`;
+            if (isOffbeat) {
+              s += `<path d="M${sx} ${syEnd} Q${sx + 8} ${syEnd - 5} ${sx + 9} ${syEnd - 12}" fill="none" stroke="${color}" stroke-width="1.7"/>`;
+            }
           } else {
-            s += `<line x1="${nx + 7}" y1="${ny}" x2="${nx + 7}" y2="${ny - 22}" stroke="${fill}" stroke-width="2"/>`;
-            if (isOffbeat) s += `<path d="M${nx + 7} ${ny - 22} Q${nx + 16} ${ny - 16} ${nx + 17} ${ny - 9}" fill="none" stroke="${fill}" stroke-width="2"/>`;
+            const sx = baseX + 6.0;
+            const syEnd = highY - 26;
+            s += `<line x1="${sx}" y1="${lowY - 1}" x2="${sx}" y2="${syEnd}" stroke="${color}" stroke-width="1.7"/>`;
+            if (isOffbeat) {
+              s += `<path d="M${sx} ${syEnd} Q${sx + 8} ${syEnd + 5} ${sx + 9} ${syEnd + 12}" fill="none" stroke="${color}" stroke-width="1.7"/>`;
+            }
           }
-          s += `<ellipse cx="${nx}" cy="${ny}" rx="8.5" ry="6" transform="rotate(-18 ${nx} ${ny})" fill="${fill}" stroke="#0f172a" stroke-width="1.4"/>`;
         });
 
-        // Wrong / Rest hits inside window
+        // Off-beat / Rest hit markers
         this.songWrongHits.forEach(w => {
           const localB = w.actualBeat - windowStartBeat;
           if (localB < 0 || localB >= viewBeats) return;
           const wx = xForLocalBeat(localB);
-          const wy = w.hand === 'lh' ? lhY : rhY;
-          s += `<text x="${wx}" y="${wy + 5}" text-anchor="middle" font-size="15" font-weight="900" fill="#ef4444">✕</text>`;
+          const wy = w.hand === 'lh' ? (bassBottomY - 22) : (trebleBottomY - 22);
+          s += `<text x="${wx}" y="${wy + 5}" text-anchor="middle" font-size="16" font-weight="900" fill="#dc2626">✕</text>`;
         });
 
+        // High-contrast moving playhead across both Treble & Bass staves
         if (this.running) {
           const localPlay = playheadBeat - windowStartBeat;
           if (localPlay >= 0 && localPlay <= viewBeats) {
-            const px = xForLocalBeat(localPlay);
-            s += `<line x1="${px}" y1="24" x2="${px}" y2="184" stroke="#f8fafc" stroke-width="2.6"/>`;
+            const px = xForLocalBeat(Math.min(localPlay, viewBeats - 0.001));
+            s += `<polygon points="${px - 6},28 ${px + 6},28 ${px},37" fill="#0284c7"/>`;
+            s += `<line x1="${px}" y1="36" x2="${px}" y2="${bassBottomY + 20}" stroke="#0284c7" stroke-width="2.4" opacity="0.9"/>`;
           }
         }
 
@@ -1714,86 +1926,146 @@
         return;
       }
 
-      // Guided Exercise Visual Notation Strip
+      // Guided Exercise Unified Grand Staff Sheet-Music View (matches Song Play-Along)
       const ex = this.getActiveExercise();
-      const totalBeats = ex.bars * bpb;
+      const totalBars = ex.bars;
+      const totalBeats = totalBars * bpb;
       const isSplit = this.handMode === 'split';
-      const H = isSplit ? 196 : 140;
-      const xForBeat = (b) => leftX + (b / totalBeats) * usableW;
-      const rhY = isSplit ? 62 : 70;
-      const lhY = 136;
 
-      let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="height:auto;display:block;">`;
-      s += `<rect x="${leftX}" y="18" width="${usableW}" height="${isSplit ? 148 : 92}" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>`;
+      const GW = 760;
+      const GH = 258;
+      const stepPx = 5.4;
+      const trebleBottomY = 104; // E4 (step 30) -> F5 (step 38) = 60.8
+      const bassBottomY   = 204; // G2 (step 18) -> A3 (step 26) = 160.8
+      const topStaffY = trebleBottomY - 8 * stepPx;
 
-      if (ex.gapBars && ex.gapBars.length) {
-        ex.gapBars.forEach(gb => {
-          const gx = xForBeat(gb * bpb);
-          const gw = (bpb / totalBeats) * usableW;
-          s += `<rect x="${gx}" y="18" width="${gw}" height="${isSplit ? 148 : 92}" fill="rgba(245,158,11,0.10)"/>`;
-          s += `<text x="${gx + gw / 2}" y="33" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fbbf24">SILENT BAR</text>`;
-        });
+      const sysLeftX = 24;
+      const noteAreaLeft = 98;
+      const sysRightX = GW - 20;
+      const noteAreaW = sysRightX - noteAreaLeft;
+
+      const yForTreble = (step) => trebleBottomY - (step - 30) * stepPx;
+      const yForBass   = (step) => bassBottomY   - (step - 18) * stepPx;
+
+      const curBarIdx = Math.floor(playheadBeat / bpb) % totalBars;
+      const barW = noteAreaW / totalBars;
+      const xForBeat = (lb) => {
+        const clamped = Math.max(0, Math.min(lb, totalBeats - 0.0001));
+        const slot = Math.floor(clamped / bpb);
+        const inBar = clamped - slot * bpb;
+        const barStart = noteAreaLeft + slot * barW;
+        const innerPadL = totalBars >= 3 ? 22 : 34;
+        const innerPadR = totalBars >= 3 ? 14 : 22;
+        return barStart + innerPadL + (inBar / bpb) * (barW - innerPadL - innerPadR);
+      };
+
+      let s = `<svg viewBox="0 0 ${GW} ${GH}" width="100%" style="height:auto;display:block;margin:0 auto;">`;
+
+      // Left & right system barlines
+      s += `<line x1="${sysLeftX}" y1="${topStaffY}" x2="${sysLeftX}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.6"/>`;
+      s += `<line x1="${sysRightX}" y1="${topStaffY}" x2="${sysRightX}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.2"/>`;
+
+      // 5-line Treble & Bass Staves
+      for (let i = 0; i < 5; i++) {
+        const yt = trebleBottomY - i * (stepPx * 2);
+        const yb = bassBottomY - i * (stepPx * 2);
+        s += `<line x1="${sysLeftX}" y1="${yt}" x2="${sysRightX}" y2="${yt}" stroke="#334155" stroke-width="1.25"/>`;
+        s += `<line x1="${sysLeftX}" y1="${yb}" x2="${sysRightX}" y2="${yb}" stroke="#334155" stroke-width="1.25"/>`;
       }
 
-      if (isSplit) {
-        s += `<line x1="${leftX}" y1="${rhY}" x2="${rightX}" y2="${rhY}" stroke="#475569" stroke-width="1.4"/>`;
-        s += `<line x1="${leftX}" y1="${lhY}" x2="${rightX}" y2="${lhY}" stroke="#475569" stroke-width="1.4"/>`;
-        s += `<text x="28" y="${rhY + 4}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#38bdf8">RH</text>`;
-        s += `<text x="28" y="${lhY + 4}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fbbf24">LH</text>`;
-      } else {
-        s += `<line x1="${leftX}" y1="${rhY}" x2="${rightX}" y2="${rhY}" stroke="#475569" stroke-width="1.4"/>`;
-        s += `<text x="28" y="${rhY + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#38bdf8">BEAT</text>`;
-      }
+      // Treble & Bass Clef glyphs
+      s += `<text x="32" y="${trebleBottomY - 6}" font-size="52" fill="#0f172a" font-family="serif">𝄞</text>`;
+      s += `<text x="34" y="${bassBottomY - 12}" font-size="40" fill="#0f172a" font-family="serif">𝄢</text>`;
 
-      const labelY = isSplit ? 182 : 126;
-      for (let b = 0; b < totalBeats; b++) {
-        const isBar = (b % bpb) === 0;
-        const bx = xForBeat(b);
-        s += `<line x1="${bx}" y1="18" x2="${bx}" y2="${isSplit ? 166 : 110}" stroke="${isBar ? '#38bdf8' : '#334155'}" stroke-width="${isBar ? '2' : '1.1'}"/>`;
-        s += `<text x="${bx + 3}" y="${labelY}" font-size="11" font-weight="800" fill="${isBar ? '#38bdf8' : '#94a3b8'}">${(b % bpb) + 1}</text>`;
+      // Measure headers, barlines, silent gap highlight, beat gridlines & beat numbers
+      for (let bi = 0; bi < totalBars; bi++) {
+        const barStartX = noteAreaLeft + bi * barW;
+        const isGapBar = Boolean(ex.gapBars && ex.gapBars.includes(bi));
+        const isCurBar = (bi === curBarIdx);
 
-        const andBeat = applyFeel(b + 0.5, ex.feel);
-        const ax = xForBeat(andBeat);
-        s += `<line x1="${ax}" y1="26" x2="${ax}" y2="${isSplit ? 158 : 102}" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3"/>`;
-        if (totalBeats <= 8) {
-          s += `<text x="${ax}" y="${labelY}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#64748b">&amp;</text>`;
+        if (bi > 0) {
+          s += `<line x1="${barStartX}" y1="${topStaffY}" x2="${barStartX}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="1.8"/>`;
+        }
+
+        if (isGapBar) {
+          s += `<rect x="${barStartX + 1}" y="${topStaffY}" width="${barW - 2}" height="${bassBottomY - topStaffY}" fill="rgba(245,158,11,0.12)"/>`;
+          s += `<text x="${barStartX + 10}" y="22" font-size="12.5" font-weight="900" fill="#b45309">Bar ${bi + 1} · SILENT</text>`;
+        } else {
+          if (this.running && isCurBar) {
+            s += `<rect x="${barStartX + 1}" y="${topStaffY}" width="${barW - 2}" height="${bassBottomY - topStaffY}" fill="rgba(2,132,199,0.05)"/>`;
+          }
+          const anchorTag = isSplit ? 'RH G4 · LH C3' : 'Anchor: G4';
+          s += `<text x="${barStartX + 10}" y="22" font-size="12.5" font-weight="900" fill="${isCurBar ? '#0284c7' : '#475569'}">Bar ${bi + 1}${bi === 0 ? ' · ' + anchorTag : ''}</text>`;
+        }
+
+        for (let b = 0; b < bpb; b++) {
+          const lb = bi * bpb + b;
+          const bx = xForBeat(lb);
+          const isBeat1 = (b === 0);
+
+          s += `<line x1="${bx}" y1="${topStaffY - 6}" x2="${bx}" y2="${bassBottomY + 12}" stroke="${isBeat1 ? '#cbd5e1' : '#e2e8f0'}" stroke-width="${isBeat1 ? '1.2' : '0.9'}" stroke-dasharray="3 3"/>`;
+          s += `<text x="${bx}" y="${GH - 10}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${isBeat1 ? '#0284c7' : '#475569'}">${b + 1}</text>`;
+
+          if (totalBeats <= 8) {
+            const andBeat = applyFeel(lb + 0.5, ex.feel);
+            const ax = xForBeat(andBeat);
+            s += `<text x="${ax}" y="${GH - 10}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#94a3b8">&amp;</text>`;
+          }
         }
       }
 
+      // Draw Target Anchor Notes on the Grand Staff (RH/Any = G4 [step 32], LH = C3 [step 21])
+      const labeledBarHands = new Set();
       this.exerciseTargets.forEach(t => {
         const nx = xForBeat(t.actualBeat);
-        const ny = (isSplit && t.hand === 'lh') ? lhY : rhY;
+        const isLH = (isSplit && t.hand === 'lh');
+        const ny = isLH ? yForBass(21) : yForTreble(32); // C3 = step 21 (Bass), G4 = step 32 (Treble)
         const isOffbeat = Math.abs((t.logicalBeat % 1) - 0.5) < 0.05;
 
-        let fill = (isSplit && t.hand === 'lh') ? '#fbbf24' : '#38bdf8';
-        if (t.status === 'ok') fill = '#22c55e';
-        else if (t.status === 'warn') fill = '#f59e0b';
-        else if (t.status === 'miss') fill = '#ef4444';
+        let color = isLH ? '#d97706' : '#0284c7';
+        if (t.status === 'ok') color = '#16a34a';
+        else if (t.status === 'warn') color = '#ea580c';
+        else if (t.status === 'miss') color = '#dc2626';
 
-        if (isSplit && t.hand === 'lh') {
-          s += `<line x1="${nx - 7}" y1="${ny}" x2="${nx - 7}" y2="${ny + 24}" stroke="${fill}" stroke-width="2"/>`;
+        // Stem (up for G4 in Treble, down for C3 in Bass)
+        if (isLH) {
+          const sx = nx - 6.0;
+          const syEnd = ny + 26;
+          s += `<line x1="${sx}" y1="${ny + 1}" x2="${sx}" y2="${syEnd}" stroke="${color}" stroke-width="1.7"/>`;
           if (isOffbeat) {
-            s += `<path d="M${nx - 7} ${ny + 24} Q${nx + 2} ${ny + 18} ${nx + 3} ${ny + 11}" fill="none" stroke="${fill}" stroke-width="2"/>`;
+            s += `<path d="M${sx} ${syEnd} Q${sx + 8} ${syEnd - 5} ${sx + 9} ${syEnd - 12}" fill="none" stroke="${color}" stroke-width="1.7"/>`;
           }
         } else {
-          s += `<line x1="${nx + 7}" y1="${ny}" x2="${nx + 7}" y2="${ny - 24}" stroke="${fill}" stroke-width="2"/>`;
+          const sx = nx + 6.0;
+          const syEnd = ny - 26;
+          s += `<line x1="${sx}" y1="${ny - 1}" x2="${sx}" y2="${syEnd}" stroke="${color}" stroke-width="1.7"/>`;
           if (isOffbeat) {
-            s += `<path d="M${nx + 7} ${ny - 24} Q${nx + 16} ${ny - 18} ${nx + 17} ${ny - 11}" fill="none" stroke="${fill}" stroke-width="2"/>`;
+            s += `<path d="M${sx} ${syEnd} Q${sx + 8} ${syEnd + 5} ${sx + 9} ${syEnd + 12}" fill="none" stroke="${color}" stroke-width="1.7"/>`;
           }
         }
 
-        s += `<ellipse cx="${nx}" cy="${ny}" rx="8.5" ry="6" transform="rotate(-18 ${nx} ${ny})" fill="${fill}" stroke="#0f172a" stroke-width="1.4"/>`;
+        s += `<ellipse cx="${nx}" cy="${ny}" rx="6.8" ry="4.9" transform="rotate(-18 ${nx} ${ny})" fill="${color}" stroke="#0f172a" stroke-width="1.05"/>`;
+
+        const barIdx = Math.floor(t.logicalBeat / bpb);
+        const lKey = `${barIdx}:${t.hand}`;
+        if (this.songShowStaffLabels && !labeledBarHands.has(lKey)) {
+          labeledBarHands.add(lKey);
+          s += `<text x="${nx + 12}" y="${ny + 3.5}" font-size="9.5" font-weight="800" fill="${color}">${isLH ? 'C3' : 'G4'}</text>`;
+        }
       });
 
+      // Off-beat / Rest hit markers
       this.exerciseWrongHits.forEach(w => {
         const wx = xForBeat(w.actualBeat);
-        const wy = (isSplit && w.hand === 'lh') ? lhY : rhY;
-        s += `<text x="${wx}" y="${wy + 5}" text-anchor="middle" font-size="15" font-weight="900" fill="#ef4444">✕</text>`;
+        const wy = (isSplit && w.hand === 'lh') ? yForBass(21) : yForTreble(32);
+        s += `<text x="${wx}" y="${wy + 5}" text-anchor="middle" font-size="16" font-weight="900" fill="#dc2626">✕</text>`;
       });
 
+      // High-contrast moving playhead across both Treble & Bass staves
       if (this.running) {
         const px = xForBeat(playheadBeat);
-        s += `<line x1="${px}" y1="12" x2="${px}" y2="${isSplit ? 170 : 114}" stroke="#f8fafc" stroke-width="2.6"/>`;
+        s += `<polygon points="${px - 6},28 ${px + 6},28 ${px},37" fill="#0284c7"/>`;
+        s += `<line x1="${px}" y1="36" x2="${px}" y2="${bassBottomY + 20}" stroke="#0284c7" stroke-width="2.4" opacity="0.9"/>`;
       }
 
       s += '</svg>';

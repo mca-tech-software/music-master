@@ -2053,3 +2053,10 @@ body.is-dragging-card {
     grid-template-columns: 1fr;
   }
 }
+
+/* Grand Staff Sheet-Music Box for Rhythm Coach Song Play-Along (v48) */
+.rh-strip-box.rh-song-staff-mode {
+  background: #f8fafc;
+  border: 2px solid var(--border);
+  padding: 8px 6px 4px;
+}
