@@ -16,6 +16,131 @@
     return { step: oct * 7 + stepInOct, acc };
   }
 
+
+  // Playable Two-Hand Song Voicing Engine (Shell + Color / Easy Shells) — strictly LH < C4 (60), RH >= C4 (60)
+  const RH_JAZZ_SHELL_INTERVALS = {
+    maj:   [0, 4, 7],
+    min:   [0, 3, 7],
+    dim:   [0, 3, 6],
+    aug:   [0, 4, 8],
+    sus2:  [0, 2, 7],
+    sus4:  [0, 5, 7],
+    '6':   [4, 7, 9],
+    m6:    [3, 7, 9],
+    add9:  [4, 7, 14],
+    madd9: [3, 7, 14],
+    maj7:  [4, 7, 11],
+    '7':   [4, 7, 10],
+    m7:    [3, 7, 10],
+    m7b5:  [3, 6, 10],
+    dim7:  [3, 6, 9],
+    mmaj7: [3, 7, 11],
+    '7sus4': [5, 7, 10],
+    '7b5': [4, 6, 10],
+    '7#5': [4, 8, 10],
+    maj9:  [4, 7, 14],
+    '9':   [4, 7, 14],
+    m9:    [3, 7, 14],
+    '7b9': [4, 7, 13],
+    '7#9': [4, 7, 15],
+    '9sus4': [5, 7, 14],
+    '13':  [4, 9, 14] // 3rd, 13th, 9th (drops redundant root & 5th)
+  };
+
+  const RH_EASY_SHELL_INTERVALS = {
+    maj:   [4, 7],
+    min:   [3, 7],
+    dim:   [3, 6],
+    aug:   [4, 8],
+    sus2:  [2, 7],
+    sus4:  [5, 7],
+    '6':   [4, 9],
+    m6:    [3, 9],
+    add9:  [4, 14],
+    madd9: [3, 14],
+    maj7:  [4, 11],
+    '7':   [4, 10],
+    m7:    [3, 10],
+    m7b5:  [3, 10],
+    dim7:  [3, 9],
+    mmaj7: [3, 11],
+    '7sus4': [5, 10],
+    '7b5': [4, 10],
+    '7#5': [4, 10],
+    maj9:  [4, 11],
+    '9':   [4, 10],
+    m9:    [3, 10],
+    '7b9': [4, 10],
+    '7#9': [4, 10],
+    '9sus4': [5, 10],
+    '13':  [4, 9] // 3rd + 13th
+  };
+
+  function placeRhCompact(rootPc, relIntervals) {
+    const r = ((rootPc % 12) + 12) % 12;
+    const pcs = relIntervals.map(iv => (r + iv) % 12);
+    if (!pcs.length) return [60 + r];
+    const rh = [];
+    let cur = 60 + pcs[0];
+    rh.push(cur);
+    for (let i = 1; i < pcs.length; i++) {
+      let cand = cur + ((pcs[i] - (cur % 12) + 12) % 12);
+      if (cand === cur) cand += 12;
+      rh.push(cand);
+      cur = cand;
+    }
+    // Keep comfortably inside Treble clef (C4..G5, MIDI 60..79) and within a 1-octave hand span
+    let guard = 0;
+    while (guard < 6 && Math.max(...rh) > 79 && (Math.max(...rh) - 12) >= 60) {
+      guard++;
+      const hi = Math.max(...rh);
+      rh.splice(rh.indexOf(hi), 1);
+      rh.push(hi - 12);
+      rh.sort((a, b) => a - b);
+    }
+    return Array.from(new Set(rh)).sort((a, b) => a - b);
+  }
+
+  function buildPlayableSongVoicing(rootPc, chordId, bassPc, voicingMode) {
+    const r = ((Number(rootPc) || 0) % 12 + 12) % 12;
+    const cid = chordId || 'maj';
+    const hasSlash = (bassPc !== null && bassPc !== undefined && (((bassPc % 12) + 12) % 12) !== r);
+    const effBassPc = hasSlash ? (((bassPc % 12) + 12) % 12) : r;
+
+    if (voicingMode === 'full' && global.Theory) {
+      const all = global.Theory.buildChordMidi(r, cid, 4, hasSlash ? effBassPc : null, 3);
+      const lhMidis = [36 + effBassPc];
+      let rhMidis = all.filter(m => m >= 60);
+      if (!rhMidis.length) rhMidis = all.map(m => m < 60 ? m + 12 : m);
+      return { lhMidis, rhMidis, bassPc: effBassPc };
+    }
+
+    const lhRoot = 36 + effBassPc; // C2..B2 (36..47)
+    let lhMidis = [lhRoot];
+
+    if (voicingMode !== 'easy-shell' && !hasSlash) {
+      // Jazz Two-Hand Open Shell in LH: Root + 7th (or Root + 5th for triads/6ths/add9s), strictly < 60
+      const chordObj = (global.Theory && global.Theory.CHORD_BY_ID && global.Theory.CHORD_BY_ID[cid]) || null;
+      const ivs = chordObj ? chordObj.intervals : [0, 4, 7];
+      let shellIv = 7;
+      if (ivs.includes(10)) shellIv = 10;
+      else if (ivs.includes(11)) shellIv = 11;
+      else if (cid === 'dim7') shellIv = 9;
+      else if (ivs.includes(6)) shellIv = 6;
+      else if (ivs.includes(8)) shellIv = 8;
+
+      let shellNote = lhRoot + shellIv;
+      if (shellNote > 59) shellNote -= 12;
+      lhMidis = Array.from(new Set([lhRoot, shellNote])).sort((a, b) => a - b);
+    }
+
+    const map = voicingMode === 'easy-shell' ? RH_EASY_SHELL_INTERVALS : RH_JAZZ_SHELL_INTERVALS;
+    const rel = map[cid] || (voicingMode === 'easy-shell' ? [4, 7] : [0, 4, 7]);
+    const rhMidis = placeRhCompact(r, rel);
+
+    return { lhMidis, rhMidis, bassPc: effBassPc };
+  }
+
   // Built-in Exercise Library (beat positions are 0-indexed within the multi-bar loop)
   const EXERCISES = [
     {
@@ -196,6 +321,7 @@
     songDeckIdx: 0,
     songTimeSig: '4/4',       // '4/4' | '3/4' | '4/8' | '6/8'
     songPatternId: 'pulse-sync', // 'block' | 'pulse-sync' | 'charleston' | 'bossa'
+    songVoicingMode: 'jazz-shell', // 'jazz-shell' | 'easy-shell' | 'full'
     songFeel: 'straight',     // 'straight' | 'swing'
     songGradeChords: true,    // true = Timing + Chords, false = Timing Only
     songLoopStart: 0,         // 0-indexed card start
@@ -253,6 +379,9 @@
         }
         if (typeof global.AppState.rhythmSubClick === 'boolean') {
           this.subClickSound = global.AppState.rhythmSubClick;
+        }
+        if (typeof global.AppState.rhythmSongVoicing === 'string') {
+          this.songVoicingMode = global.AppState.rhythmSongVoicing;
         }
         this.songDeckIdx = global.AppState.activeDeckIdx || 0;
       }
@@ -402,12 +531,11 @@
         if (!lhMidis.length) lhMidis = [Math.min(...c.customMidi)];
         if (!rhMidis.length) rhMidis = c.customMidi.slice();
         bassPc = ((Math.min(...lhMidis) % 12) + 12) % 12;
-      } else if (global.Theory) {
-        const all = global.Theory.buildChordMidi(c.rootPc || 0, c.chordId || 'maj', 4, c.bassPc, 3);
-        const bassNote = 36 + bassPc; // C2..B2 octave for clear LH bass
-        lhMidis = [bassNote];
-        rhMidis = all.filter(m => m >= 60);
-        if (!rhMidis.length) rhMidis = all.map(m => m < 60 ? m + 12 : m);
+      } else {
+        const v = buildPlayableSongVoicing(c.rootPc || 0, c.chordId || 'maj', c.bassPc, this.songVoicingMode);
+        lhMidis = v.lhMidis;
+        rhMidis = v.rhMidis;
+        bassPc = v.bassPc;
       }
 
       return { name, lhMidis, rhMidis, bassPc, preferFlat };
@@ -660,6 +788,18 @@
         rebuildSong(true);
       });
 
+      const voicingSel = document.getElementById('rh-song-voicing');
+      if (voicingSel) {
+        voicingSel.addEventListener('change', (e) => {
+          this.songVoicingMode = e.target.value || 'jazz-shell';
+          if (global.AppState) {
+            global.AppState.rhythmSongVoicing = this.songVoicingMode;
+            global.AppState.save();
+          }
+          rebuildSong(true);
+        });
+      }
+
       document.getElementById('rh-song-feel').addEventListener('click', () => {
         this.songFeel = this.songFeel === 'swing' ? 'straight' : 'swing';
         rebuildSong(true);
@@ -884,6 +1024,9 @@
       }
 
       // Song Play-Along controls sync
+      const voicingSel = document.getElementById('rh-song-voicing');
+      if (voicingSel) voicingSel.value = this.songVoicingMode;
+
       const songFeelBtn = document.getElementById('rh-song-feel');
       if (songFeelBtn) {
         songFeelBtn.classList.toggle('active-pill', this.songFeel === 'swing');

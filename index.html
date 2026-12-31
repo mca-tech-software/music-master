@@ -8,16 +8,16 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="48">
+  <meta name="app-version" content="49">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=48">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=48">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=48">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=48">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=48">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=48">
-  <link rel="manifest" href="manifest.json?v=48">
-  <link rel="stylesheet" href="styles.css?v=48">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=49">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=49">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=49">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=49">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=49">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=49">
+  <link rel="manifest" href="manifest.json?v=49">
+  <link rel="stylesheet" href="styles.css?v=49">
 </head>
 <body>
   <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" style="display:none;">
@@ -336,6 +336,12 @@
                 <option value="pulse-sync" selected>LH Pulse + RH Syncopation</option>
                 <option value="charleston">Charleston Swing</option>
                 <option value="bossa">Bossa Nova</option>
+              </select>
+              <label class="small muted" for="rh-song-voicing"><strong>Voicing:</strong></label>
+              <select id="rh-song-voicing" class="select-input" title="Choose playable two-hand chord voicing style for standard deck chords">
+                <option value="jazz-shell" selected>Jazz Two-Hand (Shell + Color)</option>
+                <option value="easy-shell">Easy Shells (1 LH + 2 RH)</option>
+                <option value="full">Full Close Voicing</option>
               </select>
               <button type="button" class="btn btn-sm" id="rh-song-feel">Feel: Straight</button>
             </div>
@@ -890,7 +896,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v48</footer>
+  <footer class="app-footer">Music Master · v49</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -1001,8 +1007,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v48)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v48</div>
+            <strong>App Updates (v49)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v49</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -1031,21 +1037,21 @@
     </div>
   </div>
 
-  <script src="theme.js?v=48"></script>
-  <script src="theory.js?v=48"></script>
-  <script src="audio.js?v=48"></script>
-  <script src="midi.js?v=48"></script>
-  <script src="guitar.js?v=48"></script>
-  <script src="piano.js?v=48"></script>
-  <script src="deck-flashcards.js?v=48"></script>
-  <script src="notes-trainer.js?v=48"></script>
-  <script src="rhythm.js?v=48"></script>
-  <script src="flashcards.js?v=48"></script>
-  <script src="jazz.js?v=48"></script>
-  <script src="decks.js?v=48"></script>
-  <script src="circle.js?v=48"></script>
-  <script src="harmony.js?v=48"></script>
-  <script src="vocal.js?v=48"></script>
-  <script src="app.js?v=48"></script>
+  <script src="theme.js?v=49"></script>
+  <script src="theory.js?v=49"></script>
+  <script src="audio.js?v=49"></script>
+  <script src="midi.js?v=49"></script>
+  <script src="guitar.js?v=49"></script>
+  <script src="piano.js?v=49"></script>
+  <script src="deck-flashcards.js?v=49"></script>
+  <script src="notes-trainer.js?v=49"></script>
+  <script src="rhythm.js?v=49"></script>
+  <script src="flashcards.js?v=49"></script>
+  <script src="jazz.js?v=49"></script>
+  <script src="decks.js?v=49"></script>
+  <script src="circle.js?v=49"></script>
+  <script src="harmony.js?v=49"></script>
+  <script src="vocal.js?v=49"></script>
+  <script src="app.js?v=49"></script>
 </body>
 </html>

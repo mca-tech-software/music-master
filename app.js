@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v48';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v49';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -159,6 +159,7 @@
     rhythmToleranceMs: 35,
     rhythmOffsetMs: 0,
     rhythmSubClick: false,
+    rhythmSongVoicing: 'jazz-shell',
     activeDeckIdx: 0,
     reviewPile: [],
     decks: defaultDecks(),
@@ -246,6 +247,9 @@
         if (typeof parsed.rhythmSubClick === 'boolean') {
           this.rhythmSubClick = parsed.rhythmSubClick;
         }
+        if (parsed.rhythmSongVoicing === 'jazz-shell' || parsed.rhythmSongVoicing === 'easy-shell' || parsed.rhythmSongVoicing === 'full') {
+          this.rhythmSongVoicing = parsed.rhythmSongVoicing;
+        }
         if (Array.isArray(parsed.reviewPile)) this.reviewPile = parsed.reviewPile;
         if (Array.isArray(parsed.decks) && parsed.decks.length) this.decks = parsed.decks;
         if (typeof parsed.activeDeckIdx === 'number' && parsed.activeDeckIdx >= 0 && parsed.activeDeckIdx < this.decks.length) {
@@ -276,6 +280,7 @@
           rhythmToleranceMs: this.rhythmToleranceMs,
           rhythmOffsetMs: this.rhythmOffsetMs,
           rhythmSubClick: this.rhythmSubClick,
+          rhythmSongVoicing: this.rhythmSongVoicing,
           activeDeckIdx: this.activeDeckIdx,
           reviewPile: this.reviewPile,
           decks: this.decks
@@ -302,7 +307,8 @@
         rhythmBpm: this.rhythmBpm,
         rhythmToleranceMs: this.rhythmToleranceMs,
         rhythmOffsetMs: this.rhythmOffsetMs,
-        rhythmSubClick: Boolean(this.rhythmSubClick)
+        rhythmSubClick: Boolean(this.rhythmSubClick),
+        rhythmSongVoicing: this.rhythmSongVoicing || 'jazz-shell'
       };
     },
 
@@ -367,6 +373,10 @@
         global.RhythmModule.toleranceMs = this.rhythmToleranceMs;
         global.RhythmModule.offsetMs = this.rhythmOffsetMs;
         global.RhythmModule.subClickSound = Boolean(this.rhythmSubClick);
+        if (settings.rhythmSongVoicing) {
+          this.rhythmSongVoicing = settings.rhythmSongVoicing;
+          global.RhythmModule.songVoicingMode = this.rhythmSongVoicing;
+        }
         global.RhythmModule.syncControlsUI();
       }
       if (typeof global.syncInstrumentUI === 'function') global.syncInstrumentUI();
@@ -688,7 +698,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 48) : 48;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 49) : 49;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');
