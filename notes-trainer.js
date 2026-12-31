@@ -1347,6 +1347,12 @@
 
     refreshNotation() {
       this.renderStaff();
+    },
+
+    render() {
+      this.syncOptionButtons();
+      this.updateScoreUI();
+      this.renderStaff();
     }
   };
 
