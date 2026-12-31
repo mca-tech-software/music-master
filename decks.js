@@ -784,6 +784,9 @@
         if (global.DeckFlashcardsModule && global.DeckFlashcardsModule.initialized && typeof global.DeckFlashcardsModule.syncDecks === 'function') {
           global.DeckFlashcardsModule.syncDecks(false);
         }
+        if (global.RhythmModule && typeof global.RhythmModule.syncSongDecks === 'function') {
+          global.RhythmModule.syncSongDecks(false);
+        }
       } catch (e) {}
       const strip = document.getElementById('dk-seq-strip');
       strip.innerHTML = '';

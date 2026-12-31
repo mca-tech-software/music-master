@@ -43,7 +43,7 @@ button, select, input, textarea {
 .app-header {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 12px 18px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) calc(18px + env(safe-area-inset-right, 0px)) 12px calc(18px + env(safe-area-inset-left, 0px));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1991,4 +1991,65 @@ body.is-dragging-card {
 .rh-pad-lh.pad-pressed {
   background: rgba(245, 158, 11, 0.28);
   box-shadow: 0 0 16px rgba(245, 158, 11, 0.5);
+}
+
+/* iPadOS / Standalone Status Bar Safe Clearance (v47) */
+@media all and (display-mode: standalone) {
+  .app-header {
+    padding-top: max(28px, calc(12px + env(safe-area-inset-top, 0px)));
+  }
+}
+
+/* Rhythm Coach Song Play-Along Look-Ahead Preview (v47) */
+.rh-song-preview {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.rh-song-box {
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  text-align: center;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.rh-song-now {
+  border-color: var(--accent);
+  background: linear-gradient(155deg, var(--surface-2) 0%, var(--surface-3) 100%);
+}
+.rh-song-next.next-cue {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+}
+.rh-song-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.rh-song-chord {
+  font-size: 2.0rem;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--text);
+}
+.rh-song-next .rh-song-chord {
+  font-size: 1.55rem;
+  color: var(--accent);
+}
+.rh-song-notes {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 4px;
+}
+@media (max-width: 600px) {
+  .rh-song-preview {
+    grid-template-columns: 1fr;
+  }
 }

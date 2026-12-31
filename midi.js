@@ -157,7 +157,7 @@
       if (customMsg) {
         setStatus.textContent = customMsg;
       } else if (!supported) {
-        setStatus.textContent = 'Web MIDI is not supported in this browser (iPadOS Safari/Chrome). Use Android Chrome (Galaxy S26 Ultra), Windows Chrome, or "Web MIDI Browser" on iPadOS.';
+        setStatus.textContent = 'Web MIDI is not supported in this browser (iPadOS Safari/Chrome). Use Android Chrome (Galaxy S26 Ultra), Windows Chrome, or "MIDIWeb Browser" on iPadOS.';
       } else if (connected) {
         setStatus.textContent = names.length
           ? `Connected: ${names.join(', ')}`
@@ -174,7 +174,7 @@
 
   async function connect() {
     if (!isSupported()) {
-      const msg = 'Web MIDI requires Android Chrome (Galaxy S26 Ultra over USB-C), Windows/Mac Chrome, or the "Web MIDI Browser" app on iPadOS. Standard iPadOS Safari/Chrome does not expose Web MIDI (you can still use 🎤 Live Mic).';
+      const msg = 'Web MIDI requires Android Chrome (Galaxy S26 Ultra over USB-C), Windows/Mac Chrome, or the "MIDIWeb Browser" app on iPadOS. Standard iPadOS Safari/Chrome does not expose Web MIDI (you can still use 🎤 Live Mic).';
       syncUI(msg);
       alert(msg);
       return false;

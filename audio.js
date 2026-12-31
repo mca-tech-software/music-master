@@ -122,7 +122,7 @@
   }
 
 
-  function playClick(isAccent) {
+  function playClick(level) {
     if (!enabled) return;
     const c = ensureContext();
     if (!c) return;
@@ -131,15 +131,26 @@
       const now = c.currentTime + 0.005;
       const osc = c.createOscillator();
       const gain = c.createGain();
+      let freq = 880;
+      let amp = 0.14;
+      let dur = 0.055;
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(isAccent ? 1280 : 880, now);
+      if (level === true || level === 'accent') {
+        freq = 1280; amp = 0.24; dur = 0.055;
+      } else if (level === 'secondary') {
+        freq = 1040; amp = 0.18; dur = 0.050;
+      } else if (level === 'sub') {
+        osc.type = 'triangle';
+        freq = 1640; amp = 0.075; dur = 0.030;
+      }
+      osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(isAccent ? 0.24 : 0.14, now + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
+      gain.gain.linearRampToValueAtTime(amp, now + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
       osc.connect(gain);
       gain.connect(c.destination);
       osc.start(now);
-      osc.stop(now + 0.065);
+      osc.stop(now + dur + 0.01);
     };
     if (c.state !== 'running') {
       c.resume().then(fire).catch(() => {});

@@ -8,16 +8,16 @@
   <meta name="apple-mobile-web-app-title" content="Music Master">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <meta name="app-version" content="46">
+  <meta name="app-version" content="47">
   <title>Music Master</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=46">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=46">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=46">
-  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=46">
-  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=46">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=46">
-  <link rel="manifest" href="manifest.json?v=46">
-  <link rel="stylesheet" href="styles.css?v=46">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=47">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=47">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=47">
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png?v=47">
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png?v=47">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=47">
+  <link rel="manifest" href="manifest.json?v=47">
+  <link rel="stylesheet" href="styles.css?v=47">
 </head>
 <body>
   <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" style="display:none;">
@@ -255,6 +255,7 @@
           <div class="row-flex">
             <button type="button" class="btn btn-sm active-pill" id="rh-mode-free">🎵 Free-Play Monitor</button>
             <button type="button" class="btn btn-sm" id="rh-mode-exercise">🎯 Guided Exercises</button>
+            <button type="button" class="btn btn-sm" id="rh-mode-song">🎶 Song Play-Along</button>
             <button type="button" class="btn btn-green" id="rh-start-stop">▶ Start Metronome</button>
             <button type="button" class="btn btn-amber" id="rh-pause-resume" style="display:none;">⏸ Pause</button>
             <button type="button" class="btn btn-sm" id="rh-midi-btn" title="Connect USB-C / Bluetooth MIDI keyboard">🎹 MIDI: OFF</button>
@@ -283,6 +284,7 @@
             </div>
             <div class="row-flex">
               <button type="button" class="btn btn-sm" id="rh-click-toggle" title="Toggle audible metronome click or visual-only silent mode">🔊 Click: ON</button>
+              <button type="button" class="btn btn-sm" id="rh-subclick-toggle" title="Play a softer tick on the 8th-note offbeats (&amp;) — respects Straight vs. Swing">🔔 &amp; Tick: OFF</button>
             </div>
           </div>
 
@@ -292,6 +294,7 @@
             <select id="rh-timesig" class="select-input">
               <option value="4/4" selected>4/4</option>
               <option value="3/4">3/4</option>
+              <option value="4/8">4/8</option>
               <option value="6/8">6/8</option>
             </select>
             <label class="small muted" for="rh-subdiv"><strong>Grid:</strong></label>
@@ -312,6 +315,38 @@
             <button type="button" class="btn btn-sm" id="rh-hand-split" title="Left Hand plays keys below C4; Right Hand plays C4 and above">Two-Hand Split (C4)</button>
           </div>
           <div class="small muted" id="rh-exercise-desc" style="display:none;margin-bottom:8px;"></div>
+
+          <!-- Song Play-Along Specific Options (Connected to 1. My Decks) -->
+          <div id="rh-song-controls" style="display:none;margin-bottom:8px;">
+            <div class="row-flex" style="margin-bottom:8px;">
+              <label class="small muted" for="rh-song-deck"><strong>Song / Deck:</strong></label>
+              <select id="rh-song-deck" class="select-input"></select>
+              <label class="small muted" for="rh-song-timesig"><strong>Meter:</strong></label>
+              <select id="rh-song-timesig" class="select-input">
+                <option value="4/4" selected>4/4</option>
+                <option value="3/4">3/4</option>
+                <option value="4/8">4/8</option>
+                <option value="6/8">6/8</option>
+              </select>
+              <label class="small muted" for="rh-song-pattern"><strong>Groove:</strong></label>
+              <select id="rh-song-pattern" class="select-input">
+                <option value="block">Block Chords (Beat 1)</option>
+                <option value="pulse-sync" selected>LH Pulse + RH Syncopation</option>
+                <option value="charleston">Charleston Swing</option>
+                <option value="bossa">Bossa Nova</option>
+              </select>
+              <button type="button" class="btn btn-sm" id="rh-song-feel">Feel: Straight</button>
+            </div>
+            <div class="row-flex">
+              <button type="button" class="btn btn-sm active-pill" id="rh-song-grade-mode" title="Grade both timing and MIDI chord tones, or switch to Timing Only">🎹 Grade: Timing + Chords</button>
+              <label class="small muted" for="rh-song-loop-start"><strong>Loop:</strong></label>
+              <select id="rh-song-loop-start" class="select-input"></select>
+              <span class="small muted">to</span>
+              <select id="rh-song-loop-end" class="select-input"></select>
+              <button type="button" class="btn btn-sm" id="rh-song-loop-all" title="Reset loop to the full song">Full Song</button>
+              <button type="button" class="btn btn-sm" id="rh-song-kbd-toggle" title="Show on-screen piano highlighting the current chord">🎹 Key Guide: OFF</button>
+            </div>
+          </div>
 
           <!-- Flexible Timing Window (Custom ms) & Audio Offset Calibration -->
           <div class="row-between" style="gap:10px;border-top:1px solid var(--border);padding-top:8px;">
@@ -350,8 +385,27 @@
           </div>
         </div>
 
+        <!-- Look-Ahead Chord Preview (Song Play-Along Mode) -->
+        <div class="rh-song-preview" id="rh-song-preview" style="display:none;">
+          <div class="rh-song-box rh-song-now">
+            <div class="rh-song-kicker">NOW PLAYING <span id="rh-song-now-bar" style="font-weight:700;opacity:0.85;"></span></div>
+            <div class="rh-song-chord" id="rh-song-now-name">Dm9</div>
+            <div class="rh-song-notes" id="rh-song-now-notes">LH: D2 · RH: F4 A4 C5 E5</div>
+          </div>
+          <div class="rh-song-box rh-song-next" id="rh-song-next-box">
+            <div class="rh-song-kicker">NEXT UP</div>
+            <div class="rh-song-chord" id="rh-song-next-name">G13</div>
+            <div class="rh-song-notes" id="rh-song-next-notes">LH: G2 · RH: B4 E5 F5</div>
+          </div>
+        </div>
+
         <!-- Visual Timeline / Exercise Rhythm Strip -->
         <div class="rh-strip-box" id="rh-strip-svg"></div>
+
+        <!-- Optional On-Screen Piano Guide (Song Play-Along Mode) -->
+        <div id="rh-song-piano-wrap" style="display:none;margin-bottom:8px;">
+          <div id="rh-song-piano"></div>
+        </div>
 
         <div class="feedback-banner" id="rh-feedback" style="text-align:center;margin:8px 0;">Set your BPM and tap ▶ Start Metronome — play along on your USB-C MIDI keyboard or tap pad below.</div>
 
@@ -833,7 +887,7 @@
       </div>
     </section>
   </main>
-  <footer class="app-footer">Music Master · v46</footer>
+  <footer class="app-footer">Music Master · v47</footer>
 
   <!-- Circle of Fifths In-App Fallback Modal (if popup blocked) -->
   <div class="modal-overlay" id="cof-modal">
@@ -924,8 +978,8 @@
         </div>
         <div class="settings-row">
           <div>
-            <strong>App Updates (v46)</strong>
-            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v46</div>
+            <strong>App Updates (v47)</strong>
+            <div class="small muted" id="pwa-update-status">Notifies when new builds are ready (manual upgrade only) · Running v47</div>
           </div>
           <div class="row-flex">
             <button type="button" class="btn btn-sm" id="btn-check-updates">🔄 Check for Updates</button>
@@ -954,21 +1008,21 @@
     </div>
   </div>
 
-  <script src="theme.js?v=46"></script>
-  <script src="theory.js?v=46"></script>
-  <script src="audio.js?v=46"></script>
-  <script src="midi.js?v=46"></script>
-  <script src="guitar.js?v=46"></script>
-  <script src="piano.js?v=46"></script>
-  <script src="deck-flashcards.js?v=46"></script>
-  <script src="notes-trainer.js?v=46"></script>
-  <script src="rhythm.js?v=46"></script>
-  <script src="flashcards.js?v=46"></script>
-  <script src="jazz.js?v=46"></script>
-  <script src="decks.js?v=46"></script>
-  <script src="circle.js?v=46"></script>
-  <script src="harmony.js?v=46"></script>
-  <script src="vocal.js?v=46"></script>
-  <script src="app.js?v=46"></script>
+  <script src="theme.js?v=47"></script>
+  <script src="theory.js?v=47"></script>
+  <script src="audio.js?v=47"></script>
+  <script src="midi.js?v=47"></script>
+  <script src="guitar.js?v=47"></script>
+  <script src="piano.js?v=47"></script>
+  <script src="deck-flashcards.js?v=47"></script>
+  <script src="notes-trainer.js?v=47"></script>
+  <script src="rhythm.js?v=47"></script>
+  <script src="flashcards.js?v=47"></script>
+  <script src="jazz.js?v=47"></script>
+  <script src="decks.js?v=47"></script>
+  <script src="circle.js?v=47"></script>
+  <script src="harmony.js?v=47"></script>
+  <script src="vocal.js?v=47"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>

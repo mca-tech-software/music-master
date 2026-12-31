@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v46';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v47';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -155,6 +155,7 @@
     rhythmBpm: 72,
     rhythmToleranceMs: 35,
     rhythmOffsetMs: 0,
+    rhythmSubClick: false,
     activeDeckIdx: 0,
     reviewPile: [],
     decks: defaultDecks(),
@@ -234,6 +235,9 @@
         if (typeof parsed.rhythmOffsetMs === 'number') {
           this.rhythmOffsetMs = Math.max(-100, Math.min(100, Math.round(parsed.rhythmOffsetMs)));
         }
+        if (typeof parsed.rhythmSubClick === 'boolean') {
+          this.rhythmSubClick = parsed.rhythmSubClick;
+        }
         if (Array.isArray(parsed.reviewPile)) this.reviewPile = parsed.reviewPile;
         if (Array.isArray(parsed.decks) && parsed.decks.length) this.decks = parsed.decks;
         if (typeof parsed.activeDeckIdx === 'number' && parsed.activeDeckIdx >= 0 && parsed.activeDeckIdx < this.decks.length) {
@@ -260,6 +264,7 @@
           rhythmBpm: this.rhythmBpm,
           rhythmToleranceMs: this.rhythmToleranceMs,
           rhythmOffsetMs: this.rhythmOffsetMs,
+          rhythmSubClick: this.rhythmSubClick,
           activeDeckIdx: this.activeDeckIdx,
           reviewPile: this.reviewPile,
           decks: this.decks
@@ -282,7 +287,8 @@
         midiThruAudio: Boolean(this.midiThruAudio),
         rhythmBpm: this.rhythmBpm,
         rhythmToleranceMs: this.rhythmToleranceMs,
-        rhythmOffsetMs: this.rhythmOffsetMs
+        rhythmOffsetMs: this.rhythmOffsetMs,
+        rhythmSubClick: Boolean(this.rhythmSubClick)
       };
     },
 
@@ -326,10 +332,12 @@
       if (typeof settings.rhythmBpm === 'number') this.rhythmBpm = Math.max(20, Math.min(200, Math.round(settings.rhythmBpm)));
       if (typeof settings.rhythmToleranceMs === 'number') this.rhythmToleranceMs = Math.max(15, Math.min(200, Math.round(settings.rhythmToleranceMs)));
       if (typeof settings.rhythmOffsetMs === 'number') this.rhythmOffsetMs = Math.max(-100, Math.min(100, Math.round(settings.rhythmOffsetMs)));
+      if (typeof settings.rhythmSubClick === 'boolean') this.rhythmSubClick = settings.rhythmSubClick;
       if (global.RhythmModule && typeof global.RhythmModule.syncControlsUI === 'function') {
         global.RhythmModule.bpm = this.rhythmBpm;
         global.RhythmModule.toleranceMs = this.rhythmToleranceMs;
         global.RhythmModule.offsetMs = this.rhythmOffsetMs;
+        global.RhythmModule.subClickSound = Boolean(this.rhythmSubClick);
         global.RhythmModule.syncControlsUI();
       }
       if (typeof global.syncInstrumentUI === 'function') global.syncInstrumentUI();
@@ -571,6 +579,8 @@
         }
         if (target !== 'tab-rhythm' && global.RhythmModule) {
           global.RhythmModule.stop();
+        } else if (target === 'tab-rhythm' && global.RhythmModule && typeof global.RhythmModule.syncSongDecks === 'function') {
+          global.RhythmModule.syncSongDecks(false);
         }
       });
     });
@@ -600,7 +610,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 46) : 46;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 47) : 47;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');
