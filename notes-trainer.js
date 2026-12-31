@@ -157,6 +157,12 @@
 
     // Optional Live Mic state (iPadOS Chrome safe: shared PianoAudio.getContext())
     micActive: false,
+    speechRec: null,
+    speechSupported: false,
+    lastVoiceAnswerAt: 0,
+    lastVoiceToken: '',
+    ntShowKeyboard: true,
+    _midiKbdOverride: null,
     micStream: null,
     micCtx: null,
     micSource: null,
@@ -374,7 +380,124 @@
         else this.startMic();
       });
 
+      const kbdBtn = document.getElementById('nt-kbd-toggle');
+      const syncKeyboardVisibility = () => {
+        const midiConn = Boolean(global.MidiInput && global.MidiInput.isConnected());
+        const autoHide = !global.AppState || global.AppState.autoHideKeyboardOnMidi !== false;
+        let show;
+        if (this.micActive) {
+          show = false;
+        } else if (midiConn && autoHide) {
+          show = (typeof this._midiKbdOverride === 'boolean') ? this._midiKbdOverride : false;
+        } else {
+          show = this.ntShowKeyboard;
+        }
+        const pianoEl = document.getElementById('nt-piano');
+        const staffEl = document.getElementById('nt-staff-svg');
+        if (pianoEl) pianoEl.style.display = show ? '' : 'none';
+        if (staffEl) staffEl.classList.toggle('nt-staff-expanded', !show);
+        if (kbdBtn) {
+          kbdBtn.classList.toggle('active-pill', show);
+          if (this.micActive) {
+            kbdBtn.textContent = '🎹 Keyboard: Hidden (Voice)';
+          } else if (!show && midiConn && autoHide && this._midiKbdOverride === null) {
+            kbdBtn.textContent = '🎹 Keyboard: Auto-Hidden';
+          } else {
+            kbdBtn.textContent = show ? '🎹 Keyboard: ON' : '🎹 Keyboard: OFF';
+          }
+        }
+      };
+      this.syncKeyboardVisibility = syncKeyboardVisibility;
+      syncKeyboardVisibility();
 
+      if (kbdBtn) {
+        kbdBtn.addEventListener('click', () => {
+          if (this.micActive) {
+            this.stopMic();
+            return;
+          }
+          const midiConn = Boolean(global.MidiInput && global.MidiInput.isConnected());
+          const autoHide = !global.AppState || global.AppState.autoHideKeyboardOnMidi !== false;
+          if (midiConn && autoHide) {
+            const curShow = (typeof this._midiKbdOverride === 'boolean') ? this._midiKbdOverride : false;
+            this._midiKbdOverride = !curShow;
+          } else {
+            this.ntShowKeyboard = !this.ntShowKeyboard;
+          }
+          syncKeyboardVisibility();
+        });
+      }
+
+      // Voice Dictation Input (iPadOS Chrome / MIDIWeb Browser fallback)
+      const dictInput = document.getElementById('nt-voice-input');
+      if (dictInput) {
+        let dictTimer = null;
+        dictInput.addEventListener('input', () => {
+          clearTimeout(dictTimer);
+          const raw = dictInput.value || '';
+          if (!raw.trim()) return;
+          const hasAccWord = /(sharp|flat|natural|#|♯|♭)/i.test(raw);
+          const delay = hasAccWord ? 90 : 380;
+          dictTimer = setTimeout(() => {
+            const txt = (dictInput.value || '').trim();
+            if (!txt) return;
+            const parsed = this._parseSpokenNotes(txt);
+            if (parsed.length) {
+              dictInput.value = '';
+              parsed.forEach(item => this.submitSpokenNote(item.pc, item.label));
+            }
+          }, delay);
+        });
+        dictInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            clearTimeout(dictTimer);
+            const txt = (dictInput.value || '').trim();
+            if (!txt) return;
+            const parsed = this._parseSpokenNotes(txt);
+            dictInput.value = '';
+            if (parsed.length) {
+              parsed.forEach(item => this.submitSpokenNote(item.pc, item.label));
+            } else {
+              this._setVoiceHeard(`Heard "${txt}" — say a note like "E", "C sharp", or "B flat"`);
+            }
+          }
+        });
+      }
+
+      // Optional Quick Note-Name Pad (for silent practice or quick taps when keyboard is hidden)
+      let pendingAcc = 0;
+      const accFlatBtn = document.getElementById('nt-vpad-flat');
+      const accSharpBtn = document.getElementById('nt-vpad-sharp');
+      const syncAccBtns = () => {
+        if (accFlatBtn) accFlatBtn.classList.toggle('active-pill', pendingAcc === -1);
+        if (accSharpBtn) accSharpBtn.classList.toggle('active-pill', pendingAcc === 1);
+      };
+      if (accFlatBtn) {
+        accFlatBtn.addEventListener('click', () => {
+          pendingAcc = (pendingAcc === -1) ? 0 : -1;
+          syncAccBtns();
+        });
+      }
+      if (accSharpBtn) {
+        accSharpBtn.addEventListener('click', () => {
+          pendingAcc = (pendingAcc === 1) ? 0 : 1;
+          syncAccBtns();
+        });
+      }
+      document.querySelectorAll('[data-nt-vletter]').forEach(btn => {
+        const tapLetter = () => {
+          const basePc = Number(btn.getAttribute('data-nt-vletter'));
+          const letter = btn.textContent.trim();
+          const pc = (basePc + pendingAcc + 12) % 12;
+          const accSym = pendingAcc === 1 ? '♯' : (pendingAcc === -1 ? '♭' : '');
+          pendingAcc = 0;
+          syncAccBtns();
+          this.submitSpokenNote(pc, letter + accSym);
+        };
+        if (typeof global.bindInstantTap === 'function') global.bindInstantTap(btn, tapLetter);
+        else btn.addEventListener('click', tapLetter);
+      });
     },
 
     syncOptionButtons() {
@@ -740,6 +863,11 @@
 
     // USB-C / Web MIDI Handler (supports single note & simultaneous multi-note chords!)
     handleMidiEvent(evt) {
+      if (evt && evt.type === 'statechange') {
+        this._midiKbdOverride = null;
+        if (typeof this.syncKeyboardVisibility === 'function') this.syncKeyboardVisibility();
+        return;
+      }
       if (!global.MidiInput || !global.MidiInput.isTabActive('tab-notes-trainer')) return;
       if (!this.running || this.paused || !this.currentNotes.length || this.noteState === 'correct') return;
 
@@ -992,172 +1120,232 @@
       box.innerHTML = s;
     },
 
-    // Optional Live Mic Listening (iPadOS Chrome safe: shared PianoAudio.getContext() + play-and-record + dual Analyser/ScriptProcessor)
-    async startMic() {
-      const btn = document.getElementById('nt-mic-btn');
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        this.setFeedback('Live Mic requires HTTPS (GitHub Pages) in iPad Chrome/Safari or Android Chrome.', 'warn');
+    // Spoken Note Parser (accepts "E", "C sharp", "B flat", "D flat", "F#", "Bb", plus phonetic homophones)
+    _parseSpokenNotes(rawText) {
+      if (!rawText) return [];
+      let s = String(rawText).toLowerCase()
+        .replace(/[.,!?;:"'()]/g, ' ')
+        .replace(/-/g, ' ')
+        .replace(/♯/g, ' sharp ')
+        .replace(/#/g, ' sharp ')
+        .replace(/♭/g, ' flat ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!s) return [];
+
+      s = s.replace(/\b([a-g])b\b/g, '$1 flat');
+      s = s.replace(/\b([a-g])[1-7]\b/g, '$1');
+
+      const letterMap = {
+        c: 0, see: 0, sea: 0, si: 0,
+        d: 2, dee: 2, de: 2,
+        e: 4, ee: 4,
+        f: 5, eff: 5, ef: 5,
+        g: 7, gee: 7, ji: 7,
+        a: 9, ay: 9, eh: 9, hey: 9,
+        b: 11, bee: 11, be: 11
+      };
+      const letterChar = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' };
+      const words = s.split(' ');
+      const results = [];
+
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
+        if (letterMap[w] === undefined) continue;
+        let basePc = letterMap[w];
+        let label = letterChar[basePc];
+        const next = words[i + 1] || '';
+        if (next === 'sharp' || next === 'sharps') {
+          basePc = (basePc + 1) % 12;
+          label += '♯';
+          i++;
+        } else if (next === 'flat' || next === 'flats') {
+          basePc = (basePc + 11) % 12;
+          label += '♭';
+          i++;
+        } else if (next === 'natural') {
+          i++;
+        }
+        results.push({ pc: basePc, label });
+      }
+      return results;
+    },
+
+    _setVoiceHeard(msg) {
+      const el = document.getElementById('nt-voice-heard');
+      if (el) el.textContent = msg;
+    },
+
+    submitSpokenNote(pc, spokenLabel) {
+      this._setVoiceHeard(`Heard: ${spokenLabel}`);
+      if (!this.running) {
+        this.start();
         return;
       }
-      try {
-        if (navigator.audioSession) {
-          navigator.audioSession.type = 'play-and-record';
-        }
-      } catch (e) {}
+      if (this.paused || !this.currentNotes.length || this.noteState === 'correct') return;
 
-      global.PianoAudio.unlock();
-      const ctx = global.PianoAudio.getContext ? global.PianoAudio.getContext() : null;
-      if (!ctx) return;
-      this.micCtx = ctx;
+      const now = performance.now();
+      if (this.lastVoiceToken === `${pc}:${spokenLabel}` && (now - this.lastVoiceAnswerAt) < 420) {
+        return;
+      }
+      this.lastVoiceToken = `${pc}:${spokenLabel}`;
+      this.lastVoiceAnswerAt = now;
 
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (this.micCtx.state !== 'running') {
-          await this.micCtx.resume().catch(() => {});
-        }
-        const src = this.micCtx.createMediaStreamSource(stream);
-        this.micSource = src;
+      const target = this.currentNotes.find(t => !t.matched && ((t.midi % 12) + 12) % 12 === pc);
+      if (!target) {
+        const already = this.currentNotes.some(t => ((t.midi % 12) + 12) % 12 === pc);
+        if (already) return;
+        this.wrongCount++;
+        this.streak = 0;
+        this.noteState = 'wrong';
+        this.updateScoreUI();
+        global.PianoAudio.playBuzz();
+        this.setFeedback(`✕ Wrong — heard ${spokenLabel}. Try again!`, 'err');
+        this.renderStaff();
+        clearTimeout(this.wrongFlashTimer);
+        this.wrongFlashTimer = setTimeout(() => {
+          if (this.currentNotes.length && this.noteState === 'wrong') {
+            this.noteState = 'active';
+            this.renderStaff();
+          }
+        }, 420);
+        return;
+      }
 
-        this.analyser = this.micCtx.createAnalyser();
-        this.analyser.fftSize = 4096;
-        this.analyser.smoothingTimeConstant = 0.0;
-        src.connect(this.analyser);
+      target.matched = true;
+      const matchedCnt = this.currentNotes.filter(t => t.matched).length;
+      if (matchedCnt === this.currentNotes.length) {
+        this._completeRound();
+      } else {
+        this.noteState = 'active';
+        global.PianoAudio.playChime();
+        this.setFeedback(`✔ Got ${spokenLabel} (${matchedCnt}/${this.currentNotes.length}) — say the next note!`, 'ok');
+        this.renderStaff();
+      }
+    },
 
-        this.pcmBuf = new Float32Array(4096);
-        this.hasPcmFrame = false;
-        this.silentGain = this.micCtx.createGain();
-        this.silentGain.gain.setValueAtTime(0.00001, this.micCtx.currentTime);
+    // Spoken Note Recognition Mode (Live Web Speech API + Automatic iPadOS Chrome / MIDIWeb Browser Dictation Fallback)
+    startMic() {
+      const btn = document.getElementById('nt-mic-btn');
+      const panel = document.getElementById('nt-voice-panel');
+      const statusBadge = document.getElementById('nt-voice-mode-badge');
+      const dictRow = document.getElementById('nt-voice-dict-row');
 
+      this.micActive = true;
+      if (btn) {
+        btn.textContent = '🎤 Voice Mode: ON';
+        btn.classList.add('btn-danger');
+      }
+      if (panel) panel.style.display = 'block';
+      if (typeof this.syncKeyboardVisibility === 'function') this.syncKeyboardVisibility();
+      if (!this.running) this.start();
+
+      const SpeechRec = global.SpeechRecognition || global.webkitSpeechRecognition;
+      if (SpeechRec) {
         try {
-          const sp = this.micCtx.createScriptProcessor(4096, 1, 1);
-          sp.onaudioprocess = (ev) => {
-            const input = ev.inputBuffer.getChannelData(0);
-            this.pcmBuf.set(input);
-            this.hasPcmFrame = true;
-            const out = ev.outputBuffer.getChannelData(0);
-            for (let i = 0; i < out.length; i++) out[i] = 0;
+          const rec = new SpeechRec();
+          rec.lang = 'en-US';
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.maxAlternatives = 3;
+
+          let lastProcessedTranscript = '';
+          rec.onstart = () => {
+            this.speechSupported = true;
+            if (global.PianoAudio && typeof global.PianoAudio.setMicActive === 'function') {
+              global.PianoAudio.setMicActive(true, 'notes-trainer');
+            }
+            if (statusBadge) statusBadge.textContent = '🎤 Live Voice Active';
+            this._setVoiceHeard('Listening… say "E", "C sharp", "B flat", etc.');
+            this.setFeedback('Voice Mode active — say the note name on the staff (no octave needed).', 'ok');
           };
-          src.connect(sp);
-          sp.connect(this.silentGain);
-          this.silentGain.connect(this.micCtx.destination);
-          this.scriptNode = sp;
-        } catch (spErr) {
-          this.analyser.connect(this.silentGain);
-          this.silentGain.connect(this.micCtx.destination);
-        }
 
-        this.micStream = stream;
-        this.micBuf = new Float32Array(this.analyser.fftSize);
-        this.byteBuf = new Uint8Array(this.analyser.fftSize);
-        this.micActive = true;
-        if (global.PianoAudio && typeof global.PianoAudio.setMicActive === 'function') {
-          global.PianoAudio.setMicActive(true, 'notes-trainer');
-        }
-        this.recentMidis = [];
+          rec.onresult = (event) => {
+            if (!this.micActive) return;
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const res = event.results[i];
+              let matched = false;
+              for (let a = 0; a < res.length; a++) {
+                const t = (res[a].transcript || '').trim();
+                if (!t) continue;
+                const parsed = this._parseSpokenNotes(t);
+                if (parsed.length) {
+                  const sig = `${i}:${parsed.map(p => p.label).join(',')}`;
+                  if (sig !== lastProcessedTranscript) {
+                    lastProcessedTranscript = sig;
+                    const last = parsed[parsed.length - 1];
+                    this.submitSpokenNote(last.pc, last.label);
+                  }
+                  matched = true;
+                  break;
+                }
+              }
+              if (!matched && res[0] && res[0].transcript) {
+                this._setVoiceHeard(`Heard: "${res[0].transcript.trim()}"`);
+              }
+            }
+          };
 
-        if (btn) {
-          btn.textContent = '🎤 Live Mic: ON';
-          btn.classList.add('btn-danger');
-          btn.classList.remove('btn-primary');
+          rec.onerror = (ev) => {
+            const code = ev && ev.error ? ev.error : 'unavailable';
+            if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+              this.speechSupported = false;
+              if (statusBadge) statusBadge.textContent = '🎤 iPad Dictation / Quick Pad';
+              if (dictRow) dictRow.style.display = 'flex';
+              this._setVoiceHeard('Browser live speech blocked — tap the Dictation box + iPad 🎤 mic, or use the quick note buttons.');
+            }
+          };
+
+          rec.onend = () => {
+            if (this.micActive && this.speechSupported) {
+              try { rec.start(); } catch (e) {}
+            }
+          };
+
+          this.speechRec = rec;
+          rec.start();
+          if (dictRow) dictRow.style.display = 'flex';
+          return;
+        } catch (e) {
+          this.speechSupported = false;
         }
-        const lvlRow = document.getElementById('nt-mic-level-row');
-        if (lvlRow) lvlRow.style.display = 'flex';
-        this.setFeedback('Live Mic active — play a note on your piano or guitar!', 'ok');
-        this._micLoop();
-      } catch (err) {
-        this.setFeedback('Mic unavailable: ' + err.message, 'err');
+      }
+
+      this.speechSupported = false;
+      if (statusBadge) statusBadge.textContent = '🎤 iPad Dictation / Quick Pad';
+      if (dictRow) dictRow.style.display = 'flex';
+      this._setVoiceHeard('Tap the Dictation box below, tap your iPad 🎤 mic, and say "E", "C sharp", or "B flat".');
+      this.setFeedback('Voice Mode active — keyboard hidden. Use iPad 🎤 Dictation or the note buttons below.', 'ok');
+      const dictInput = document.getElementById('nt-voice-input');
+      if (dictInput) {
+        try { dictInput.focus(); } catch (e) {}
       }
     },
 
     stopMic() {
       this.micActive = false;
+      this.speechSupported = false;
       if (global.PianoAudio && typeof global.PianoAudio.setMicActive === 'function') {
         global.PianoAudio.setMicActive(false, 'notes-trainer');
       }
-      if (this.rafId) cancelAnimationFrame(this.rafId);
-      try { if (this.scriptNode) { this.scriptNode.onaudioprocess = null; this.scriptNode.disconnect(); } } catch (e) {}
-      try { if (this.analyser) this.analyser.disconnect(); } catch (e) {}
-      try { if (this.silentGain) this.silentGain.disconnect(); } catch (e) {}
-      try { if (this.micSource) this.micSource.disconnect(); } catch (e) {}
-      if (this.micStream) {
-        this.micStream.getTracks().forEach(t => t.stop());
-        this.micStream = null;
+      if (this.speechRec) {
+        try { this.speechRec.onend = null; this.speechRec.stop(); } catch (e) {}
+        this.speechRec = null;
       }
-      this.micSource = null;
-      this.analyser = null;
-      this.scriptNode = null;
-      this.silentGain = null;
-      this.hasPcmFrame = false;
 
       const btn = document.getElementById('nt-mic-btn');
       if (btn) {
-        btn.textContent = '🎤 Live Mic: OFF';
+        btn.textContent = '🎤 Voice Mode: OFF';
         btn.classList.remove('btn-danger');
       }
-      const lvlRow = document.getElementById('nt-mic-level-row');
-      if (lvlRow) lvlRow.style.display = 'none';
-      const fill = document.getElementById('nt-mic-level-fill');
-      if (fill) fill.style.width = '0%';
+      const panel = document.getElementById('nt-voice-panel');
+      if (panel) panel.style.display = 'none';
+      const dictInput = document.getElementById('nt-voice-input');
+      if (dictInput) dictInput.value = '';
+      if (typeof this.syncKeyboardVisibility === 'function') this.syncKeyboardVisibility();
     },
 
-    _micLoop() {
-      if (!this.micActive || !this.analyser || !this.micCtx) return;
-
-      if (typeof this.analyser.getFloatTimeDomainData === 'function') {
-        this.analyser.getFloatTimeDomainData(this.micBuf);
-      } else {
-        this.analyser.getByteTimeDomainData(this.byteBuf);
-        for (let i = 0; i < this.byteBuf.length; i++) {
-          this.micBuf[i] = (this.byteBuf[i] - 128) / 128;
-        }
-      }
-
-      let activeBuf = this.micBuf;
-      let rms = computeRms(this.micBuf);
-      if (this.hasPcmFrame && this.pcmBuf) {
-        const pcmRms = computeRms(this.pcmBuf);
-        if (pcmRms > rms) {
-          activeBuf = this.pcmBuf;
-          rms = pcmRms;
-        }
-      }
-
-      const threshold = getMicRmsThreshold();
-      const lvlFill = document.getElementById('nt-mic-level-fill');
-      const lvlTxt = document.getElementById('nt-mic-level-txt');
-      if (lvlFill && lvlTxt) {
-        const pct = Math.min(100, Math.round(Math.sqrt(Math.max(0, rms)) * 280));
-        lvlFill.style.width = `${pct}%`;
-        lvlTxt.textContent = rms >= threshold ? 'Listening ✔' : 'Quiet';
-      }
-
-      if (this.running && !this.paused && this.currentNotes.length && this.noteState !== 'correct') {
-        const freq = detectPitchYin(activeBuf, this.micCtx.sampleRate, rms, threshold);
-        if (freq > 0) {
-          const detectedMidi = Math.round(69 + 12 * Math.log2(freq / 440));
-          this.recentMidis.push(detectedMidi);
-          if (this.recentMidis.length > 4) this.recentMidis.shift();
-
-          const now = performance.now();
-          if (this.recentMidis.length >= 3 && (now - this.lastMicTriggerAt) > 550) {
-            const stable = this.recentMidis.slice(-3).every(m => m === detectedMidi);
-            if (stable) {
-              this.lastMicTriggerAt = now;
-              this.recentMidis = [];
-              this.handlePlayedMidi(detectedMidi, 'mic');
-            }
-          }
-        } else {
-          this.recentMidis = [];
-        }
-      }
-
-      this.rafId = requestAnimationFrame(() => this._micLoop());
-    },
-
-    render() {
-      this.syncOptionButtons();
-      this.updateScoreUI();
+    refreshNotation() {
       this.renderStaff();
     }
   };

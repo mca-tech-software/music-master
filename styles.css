@@ -2369,3 +2369,29 @@ textarea,
 .df-staff-expanded .flip-scene {
   min-height: 410px;
 }
+
+
+/* === v53 Enlarged Notes Trainer Staff & Spoken Voice Panel === */
+#nt-staff-svg.nt-staff-expanded svg {
+  max-width: 780px !important;
+}
+
+.nt-voice-input {
+  flex: 1 1 260px;
+  min-height: 40px;
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.nt-vpad-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.nt-vpad-letter {
+  min-width: 44px;
+  font-weight: 800;
+  font-size: 1rem;
+}

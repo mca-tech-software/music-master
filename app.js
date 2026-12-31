@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v52';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v53';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -260,6 +260,7 @@
     guitarLabelMode: 'both',
     notesMicSensitivity: 5,
     midiThruAudio: false,
+    autoHideKeyboardOnMidi: true,
     notesRangeLowOct: 1,
     notesRangeHighOct: 7,
     rhythmLevel: 'intermediate',
@@ -369,6 +370,9 @@
         if (typeof parsed.midiThruAudio === 'boolean') {
           this.midiThruAudio = parsed.midiThruAudio;
         }
+        if (typeof parsed.autoHideKeyboardOnMidi === 'boolean') {
+          this.autoHideKeyboardOnMidi = parsed.autoHideKeyboardOnMidi;
+        }
         if (typeof parsed.rhythmBpm === 'number') {
           this.rhythmBpm = Math.max(20, Math.min(200, Math.round(parsed.rhythmBpm)));
         }
@@ -432,6 +436,7 @@
           guitarLabelMode: this.guitarLabelMode,
           notesMicSensitivity: this.notesMicSensitivity,
           midiThruAudio: this.midiThruAudio,
+          autoHideKeyboardOnMidi: this.autoHideKeyboardOnMidi,
           notesRangeLowOct: this.notesRangeLowOct,
           notesRangeHighOct: this.notesRangeHighOct,
           rhythmLevel: this.rhythmLevel,
@@ -470,6 +475,7 @@
         guitarLabelMode: this.guitarLabelMode,
         notesMicSensitivity: this.notesMicSensitivity,
         midiThruAudio: Boolean(this.midiThruAudio),
+        autoHideKeyboardOnMidi: Boolean(this.autoHideKeyboardOnMidi),
         rhythmBpm: this.rhythmBpm,
         rhythmToleranceMs: this.rhythmToleranceMs,
         rhythmOffsetMs: this.rhythmOffsetMs,
@@ -530,6 +536,10 @@
       if (typeof settings.midiThruAudio === 'boolean') {
         this.midiThruAudio = settings.midiThruAudio;
         if (typeof global.syncMidiThruUI === 'function') global.syncMidiThruUI();
+      }
+      if (typeof settings.autoHideKeyboardOnMidi === 'boolean') {
+        this.autoHideKeyboardOnMidi = settings.autoHideKeyboardOnMidi;
+        if (typeof global.syncAutoHideKbdUI === 'function') global.syncAutoHideKbdUI();
       }
       if (typeof settings.rhythmBpm === 'number') this.rhythmBpm = Math.max(20, Math.min(200, Math.round(settings.rhythmBpm)));
       if (typeof settings.rhythmToleranceMs === 'number') this.rhythmToleranceMs = Math.max(15, Math.min(200, Math.round(settings.rhythmToleranceMs)));
@@ -597,7 +607,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 52,
+        backupVersion: 53,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -1028,6 +1038,30 @@
         syncMidiThruUI();
       });
     }
+
+    const autoHideKbdBtn = document.getElementById('btn-settings-autohide-kbd');
+    const syncAutoHideKbdUI = () => {
+      if (autoHideKbdBtn) {
+        const on = AppState.autoHideKeyboardOnMidi !== false;
+        autoHideKbdBtn.textContent = on ? 'Auto-Hide Keyboard on MIDI: ON' : 'Auto-Hide Keyboard on MIDI: OFF';
+        autoHideKbdBtn.classList.toggle('active-pill', on);
+      }
+      if (global.DeckFlashcardsModule && typeof global.DeckFlashcardsModule.syncKeyboardVisibility === 'function') {
+        global.DeckFlashcardsModule.syncKeyboardVisibility();
+      }
+      if (global.NotesTrainerModule && typeof global.NotesTrainerModule.syncKeyboardVisibility === 'function') {
+        global.NotesTrainerModule.syncKeyboardVisibility();
+      }
+    };
+    global.syncAutoHideKbdUI = syncAutoHideKbdUI;
+    syncAutoHideKbdUI();
+    if (autoHideKbdBtn) {
+      autoHideKbdBtn.addEventListener('click', () => {
+        AppState.autoHideKeyboardOnMidi = !(AppState.autoHideKeyboardOnMidi !== false);
+        AppState.save();
+        syncAutoHideKbdUI();
+      });
+    }
     if (global.MidiInput) {
       global.MidiInput.syncUI();
     }
@@ -1262,7 +1296,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 52) : 52;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 53) : 53;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

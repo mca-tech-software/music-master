@@ -143,6 +143,16 @@
     },
 
     handleMidiEvent(evt) {
+      if (evt && evt.type === 'statechange') {
+        this._midiKbdOverride = null;
+        if (typeof this.syncKeyboardVisibility === 'function') this.syncKeyboardVisibility();
+        if (!evt.connected) {
+          const fb = document.getElementById('df-midi-feedback');
+          if (fb) fb.style.display = 'none';
+          this._midiMatchedLatch = false;
+          return;
+        }
+      }
       const fb = document.getElementById('df-midi-feedback');
       if (!global.MidiInput || !global.MidiInput.isConnected()) {
         if (fb) fb.style.display = 'none';
@@ -420,24 +430,37 @@
         });
       }
 
-      // Hideable Keyboard + Larger Grand Staff Toggle (v52)
+      // Hideable Keyboard + Auto-Hide on MIDI + Larger Grand Staff Toggle (v53)
       const kbdBtn = document.getElementById('df-kbd-toggle');
+      this._midiKbdOverride = null;
       const syncKeyboardVisibility = () => {
-        const show = !global.AppState || global.AppState.flashcardsShowKeyboard !== false;
+        const midiConn = Boolean(global.MidiInput && global.MidiInput.isConnected());
+        const autoHide = !global.AppState || global.AppState.autoHideKeyboardOnMidi !== false;
+        let show;
+        if (midiConn && autoHide) {
+          show = (typeof this._midiKbdOverride === 'boolean') ? this._midiKbdOverride : false;
+        } else {
+          show = !global.AppState || global.AppState.flashcardsShowKeyboard !== false;
+        }
         const pianoEl = document.getElementById('df-piano');
         const cardsView = document.getElementById('df-cards-view');
         if (pianoEl) pianoEl.style.display = show ? '' : 'none';
         if (cardsView) cardsView.classList.toggle('df-staff-expanded', !show);
         if (kbdBtn) {
           kbdBtn.classList.toggle('active-pill', show);
-          kbdBtn.textContent = show ? '🎹 Keyboard: ON' : '🎹 Keyboard: OFF';
+          kbdBtn.textContent = show ? '🎹 Keyboard: ON' : (midiConn && autoHide && this._midiKbdOverride === null ? '🎹 Keyboard: Auto-Hidden' : '🎹 Keyboard: OFF');
         }
       };
       this.syncKeyboardVisibility = syncKeyboardVisibility;
       syncKeyboardVisibility();
       if (kbdBtn) {
         kbdBtn.addEventListener('click', () => {
-          if (global.AppState) {
+          const midiConn = Boolean(global.MidiInput && global.MidiInput.isConnected());
+          const autoHide = !global.AppState || global.AppState.autoHideKeyboardOnMidi !== false;
+          if (midiConn && autoHide) {
+            const curShow = (typeof this._midiKbdOverride === 'boolean') ? this._midiKbdOverride : false;
+            this._midiKbdOverride = !curShow;
+          } else if (global.AppState) {
             global.AppState.flashcardsShowKeyboard = !(global.AppState.flashcardsShowKeyboard !== false);
             global.AppState.save();
           }
