@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v50';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v51';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -155,8 +155,11 @@
     guitarLabelMode: 'both',
     notesMicSensitivity: 5,
     midiThruAudio: false,
-    rhythmBpm: 72,
-    rhythmToleranceMs: 35,
+    notesRangeLowOct: 1,
+    notesRangeHighOct: 7,
+    rhythmLevel: 'intermediate',
+    rhythmBpm: 76,
+    rhythmToleranceMs: 50,
     rhythmOffsetMs: 0,
     rhythmSubClick: false,
     rhythmSongVoicing: 'jazz-shell',
@@ -243,8 +246,17 @@
         if (typeof parsed.rhythmToleranceMs === 'number') {
           this.rhythmToleranceMs = Math.max(15, Math.min(200, Math.round(parsed.rhythmToleranceMs)));
         }
+        if (typeof parsed.notesRangeLowOct === 'number') {
+          this.notesRangeLowOct = Math.max(1, Math.min(6, Math.round(parsed.notesRangeLowOct)));
+        }
+        if (typeof parsed.notesRangeHighOct === 'number') {
+          this.notesRangeHighOct = Math.max(this.notesRangeLowOct + 1, Math.min(7, Math.round(parsed.notesRangeHighOct)));
+        }
+        if (parsed.rhythmLevel === 'beginner' || parsed.rhythmLevel === 'intermediate' || parsed.rhythmLevel === 'advanced') {
+          this.rhythmLevel = parsed.rhythmLevel;
+        }
         if (typeof parsed.rhythmOffsetMs === 'number') {
-          this.rhythmOffsetMs = Math.max(-100, Math.min(100, Math.round(parsed.rhythmOffsetMs)));
+          this.rhythmOffsetMs = Math.max(-200, Math.min(200, Math.round(parsed.rhythmOffsetMs)));
         }
         if (typeof parsed.rhythmSubClick === 'boolean') {
           this.rhythmSubClick = parsed.rhythmSubClick;
@@ -284,7 +296,13 @@
           guitarLabelMode: this.guitarLabelMode,
           notesMicSensitivity: this.notesMicSensitivity,
           midiThruAudio: this.midiThruAudio,
-          rhythmBpm: this.rhythmBpm,
+          notesRangeLowOct: this.notesRangeLowOct,
+          notesRangeHighOct: this.notesRangeHighOct,
+          rhythmLevel: this.rhythmLevel,
+          notesRangeLowOct: this.notesRangeLowOct,
+        notesRangeHighOct: this.notesRangeHighOct,
+        rhythmLevel: this.rhythmLevel,
+        rhythmBpm: this.rhythmBpm,
           rhythmToleranceMs: this.rhythmToleranceMs,
           rhythmOffsetMs: this.rhythmOffsetMs,
           rhythmSubClick: this.rhythmSubClick,
@@ -376,7 +394,18 @@
       }
       if (typeof settings.rhythmBpm === 'number') this.rhythmBpm = Math.max(20, Math.min(200, Math.round(settings.rhythmBpm)));
       if (typeof settings.rhythmToleranceMs === 'number') this.rhythmToleranceMs = Math.max(15, Math.min(200, Math.round(settings.rhythmToleranceMs)));
-      if (typeof settings.rhythmOffsetMs === 'number') this.rhythmOffsetMs = Math.max(-100, Math.min(100, Math.round(settings.rhythmOffsetMs)));
+      if (typeof settings.notesRangeLowOct === 'number') this.notesRangeLowOct = Math.max(1, Math.min(6, Math.round(settings.notesRangeLowOct)));
+      if (typeof settings.notesRangeHighOct === 'number') this.notesRangeHighOct = Math.max(this.notesRangeLowOct + 1, Math.min(7, Math.round(settings.notesRangeHighOct)));
+      if (global.NotesTrainerModule) {
+        global.NotesTrainerModule.rangeLowOct = this.notesRangeLowOct;
+        global.NotesTrainerModule.rangeHighOct = this.notesRangeHighOct;
+        if (typeof global.NotesTrainerModule.syncRangeSelects === 'function') global.NotesTrainerModule.syncRangeSelects();
+      }
+      if (settings.rhythmLevel === 'beginner' || settings.rhythmLevel === 'intermediate' || settings.rhythmLevel === 'advanced') {
+        this.rhythmLevel = settings.rhythmLevel;
+        if (global.RhythmModule) global.RhythmModule.level = this.rhythmLevel;
+      }
+      if (typeof settings.rhythmOffsetMs === 'number') this.rhythmOffsetMs = Math.max(-200, Math.min(200, Math.round(settings.rhythmOffsetMs)));
       if (typeof settings.rhythmSubClick === 'boolean') this.rhythmSubClick = settings.rhythmSubClick;
       if (global.RhythmModule && typeof global.RhythmModule.syncControlsUI === 'function') {
         global.RhythmModule.bpm = this.rhythmBpm;
@@ -423,7 +452,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 50,
+        backupVersion: 51,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -596,6 +625,60 @@
   };
 
   global.AppState = AppState;
+
+  global.populateGroupedDeckSelect = function (sel, preferredIdx) {
+    if (!sel) return;
+    const decks = (AppState && Array.isArray(AppState.decks)) ? AppState.decks : [];
+    const prevVal = sel.value;
+    sel.innerHTML = '';
+
+    const songGroup = document.createElement('optgroup');
+    songGroup.label = '🎵 Songs';
+    const fcGroup = document.createElement('optgroup');
+    fcGroup.label = '🃏 Flashcard Decks';
+
+    let songCount = 0;
+    let fcCount = 0;
+    decks.forEach((d, i) => {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      const isFc = d && d.deckType === 'flashcard';
+      opt.textContent = `${isFc ? '🃏' : '🎵'} ${d.name} (${(d.cards || []).length})`;
+      if (isFc) {
+        fcGroup.appendChild(opt);
+        fcCount++;
+      } else {
+        songGroup.appendChild(opt);
+        songCount++;
+      }
+    });
+
+    if (songCount > 0) sel.appendChild(songGroup);
+    if (fcCount > 0) sel.appendChild(fcGroup);
+
+    const validVals = Array.from(sel.options).map(o => o.value);
+    if (preferredIdx !== undefined && validVals.includes(String(preferredIdx))) {
+      sel.value = String(preferredIdx);
+    } else if (prevVal && validVals.includes(prevVal)) {
+      sel.value = prevVal;
+    } else if (validVals.includes(String(AppState.activeDeckIdx))) {
+      sel.value = String(AppState.activeDeckIdx);
+    } else if (validVals.length) {
+      sel.value = validVals[0];
+    }
+  };
+
+  global.syncAllBuilderDeckPickers = function () {
+    if (global.FlashcardsModule && typeof global.FlashcardsModule.syncActiveDeckLabel === 'function') {
+      global.FlashcardsModule.syncActiveDeckLabel();
+    }
+    if (global.JazzModule && typeof global.JazzModule.syncActiveDeckLabel === 'function') {
+      global.JazzModule.syncActiveDeckLabel();
+    }
+    if (global.HarmonyModule && typeof global.HarmonyModule.syncActiveDeckLabel === 'function') {
+      global.HarmonyModule.syncActiveDeckLabel();
+    }
+  };
 
   document.addEventListener('DOMContentLoaded', () => {
     AppState.load();
@@ -947,8 +1030,8 @@
       if (target === 'tab-deck-flashcards' && global.DeckFlashcardsModule) {
         global.DeckFlashcardsModule.syncDecks(false);
       }
-      if (target === 'tab-flashcards' && global.FlashcardsModule) {
-        global.FlashcardsModule.syncActiveDeckLabel();
+      if ((target === 'tab-flashcards' || target === 'tab-jazz' || target === 'tab-harmony') && typeof global.syncAllBuilderDeckPickers === 'function') {
+        global.syncAllBuilderDeckPickers();
       }
       if (target !== 'tab-vocal' && global.VocalModule) {
         global.VocalModule.stopExercise();
@@ -989,7 +1072,7 @@
 
     // Initialize all 5 modules with isolated error boundaries (My Decks before or synced right after Flashcards)
     const modules = [
-      ['My Decks', global.DecksModule],
+      ['1. Songs', global.DecksModule],
       ['Deck Flashcards', global.DeckFlashcardsModule],
       ['Notes Trainer', global.NotesTrainerModule],
       ['Rhythm Coach', global.RhythmModule],
@@ -1008,14 +1091,33 @@
 
 
     // Final sync so Flashcards badge always matches the loaded active deck
-    try { global.FlashcardsModule.syncActiveDeckLabel(); } catch (e) {}
+    try { global.syncAllBuilderDeckPickers(); } catch (e) {}
+
+    // Generic Collapsible Control Shelves across all tabs (v51)
+    document.querySelectorAll('[data-collapse-target]').forEach(btn => {
+      const targetId = btn.getAttribute('data-collapse-target');
+      const panel = document.getElementById(targetId);
+      if (!panel) return;
+      const syncBtn = () => {
+        const isCollapsed = panel.classList.contains('shelf-collapsed');
+        const baseLabel = btn.getAttribute('data-collapse-label') || btn.textContent.replace(/^[▾▸]\s*/, '');
+        btn.setAttribute('data-collapse-label', baseLabel);
+        btn.textContent = `${isCollapsed ? '▸' : '▾'} ${baseLabel}`;
+        btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      };
+      syncBtn();
+      btn.addEventListener('click', () => {
+        panel.classList.toggle('shelf-collapsed');
+        syncBtn();
+      });
+    });
     if (AppState.activeTab && AppState.activeTab !== 'tab-decks') {
       try { switchToTab(AppState.activeTab, false); } catch (e) {}
     }
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 50) : 50;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 51) : 51;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

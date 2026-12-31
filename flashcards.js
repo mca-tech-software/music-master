@@ -35,6 +35,9 @@
     showStaffLabels: true,
     gridVisible: { types: true, bass: true },
     piano: null,
+    midiDetectOn: false,
+    _detectHeld: new Set(),
+    _detectReleased: true,
 
     init() {
       this.piano = new global.PianoKeyboard(document.getElementById('fc-piano'), { lowOct: 2, highOct: 5 });
@@ -55,6 +58,48 @@
         return;
       }
       if (!global.MidiInput.isTabActive('tab-flashcards')) return;
+
+      // Live MIDI Chord Detection Mode (includes 5th-omitted jazz shells)
+      if (this.midiDetectOn) {
+        if (evt.type === 'noteon') {
+          if (this._detectReleased) {
+            this._detectHeld.clear();
+            this._detectReleased = false;
+          }
+          if (evt.held) evt.held.forEach(n => this._detectHeld.add(n));
+        } else if (evt.type === 'noteoff' || evt.type === 'sustainoff') {
+          if (!evt.held || evt.held.size === 0) {
+            this._detectReleased = true;
+          } else {
+            this._detectHeld = new Set(evt.held);
+          }
+        }
+        const sorted = Array.from(this._detectHeld).sort((a, b) => a - b);
+        if (fb) fb.style.display = 'inline-block';
+        if (!sorted.length) {
+          if (fb) {
+            fb.className = 'midi-pill';
+            fb.textContent = '🎹 MIDI Detect ON — play any chord or jazz shell';
+          }
+          return;
+        }
+        const matches = global.Theory.identifyChord(sorted, global.AppState.useSymbols);
+        if (matches.length) {
+          const top = matches[0];
+          this.rootPc = top.rootPc;
+          this.chordId = top.chordId;
+          this.bassPc = (top.bassPc !== null && top.bassPc !== undefined) ? top.bassPc : top.rootPc;
+          this.render();
+          if (fb) {
+            fb.className = 'midi-pill ok';
+            fb.textContent = `🎹 Detected: ${top.name} (${top.role})`;
+          }
+        } else if (fb) {
+          fb.className = 'midi-pill';
+          fb.textContent = `🎹 Playing: ${sorted.map(m => global.Theory.midiToName(m, false)).join(' – ')}`;
+        }
+        return;
+      }
 
       const { all, effectiveBassPc } = this.computeVoicing();
       const preferFlat = global.Theory.FLAT_KEY_PCS.has(this.rootPc);
@@ -120,6 +165,22 @@
 
       document.getElementById('fc-oct2').addEventListener('click', () => { this.bassOct = 2; this.render(); });
       document.getElementById('fc-oct3').addEventListener('click', () => { this.bassOct = 3; this.render(); });
+      const detectBtn = document.getElementById('fc-midi-detect');
+      if (detectBtn) {
+        detectBtn.addEventListener('click', () => {
+          this.midiDetectOn = !this.midiDetectOn;
+          this._detectHeld.clear();
+          this._detectReleased = true;
+          detectBtn.classList.toggle('active-pill', this.midiDetectOn);
+          detectBtn.textContent = this.midiDetectOn ? '🎹 MIDI Detect: ON' : '🎹 MIDI Detect';
+          const fb = document.getElementById('fc-midi-feedback');
+          if (fb && global.MidiInput && global.MidiInput.isConnected()) {
+            fb.style.display = 'inline-block';
+            fb.className = 'midi-pill';
+            fb.textContent = this.midiDetectOn ? '🎹 MIDI Detect ON — play any chord or jazz shell' : '🎹 MIDI Ready';
+          }
+        });
+      }
       document.getElementById('fc-staff-labels').addEventListener('click', (e) => {
         this.showStaffLabels = !this.showStaffLabels;
         e.target.textContent = this.showStaffLabels ? 'Staff Labels: ON' : 'Staff Labels: OFF';
@@ -135,7 +196,8 @@
       if (deckSel) {
         deckSel.addEventListener('change', (e) => {
           const idx = Number(e.target.value) || 0;
-          if (global.DecksModule) {
+          const d = global.AppState && global.AppState.decks[idx];
+          if (d && d.deckType !== 'flashcard' && global.DecksModule) {
             global.DecksModule.deckIdx = idx;
             global.AppState.activeDeckIdx = idx;
             global.AppState.save();
@@ -362,53 +424,34 @@
 
     syncActiveDeckLabel() {
       const sel = document.getElementById('fc-deck-select');
-      const decks = (global.AppState && global.AppState.decks) ? global.AppState.decks : [];
-      let dIdx = 0;
-      if (global.DecksModule && typeof global.DecksModule.deckIdx === 'number') {
-        dIdx = global.DecksModule.deckIdx;
-      } else if (global.AppState && typeof global.AppState.activeDeckIdx === 'number') {
-        dIdx = global.AppState.activeDeckIdx;
-      }
-      if (sel) {
-        sel.innerHTML = '';
-        decks.forEach((d, i) => {
-          const opt = document.createElement('option');
-          opt.value = String(i);
-          const icon = d.deckType === 'flashcard' ? '🃏' : '🎵';
-          opt.textContent = `${icon} ${d.name} (${d.cards.length})`;
-          sel.appendChild(opt);
-        });
-        sel.value = String(Math.min(dIdx, Math.max(0, decks.length - 1)));
+      if (sel && typeof global.populateGroupedDeckSelect === 'function') {
+        global.populateGroupedDeckSelect(sel);
       }
     },
 
     addCurrentToMyDeck() {
       const sel = document.getElementById('fc-deck-select');
-      if (sel && global.DecksModule) {
-        const chosenIdx = Number(sel.value) || 0;
-        global.DecksModule.deckIdx = chosenIdx;
-        global.AppState.activeDeckIdx = chosenIdx;
-      }
+      const chosenIdx = sel ? (Number(sel.value) || 0) : (global.AppState.activeDeckIdx || 0);
       const effectiveBassPc = (this.bassPc !== null && this.bassPc !== undefined && this.bassPc !== this.rootPc)
         ? this.bassPc
         : null;
       const beatsEl = document.getElementById('fc-add-beats');
       const beats = beatsEl ? (Number(beatsEl.value) || 4) : 4;
 
-      const res = global.DecksModule.addCardToActiveDeck({
+      const res = global.DecksModule.addCardToDeckIndex(chosenIdx, {
         rootPc: this.rootPc,
         chordId: this.chordId,
         bassPc: effectiveBassPc,
         beats
       });
-      const activeDeck = global.AppState.decks[global.DecksModule.deckIdx];
+      const targetDeck = global.AppState.decks[chosenIdx];
       const name = global.Theory.formatChordName(this.rootPc, this.chordId, effectiveBassPc, global.AppState.useSymbols);
       const statusEl = document.getElementById('fc-status');
-      if (statusEl) {
+      if (statusEl && targetDeck) {
         if (res && res.duplicate) {
-          statusEl.textContent = `${name} is already in Flashcard Deck "${activeDeck.name}" (no duplicates in Flashcard Decks).`;
+          statusEl.textContent = `${name} is already in Flashcard Deck "${targetDeck.name}" (no duplicates in Flashcard Decks).`;
         } else {
-          statusEl.textContent = `Added ${name} (${beats} beats) to "${activeDeck.name}" (${activeDeck.cards.length} chords)!`;
+          statusEl.textContent = `Added ${name} (${beats} beats) to "${targetDeck.name}" (${targetDeck.cards.length} chords)!`;
         }
       }
     },

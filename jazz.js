@@ -79,6 +79,9 @@
     trebleIntervals: [3, 7, 10, 14], // relative semitones from root (placed in treble C4-C6)
     showStaffLabels: true,
     piano: null,
+    midiDetectOn: false,
+    _detectHeld: new Set(),
+    _detectReleased: true,
 
     init() {
       this.piano = new global.PianoKeyboard(document.getElementById('jz-piano'), { lowOct: 2, highOct: 5 });
@@ -112,24 +115,54 @@
       document.getElementById('jz-play-arp').addEventListener('click', () => this.play('arp'));
       document.getElementById('jz-play-lh').addEventListener('click', () => this.play('lh'));
       document.getElementById('jz-play-rh').addEventListener('click', () => this.play('rh'));
+      const jzDetectBtn = document.getElementById('jz-midi-detect');
+      if (jzDetectBtn) {
+        jzDetectBtn.addEventListener('click', () => {
+          this.midiDetectOn = !this.midiDetectOn;
+          this._detectHeld.clear();
+          this._detectReleased = true;
+          jzDetectBtn.classList.toggle('active-pill', this.midiDetectOn);
+          jzDetectBtn.textContent = this.midiDetectOn ? '🎹 MIDI Detect: ON' : '🎹 MIDI Detect';
+          const fb = document.getElementById('jz-midi-feedback');
+          if (fb && global.MidiInput && global.MidiInput.isConnected()) {
+            fb.style.display = 'inline-block';
+            fb.className = 'midi-pill';
+            fb.textContent = this.midiDetectOn ? '🎹 MIDI Detect ON — play any jazz chord or shell' : '🎹 MIDI Ready';
+          }
+        });
+      }
+
       document.getElementById('jz-add-deck').addEventListener('click', () => {
         const { lh, rh, title } = this.computeVoicing();
-        global.DecksModule.addCardToActiveDeck({
+        const sel = document.getElementById('jz-deck-select');
+        const chosenIdx = sel ? (Number(sel.value) || 0) : (global.AppState.activeDeckIdx || 0);
+        const beatsEl = document.getElementById('jz-add-beats');
+        const beats = beatsEl ? (Number(beatsEl.value) || 4) : 4;
+        const res = global.DecksModule.addCardToDeckIndex(chosenIdx, {
           rootPc: this.rootPc,
           chordId: this.famId,
           bassPc: null,
-          beats: 4,
+          beats,
           customMidi: [...lh, ...rh],
           customBass: lh,
           customLabel: title
         });
-        document.getElementById('jz-status').textContent = `Added "${title}" to active deck!`;
+        const targetDeck = global.AppState.decks[chosenIdx];
+        const statusEl = document.getElementById('jz-status');
+        if (statusEl && targetDeck) {
+          if (res && res.duplicate) {
+            statusEl.textContent = `"${title}" is already in Flashcard Deck "${targetDeck.name}".`;
+          } else {
+            statusEl.textContent = `Added "${title}" (${beats} beats) to "${targetDeck.name}"!`;
+          }
+        }
       });
 
       this._midiMatchedLatch = false;
       if (global.MidiInput) {
         global.MidiInput.subscribe((evt) => this.handleMidiEvent(evt));
       }
+      this.syncActiveDeckLabel();
       this.render();
     },
 
@@ -141,6 +174,56 @@
         return;
       }
       if (!global.MidiInput.isTabActive('tab-jazz')) return;
+
+      // Live MIDI Chord Detection Mode (supports 5th-omitted jazz shells)
+      if (this.midiDetectOn) {
+        if (evt.type === 'noteon') {
+          if (this._detectReleased) {
+            this._detectHeld.clear();
+            this._detectReleased = false;
+          }
+          if (evt.held) evt.held.forEach(n => this._detectHeld.add(n));
+        } else if (evt.type === 'noteoff' || evt.type === 'sustainoff') {
+          if (!evt.held || evt.held.size === 0) {
+            this._detectReleased = true;
+          } else {
+            this._detectHeld = new Set(evt.held);
+          }
+        }
+        const sorted = Array.from(this._detectHeld).sort((a, b) => a - b);
+        if (fb) fb.style.display = 'inline-block';
+        if (!sorted.length) {
+          if (fb) {
+            fb.className = 'midi-pill';
+            fb.textContent = '🎹 MIDI Detect ON — play any jazz chord or shell';
+          }
+          return;
+        }
+        const matches = global.Theory.identifyChord(sorted, global.AppState.useSymbols);
+        if (matches.length) {
+          const top = matches[0];
+          const famMap = {
+            maj: 'maj7', maj7: 'maj7', maj9: 'maj7', maj13: 'maj7', '6': 'maj7', '69': 'maj7', maj7s11: 'maj7',
+            m: 'm7', m7: 'm7', m9: 'm7', m11: 'm7', m13: 'm7', m6: 'm7',
+            '7': '7', '9': '7', '13': '7', '7b9': '7', '7s9': '7', '7alt': '7', '7b5': '7', '7s5': '7',
+            m7b5: 'm7b5',
+            dim: 'dim7', dim7: 'dim7',
+            sus4: '7sus4', '7sus4': '7sus4', '9sus4': '7sus4',
+            mmaj7: 'mmaj7'
+          };
+          this.rootPc = top.rootPc;
+          this.famId = famMap[top.chordId] || 'maj7';
+          this.render();
+          if (fb) {
+            fb.className = 'midi-pill ok';
+            fb.textContent = `🎹 Detected: ${top.name} (${top.role})`;
+          }
+        } else if (fb) {
+          fb.className = 'midi-pill';
+          fb.textContent = `🎹 Playing: ${sorted.map(m => global.Theory.midiToName(m, false)).join(' – ')}`;
+        }
+        return;
+      }
 
       const { lh, rh, title } = this.computeVoicing();
       const all = [...lh, ...rh];
@@ -179,6 +262,13 @@
             fb.textContent = `🎹 Playing: ${res.heldNames.join(' – ')} (${res.matchedCount}/${res.totalRequired})`;
           }
         }
+      }
+    },
+
+    syncActiveDeckLabel() {
+      const sel = document.getElementById('jz-deck-select');
+      if (sel && typeof global.populateGroupedDeckSelect === 'function') {
+        global.populateGroupedDeckSelect(sel);
       }
     },
 

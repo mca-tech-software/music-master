@@ -10,6 +10,13 @@
     beatTimerId: null,
     bpm: 90,
     style: 'block', // block | arp | pulse
+    midiCaptureOn: false,
+    midiCaptureAutoStep: false,
+    midiCaptureBeats: 4,
+    midiCaptureHeld: new Set(),
+    midiCaptureReleased: true,
+    midiCaptureHadNotes: false,
+    midiCaptureUndoCount: 0,
     loop: true,
     autoStep: true,
     editingOpen: false,
@@ -55,6 +62,88 @@
       this.render();
     },
 
+    _syncMidiCaptureUI() {
+      const toggleBtn = document.getElementById('dk-midi-capture-toggle');
+      const bar = document.getElementById('dk-midi-capture-bar');
+      const autoBtn = document.getElementById('dk-capture-autostep');
+      const undoBtn = document.getElementById('dk-capture-undo');
+      const saveBtn = document.getElementById('dk-capture-commit');
+      const previewEl = document.getElementById('dk-capture-preview');
+
+      if (toggleBtn) {
+        toggleBtn.classList.toggle('active-pill', this.midiCaptureOn);
+        toggleBtn.textContent = this.midiCaptureOn ? '🎹 MIDI Capture: ON' : '🎹 MIDI Capture';
+      }
+      if (bar) bar.style.display = this.midiCaptureOn ? 'block' : 'none';
+      if (autoBtn) {
+        autoBtn.classList.toggle('active-pill', this.midiCaptureAutoStep);
+        autoBtn.textContent = this.midiCaptureAutoStep ? 'Auto-Step: ON' : 'Auto-Step: OFF (Tap)';
+      }
+      if (undoBtn) undoBtn.disabled = this.midiCaptureUndoCount <= 0;
+
+      const sorted = Array.from(this.midiCaptureHeld).sort((a, b) => a - b);
+      if (saveBtn) saveBtn.disabled = sorted.length === 0;
+
+      if (previewEl) {
+        if (!sorted.length) {
+          previewEl.textContent = 'Play any two-hand voicing on your MIDI keyboard (sustain pedal rolls supported)...';
+        } else {
+          const matches = global.Theory ? global.Theory.identifyChord(sorted, global.AppState.useSymbols) : [];
+          const top = matches.length ? matches[0] : null;
+          const preferFlat = top ? global.Theory.FLAT_KEY_PCS.has(top.rootPc) : false;
+          const label = top ? top.name : (sorted.length === 1 ? global.Theory.midiToName(sorted[0], false) : 'Custom Voicing');
+          const lh = sorted.filter(m => m < 60).map(m => global.Theory.midiToName(m, preferFlat));
+          const rh = sorted.filter(m => m >= 60).map(m => global.Theory.midiToName(m, preferFlat));
+          const handStr = [lh.length ? `LH: ${lh.join(' ')}` : '', rh.length ? `RH: ${rh.join(' ')}` : ''].filter(Boolean).join(' · ');
+          previewEl.textContent = `Held: ${label}  (${handStr})`;
+        }
+      }
+    },
+
+    commitCapturedChord() {
+      const sorted = Array.from(this.midiCaptureHeld).sort((a, b) => a - b);
+      if (!sorted.length) return false;
+      const matches = global.Theory ? global.Theory.identifyChord(sorted, global.AppState.useSymbols) : [];
+      const top = matches.length ? matches[0] : null;
+      const rootPc = top ? top.rootPc : (sorted[0] % 12);
+      const chordId = top ? top.chordId : 'maj';
+      const bassPc = top ? top.bassPc : null;
+      const label = top ? top.name : (sorted.length === 1 ? global.Theory.midiToName(sorted[0], false) : 'Custom Voicing');
+      const beats = this.midiCaptureBeats || 4;
+
+      const card = {
+        rootPc,
+        chordId,
+        bassPc,
+        beats,
+        customMidi: sorted.slice(),
+        customBass: sorted[0],
+        customLabel: label
+      };
+      this.addCardToActiveDeck(card);
+      this.midiCaptureUndoCount++;
+      this._setStatus(`Captured ${label} (${beats} beats · ${sorted.length} notes) into song!`);
+      this._syncMidiCaptureUI();
+      return true;
+    },
+
+    undoLastCapturedChord() {
+      if (this.midiCaptureUndoCount <= 0) return;
+      const deck = global.AppState.decks[this.deckIdx];
+      if (!deck || !deck.cards.length) {
+        this.midiCaptureUndoCount = 0;
+        this._syncMidiCaptureUI();
+        return;
+      }
+      deck.cards.pop();
+      this.midiCaptureUndoCount = Math.max(0, this.midiCaptureUndoCount - 1);
+      this.cardIdx = Math.max(0, Math.min(this.cardIdx, deck.cards.length - 1));
+      global.AppState.save();
+      this._setStatus('Undid last captured chord.');
+      this.render();
+      this._syncMidiCaptureUI();
+    },
+
     handleMidiEvent(evt) {
       const fb = document.getElementById('dk-midi-feedback');
       if (!global.MidiInput || !global.MidiInput.isConnected()) {
@@ -63,6 +152,32 @@
         return;
       }
       if (!global.MidiInput.isTabActive('tab-decks')) return;
+
+      if (this.midiCaptureOn) {
+        if (evt.type === 'noteon') {
+          if (this.midiCaptureReleased) {
+            this.midiCaptureHeld.clear();
+            this.midiCaptureReleased = false;
+          }
+          if (evt.held) evt.held.forEach(n => this.midiCaptureHeld.add(n));
+          this.midiCaptureHadNotes = true;
+          const sorted = Array.from(this.midiCaptureHeld).sort((a, b) => a - b);
+          if (this.piano && sorted.length) {
+            this.piano.setNotes(sorted, sorted[0], false);
+          }
+          this._syncMidiCaptureUI();
+        } else if (evt.type === 'noteoff' || evt.type === 'sustainoff') {
+          if (!evt.held || evt.held.size === 0) {
+            this.midiCaptureReleased = true;
+            if (this.midiCaptureAutoStep && this.midiCaptureHadNotes && this.midiCaptureHeld.size > 0) {
+              this.midiCaptureHadNotes = false;
+              this.commitCapturedChord();
+            }
+          }
+          this._syncMidiCaptureUI();
+        }
+        return;
+      }
 
       const deck = global.AppState.decks[this.deckIdx];
       if (!deck || !deck.cards.length) {
@@ -250,6 +365,37 @@
         this.addCardToActiveDeck({ rootPc, chordId, bassPc: bassPc === rootPc ? null : bassPc, beats });
       });
 
+      const capToggle = document.getElementById('dk-midi-capture-toggle');
+      const capBeats = document.getElementById('dk-capture-beats');
+      const capCommit = document.getElementById('dk-capture-commit');
+      const capAuto = document.getElementById('dk-capture-autostep');
+      const capUndo = document.getElementById('dk-capture-undo');
+      const capClear = document.getElementById('dk-capture-clear');
+
+      if (capToggle) {
+        capToggle.addEventListener('click', () => {
+          this.midiCaptureOn = !this.midiCaptureOn;
+          this.midiCaptureHeld.clear();
+          this.midiCaptureReleased = true;
+          this.midiCaptureHadNotes = false;
+          this._syncMidiCaptureUI();
+          if (!this.midiCaptureOn) this.render(false);
+        });
+      }
+      if (capBeats) capBeats.addEventListener('change', (e) => { this.midiCaptureBeats = Number(e.target.value) || 4; });
+      if (capCommit) capCommit.addEventListener('click', () => this.commitCapturedChord());
+      if (capAuto) capAuto.addEventListener('click', () => { this.midiCaptureAutoStep = !this.midiCaptureAutoStep; this._syncMidiCaptureUI(); });
+      if (capUndo) capUndo.addEventListener('click', () => this.undoLastCapturedChord());
+      if (capClear) {
+        capClear.addEventListener('click', () => {
+          this.midiCaptureHeld.clear();
+          this.midiCaptureReleased = true;
+          this.midiCaptureHadNotes = false;
+          this._syncMidiCaptureUI();
+          this.render(false);
+        });
+      }
+
 
     },
 
@@ -356,6 +502,31 @@
       this._setStatus(`Duplicated ${name} to position #${this.cardIdx + 1}.`);
       global.AppState.save();
       this.render(this.autoStep);
+    },
+
+    addCardToDeckIndex(targetIdx, card) {
+      const deck = global.AppState.decks[targetIdx];
+      if (!deck) return { added: false, duplicate: false };
+      if (this.getDeckType(deck) === 'flashcard') {
+        const sig = this._cardSig(card);
+        const existingIdx = deck.cards.findIndex(c => this._cardSig(c) === sig);
+        if (existingIdx >= 0) {
+          return { added: false, duplicate: true, deck };
+        }
+      }
+      deck.cards.push(card);
+      global.AppState.save();
+      if (targetIdx === this.deckIdx) {
+        this.cardIdx = deck.cards.length - 1;
+        this.render();
+      } else {
+        try {
+          if (global.DeckFlashcardsModule && global.DeckFlashcardsModule.initialized) global.DeckFlashcardsModule.syncDecks(false);
+          if (global.RhythmModule && typeof global.RhythmModule.syncSongDecks === 'function') global.RhythmModule.syncSongDecks(false);
+          if (typeof global.syncAllBuilderDeckPickers === 'function') global.syncAllBuilderDeckPickers();
+        } catch (e) {}
+      }
+      return { added: true, duplicate: false, deck };
     },
 
     addCardToActiveDeck(card) {
@@ -514,7 +685,7 @@
 
       this.render(false);
       const { midi } = this._cardDisplay(card);
-      global.PianoAudio.playNotes(midi, { duration: (totalMs / 1000) * 0.96, style: this.style, beats });
+      global.PianoAudio.playNotes(midi, { duration: (totalMs / 1000) * 0.96, style: card.playStyle || this.style, beats });
 
       let bIdx = 0;
       this._renderBeatDots(beats, 0);
@@ -713,7 +884,9 @@
         dupCardBtn.disabled = !deck.cards.length;
       }
       try {
-        if (global.FlashcardsModule && typeof global.FlashcardsModule.syncActiveDeckLabel === 'function') {
+        if (typeof global.syncAllBuilderDeckPickers === 'function') {
+          global.syncAllBuilderDeckPickers();
+        } else if (global.FlashcardsModule && typeof global.FlashcardsModule.syncActiveDeckLabel === 'function') {
           global.FlashcardsModule.syncActiveDeckLabel();
         }
       } catch (e) {}
@@ -762,14 +935,24 @@
           return b;
         };
 
-        if (isSong) {
-          acts.append(
-            mkMini('⧉', () => {
-              this.duplicateCardAt(i);
-            }, 'Duplicate this chord in the song')
-          );
-        }
         acts.append(
+          mkMini('⧉', () => {
+            this.duplicateCardAt(i);
+          }, 'Duplicate this chord in the song')
+        );
+        const styleTag = c.playStyle === 'block' ? 'Blk' : (c.playStyle === 'arp' ? 'Arp' : 'Def');
+        const styleBtn = mkMini(styleTag, () => {
+          const order = [null, 'block', 'arp'];
+          const curIdx = order.indexOf(c.playStyle || null);
+          const nextStyle = order[(curIdx + 1) % order.length];
+          if (nextStyle) c.playStyle = nextStyle;
+          else delete c.playStyle;
+          global.AppState.save();
+          this.render();
+        }, 'Per-chord playback style: Def (Song Default) / Blk (Block) / Arp (Arpeggio)');
+        if (c.playStyle) styleBtn.classList.add('style-override');
+        acts.append(
+          styleBtn,
           mkMini(`${c.beats || 4}b`, () => {
             const cycle = [2, 4, 6, 8];
             c.beats = cycle[(cycle.indexOf(c.beats || 4) + 1) % cycle.length];
@@ -814,7 +997,7 @@
       if (this.piano) this.piano.setNotes(midi, bass, preferFlat);
 
       if (shouldPlay) {
-        global.PianoAudio.playNotes(midi, { duration: 1.3, style: this.style, beats: cur.beats || 4 });
+        global.PianoAudio.playNotes(midi, { duration: 1.3, style: cur.playStyle || this.style, beats: cur.beats || 4 });
       }
     }
   };

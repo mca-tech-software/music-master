@@ -2253,3 +2253,74 @@ body.is-dragging-card {
     font-size: 0.72rem;
   }
 }
+
+
+/* === v51 Centered Header Legend, Collapsible Shelves, Free-Play Chord Readout & Per-Chord Style Pill === */
+.header-center-legend {
+  flex: 1 1 auto;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 8px;
+}
+
+@media (max-width: 780px) {
+  .header-center-legend {
+    display: none;
+  }
+}
+
+.shelf-toggle-bar {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.shelf-toggle-btn {
+  width: 100%;
+  justify-content: center;
+  background: var(--surface-2);
+  border-style: dashed;
+  color: var(--muted);
+  font-weight: 700;
+}
+.shelf-toggle-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.collapsible-shelf {
+  margin-top: 8px;
+}
+
+.collapsible-shelf.shelf-collapsed {
+  display: none !important;
+}
+
+.rh-free-chord-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.rh-free-chord-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.mini-btn.style-override {
+  background: var(--accent-dark);
+  border-color: var(--accent);
+  color: #fff;
+}

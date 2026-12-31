@@ -130,7 +130,8 @@
     paused: false,
     remainingMsOnPause: null,
     pendingNextOnPause: false,
-    rangeId: 'full',          // 'full' | 'treble' | 'bass' | 'ledger' | 'guitar'
+    rangeLowOct: 1,           // 1..6 (C1..C6)
+    rangeHighOct: 7,          // 2..7 (C2..C7)
     noteCountMode: '1',       // '1' | '2' | '3' | '4' | 'mix'
     includeAccidentals: false,
     exactOctave: false,
@@ -171,6 +172,14 @@
     lastMicTriggerAt: 0,
 
     init() {
+      if (global.AppState) {
+        if (typeof global.AppState.notesRangeLowOct === 'number') {
+          this.rangeLowOct = Math.max(1, Math.min(6, Math.round(global.AppState.notesRangeLowOct)));
+        }
+        if (typeof global.AppState.notesRangeHighOct === 'number') {
+          this.rangeHighOct = Math.max(this.rangeLowOct + 1, Math.min(7, Math.round(global.AppState.notesRangeHighOct)));
+        }
+      }
       this.piano = new global.PianoKeyboard(document.getElementById('nt-piano'), {
         lowOct: 1,
         highOct: 6,
@@ -225,8 +234,32 @@
         this.updateScoreUI();
       });
 
-      document.getElementById('nt-range').addEventListener('change', (e) => {
-        this.rangeId = e.target.value;
+      const syncRangeSelects = () => {
+        const lowSel = document.getElementById('nt-range-low');
+        const highSel = document.getElementById('nt-range-high');
+        const badge = document.getElementById('nt-range-badge');
+        if (lowSel) lowSel.value = String(this.rangeLowOct);
+        if (highSel) highSel.value = String(this.rangeHighOct);
+        if (badge) badge.textContent = `C${this.rangeLowOct}–C${this.rangeHighOct}`;
+      };
+      this.syncRangeSelects = syncRangeSelects;
+      syncRangeSelects();
+
+      const applyOctaveRange = (lowVal, highVal, changedSide) => {
+        let low = Math.max(1, Math.min(6, Math.round(Number(lowVal) || 1)));
+        let high = Math.max(2, Math.min(7, Math.round(Number(highVal) || 7)));
+        if (low >= high) {
+          if (changedSide === 'low') high = Math.min(7, low + 1);
+          else low = Math.max(1, high - 1);
+        }
+        this.rangeLowOct = low;
+        this.rangeHighOct = high;
+        if (global.AppState) {
+          global.AppState.notesRangeLowOct = low;
+          global.AppState.notesRangeHighOct = high;
+          global.AppState.save();
+        }
+        syncRangeSelects();
         this._ensureKeyboardCoversPool();
         if (this.running) {
           if (this.paused) {
@@ -238,7 +271,12 @@
           this._clearTimers();
           this.spawnNextNote();
         }
-      });
+      };
+
+      const lowSel = document.getElementById('nt-range-low');
+      const highSel = document.getElementById('nt-range-high');
+      if (lowSel) lowSel.addEventListener('change', (e) => applyOctaveRange(e.target.value, this.rangeHighOct, 'low'));
+      if (highSel) highSel.addEventListener('change', (e) => applyOctaveRange(this.rangeLowOct, e.target.value, 'high'));
 
       const countSel = document.getElementById('nt-note-count');
       if (countSel) {
@@ -406,27 +444,12 @@
     },
 
     getCandidatePool() {
-      let minM = 24; // C1
-      let maxM = 96; // C7
-
-      if (this.rangeId === 'treble') {
-        minM = 60; maxM = 96;
-      } else if (this.rangeId === 'bass') {
-        minM = 24; maxM = 60;
-      } else if (this.rangeId === 'guitar') {
-        minM = 40; maxM = 76;
-      }
-
+      const minM = (this.rangeLowOct + 1) * 12;  // C1 = 24 .. C6 = 84
+      const maxM = (this.rangeHighOct + 1) * 12; // C2 = 36 .. C7 = 96
       const pool = [];
       for (let m = minM; m <= maxM; m++) {
         const pc = m % 12;
         if (!this.includeAccidentals && !NATURAL_PCS.has(pc)) continue;
-        if (this.rangeId === 'ledger') {
-          const isBelowBass = m <= 41;            // C1 – F2
-          const isMiddle    = m >= 59 && m <= 62; // B3 – D4
-          const isAboveTreb = m >= 79;            // G5 – C7
-          if (!isBelowBass && !isMiddle && !isAboveTreb) continue;
-        }
         pool.push(m);
       }
       return pool.length ? pool : [60];
@@ -555,20 +578,22 @@
         chosenItems = [];
         const used = new Set();
 
-        const isDualStaff = (this.rangeId === 'full' || this.rangeId === 'ledger');
+        const minM = (this.rangeLowOct + 1) * 12;
+        const maxM = (this.rangeHighOct + 1) * 12;
+        const bassPool = pool.filter(m => m < 60);
+        const trebPool = pool.filter(m => m >= 60);
+        const isDualStaff = bassPool.length > 0 && trebPool.length > 0;
+
         if (count === 1) {
           const m = pickRandom(pool);
           let clef = 'treble';
-          if (this.rangeId === 'bass') clef = 'bass';
-          else if (this.rangeId === 'treble') clef = 'treble';
+          if (maxM <= 60) clef = 'bass';
+          else if (minM >= 60) clef = 'treble';
           else if (m < 60) clef = 'bass';
           else if (m > 60) clef = 'treble';
           else clef = Math.random() < 0.5 ? 'treble' : 'bass';
           chosenItems.push({ midi: m, clef, preferFlat, matched: false });
         } else if (isDualStaff) {
-          // Split across Bass (< 60) and Treble (>= 60) for genuine both-hands practice
-          const bassPool = pool.filter(m => m < 60);
-          const trebPool = pool.filter(m => m >= 60);
           let nBass = 1;
           let nTreb = count - 1;
           if (count === 4) { nBass = 2; nTreb = 2; }
@@ -576,18 +601,15 @@
             if (Math.random() < 0.5) { nBass = 1; nTreb = 2; }
             else { nBass = 2; nTreb = 1; }
           }
-
           const bNotes = pickHandNotes(bassPool, nBass, 14, used);
           bNotes.forEach(m => { used.add(m); chosenItems.push({ midi: m, clef: 'bass', preferFlat, matched: false }); });
-
           const tNotes = pickHandNotes(trebPool, nTreb, 14, used);
           tNotes.forEach(m => { used.add(m); chosenItems.push({ midi: m, clef: 'treble', preferFlat, matched: false }); });
         } else {
-          const clef = this.rangeId === 'bass' ? 'bass' : 'treble';
+          const clef = (maxM <= 60) ? 'bass' : 'treble';
           const notes = pickHandNotes(pool, count, 14, used);
           notes.forEach(m => {
-            const c = (this.rangeId === 'guitar') ? (m < 60 ? 'bass' : 'treble') : clef;
-            chosenItems.push({ midi: m, clef: c, preferFlat, matched: false });
+            chosenItems.push({ midi: m, clef, preferFlat, matched: false });
           });
         }
 

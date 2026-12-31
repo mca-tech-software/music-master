@@ -127,6 +127,20 @@
           const name = formatChordName(rootPc, chord.id, isRoot ? null : bassPc, useSymbols);
           const role = isRoot ? 'Root Position' : ('Inversion / Slash (Bass: ' + pcName(bassPc, FLAT_KEY_PCS.has(rootPc)) + ')');
           matches.push({ score, name, formula: getFormula(chord.id), role, rootPc, chordId: chord.id, bassPc: isRoot ? null : bassPc });
+          continue;
+        }
+        // 5th-omitted jazz shell voicing match (e.g., 1-3-7, 1-b3-b7, 1-3-b7-9, 1-3-b7-13, 1-b3-b7-9)
+        if (target.length >= 4 && target.includes(7) && !rel.includes(7)) {
+          const noFifth = target.filter(v => v !== 7);
+          if (rel.length === noFifth.length && rel.every((v, i) => v === noFifth[i])) {
+            const isRoot = bassPc === rootPc;
+            let score = isRoot ? 92 : 76;
+            const name = formatChordName(rootPc, chord.id, isRoot ? null : bassPc, useSymbols);
+            const role = isRoot
+              ? 'Jazz Shell (5th omitted)'
+              : ('Shell Inversion / Slash (Bass: ' + pcName(bassPc, FLAT_KEY_PCS.has(rootPc)) + ')');
+            matches.push({ score, name, formula: getFormula(chord.id), role, rootPc, chordId: chord.id, bassPc: isRoot ? null : bassPc, shell: true });
+          }
         }
       }
     }

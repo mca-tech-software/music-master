@@ -144,6 +144,45 @@
   // Built-in Exercise Library (beat positions are 0-indexed within the multi-bar loop)
   const EXERCISES = [
     {
+      id: 'beg-whole',
+      pack: 'Beginner',
+      name: 'Whole Notes (Beat 1 Only · 4/4)',
+      desc: 'Play once on beat 1 of each bar and let it ring for 4 full beats. Great for locking into the pulse.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 4],
+      lh:  [0, 4],
+      rh:  [0, 4]
+    },
+    {
+      id: 'beg-half',
+      pack: 'Beginner',
+      name: 'Half Notes (Beats 1 & 3 · 4/4)',
+      desc: 'Play steady half notes on beats 1 and 3. Count "1 - 2 - 3 - 4" evenly between hits.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 2, 4, 6],
+      lh:  [0, 2, 4, 6],
+      rh:  [0, 2, 4, 6]
+    },
+    {
+      id: 'beg-quarter-rest',
+      pack: 'Beginner',
+      name: 'Quarter + Rest (4/4)',
+      desc: 'Play beats 1, 2, 3 and rest cleanly on beat 4 in each bar.',
+      beatsPerBar: 4,
+      bars: 2,
+      feel: 'straight',
+      gapBars: [],
+      any: [0, 1, 2, 4, 5, 6],
+      lh:  [0, 2, 4, 6],
+      rh:  [0, 1, 2, 4, 5, 6]
+    },
+    {
       id: 'found-quarters',
       pack: 'Foundations',
       name: 'Quarter-Note Pulse (4/4)',
@@ -309,15 +348,21 @@
     feel: 'straight',         // 'straight' | 'swing'
     clickSound: true,
     subClickSound: false,     // Optional softer 8th-note offbeat (&) click
-    toleranceMs: 35,          // 15..200ms
-    offsetMs: 0,              // -100..+100ms
+    level: 'intermediate',    // 'beginner' | 'intermediate' | 'advanced'
+    toleranceMs: 50,          // 15..200ms
+    offsetMs: 0,              // -200..+200ms
+    tapPadsOverride: null,    // null = auto (hide on MIDI), true = force ON, false = force OFF
+    demoPlaying: false,
+    demoTimers: [],
+    _freeChordHeld: new Set(),
+    _freeChordReleased: true,
 
     // Guided Exercise settings (Grand Staff anchors: LH = C3 [48], RH/Any = G4 [67])
     exerciseId: 'jazz-charleston',
     handMode: 'any',          // 'any' | 'split'
     exerciseGradeNotes: false, // false = Timing Only, true = Exact Notes (C3 / G4)
 
-    // Song Play-Along settings (connected to 1. My Decks)
+    // Song Play-Along settings (connected to 1. Songs)
     songDeckIdx: 0,
     songTimeSig: '4/4',       // '4/4' | '3/4' | '4/8' | '6/8'
     songPatternId: 'pulse-sync', // 'block' | 'pulse-sync' | 'charleston' | 'bossa'
@@ -375,7 +420,10 @@
           this.toleranceMs = Math.max(15, Math.min(200, Math.round(global.AppState.rhythmToleranceMs)));
         }
         if (typeof global.AppState.rhythmOffsetMs === 'number') {
-          this.offsetMs = Math.max(-100, Math.min(100, Math.round(global.AppState.rhythmOffsetMs)));
+          this.offsetMs = Math.max(-200, Math.min(200, Math.round(global.AppState.rhythmOffsetMs)));
+        }
+        if (global.AppState.rhythmLevel === 'beginner' || global.AppState.rhythmLevel === 'intermediate' || global.AppState.rhythmLevel === 'advanced') {
+          this.level = global.AppState.rhythmLevel;
         }
         if (typeof global.AppState.rhythmSubClick === 'boolean') {
           this.subClickSound = global.AppState.rhythmSubClick;
@@ -437,7 +485,7 @@
       const sel = document.getElementById('rh-exercise-select');
       if (!sel) return;
       sel.innerHTML = '';
-      const packs = ['Foundations', 'Smooth Jazz', 'Internal Clock'];
+      const packs = ['Beginner', 'Foundations', 'Smooth Jazz', 'Internal Clock'];
       packs.forEach(pack => {
         const grp = document.createElement('optgroup');
         grp.label = pack;
@@ -874,9 +922,9 @@
         if (v >= 15 && v <= 200) setTolerance(v);
       });
 
-      // Audio Offset Calibration (-100..+100ms)
+      // Audio Offset Calibration (-200..+200ms) + Editable Numeric Input + Auto-Calibrate
       const setOffset = (ms) => {
-        const clamped = Math.max(-100, Math.min(100, Math.round(Number(ms) || 0)));
+        const clamped = Math.max(-200, Math.min(200, Math.round(Number(ms) || 0)));
         this.offsetMs = clamped;
         if (global.AppState) {
           global.AppState.rhythmOffsetMs = clamped;
@@ -884,8 +932,60 @@
         }
         this.syncControlsUI();
       };
-      document.getElementById('rh-offset-slider').addEventListener('input', (e) => setOffset(e.target.value));
-      document.getElementById('rh-offset-reset').addEventListener('click', () => setOffset(0));
+      this.setOffset = setOffset;
+      const offSlider = document.getElementById('rh-offset-slider');
+      const offNum = document.getElementById('rh-offset-num');
+      const offMinus = document.getElementById('rh-offset-minus');
+      const offPlus = document.getElementById('rh-offset-plus');
+      const offReset = document.getElementById('rh-offset-reset');
+      const offAuto = document.getElementById('rh-offset-auto');
+      if (offSlider) offSlider.addEventListener('input', (e) => setOffset(e.target.value));
+      if (offNum) {
+        offNum.addEventListener('change', (e) => setOffset(e.target.value));
+        offNum.addEventListener('input', (e) => {
+          const v = Number(e.target.value);
+          if (!isNaN(v) && v >= -200 && v <= 200) setOffset(v);
+        });
+      }
+      if (offMinus) offMinus.addEventListener('click', () => setOffset(this.offsetMs - 5));
+      if (offPlus) offPlus.addEventListener('click', () => setOffset(this.offsetMs + 5));
+      if (offReset) offReset.addEventListener('click', () => setOffset(0));
+      if (offAuto) {
+        offAuto.addEventListener('click', () => {
+          if (!this.stats.deltas || !this.stats.deltas.length) {
+            this.setFeedback('Play at least 4–8 beats first so Tendency has an average to calibrate from.', 'warn');
+            return;
+          }
+          const avg = Math.round(this.stats.deltas.reduce((a, b) => a + b, 0) / this.stats.deltas.length);
+          const nextOff = Math.max(-200, Math.min(200, this.offsetMs + avg));
+          this.stats.deltas = [];
+          setOffset(nextOff);
+          this.updateStatsUI();
+          const sign = nextOff > 0 ? '+' : '';
+          this.setFeedback(`⚡ Auto-Calibrated Audio Offset to ${sign}${nextOff}ms (applied ${avg >= 0 ? '+' : ''}${avg}ms tendency).`, 'ok');
+        });
+      }
+
+      document.querySelectorAll('[data-rh-level]').forEach(btn => {
+        btn.addEventListener('click', () => this.applyLevel(btn.getAttribute('data-rh-level')));
+      });
+
+      const demoBtn = document.getElementById('rh-hear-demo');
+      if (demoBtn) {
+        demoBtn.addEventListener('click', () => {
+          if (this.demoPlaying) this.stopDemo();
+          else this.startDemo();
+        });
+      }
+
+      const padsToggleBtn = document.getElementById('rh-tap-pads-toggle');
+      if (padsToggleBtn) {
+        padsToggleBtn.addEventListener('click', () => {
+          const currentlyVisible = this._shouldShowTapPads();
+          this.tapPadsOverride = !currentlyVisible;
+          this.syncControlsUI();
+        });
+      }
 
       // On-Screen Touch Pads
       const bindPad = (id, hand) => {
@@ -953,6 +1053,150 @@
       }
     },
 
+    applyLevel(lvl) {
+      const next = (lvl === 'beginner' || lvl === 'advanced') ? lvl : 'intermediate';
+      this.level = next;
+      if (next === 'beginner') {
+        this.toleranceMs = 80;
+        this.bpm = 72;
+        this.handMode = 'any';
+        this.exerciseGradeNotes = false;
+        this.songGradeChords = false;
+        this.songVoicingMode = 'easy-shell';
+        this.songPattern = 'block';
+        const begIds = ['beg-whole', 'beg-half', 'found-quarters', 'beg-quarter-rest'];
+        if (!begIds.includes(this.exerciseId)) {
+          this.exerciseId = 'beg-whole';
+          const exSel = document.getElementById('rh-exercise-select');
+          if (exSel) exSel.value = this.exerciseId;
+        }
+        const patSel = document.getElementById('rh-song-pattern');
+        if (patSel) patSel.value = 'block';
+      } else if (next === 'intermediate') {
+        this.toleranceMs = 50;
+        this.bpm = 76;
+        this.songVoicingMode = 'jazz-shell';
+      } else if (next === 'advanced') {
+        this.toleranceMs = 30;
+        this.bpm = 84;
+        this.songVoicingMode = 'jazz-shell';
+      }
+      if (global.AppState) {
+        global.AppState.rhythmLevel = this.level;
+        global.AppState.rhythmToleranceMs = this.toleranceMs;
+        global.AppState.rhythmBpm = this.bpm;
+        global.AppState.rhythmSongVoicing = this.songVoicingMode;
+        global.AppState.save();
+      }
+      if (this.mode === 'exercise') this.buildExerciseTargets();
+      if (this.mode === 'song') this.buildSongTimeline();
+      this.syncControlsUI();
+      this.renderGauge();
+      this.renderStrip(0);
+      const label = next === 'beginner' ? '🌱 Beginner (±80ms · 72 BPM)' : (next === 'advanced' ? '🔥 Advanced (±30ms · 84 BPM)' : '🎹 Intermediate (±50ms · 76 BPM)');
+      this.setFeedback(`Level set to ${label}.`, 'ok');
+    },
+
+    _shouldShowTapPads() {
+      if (typeof this.tapPadsOverride === 'boolean') return this.tapPadsOverride;
+      const midiConn = Boolean(global.MidiInput && global.MidiInput.isConnected());
+      return !midiConn;
+    },
+
+    stopDemo() {
+      this.demoPlaying = false;
+      (this.demoTimers || []).forEach(id => clearTimeout(id));
+      this.demoTimers = [];
+      const btn = document.getElementById('rh-hear-demo');
+      if (btn) {
+        btn.textContent = '🔊 Hear Demo';
+        btn.classList.remove('btn-danger');
+      }
+    },
+
+    startDemo() {
+      if (this.running) this.stop();
+      this.stopDemo();
+      global.PianoAudio.unlock();
+      this.demoPlaying = true;
+      const btn = document.getElementById('rh-hear-demo');
+      if (btn) {
+        btn.textContent = '■ Stop Demo';
+        btn.classList.add('btn-danger');
+      }
+      const beatMs = (60 / Math.max(20, this.bpm)) * 1000;
+      const bpb = this.getBeatsPerBar();
+      const schedule = (ms, fn) => {
+        const id = setTimeout(() => { if (this.demoPlaying) fn(); }, Math.max(0, Math.round(ms)));
+        this.demoTimers.push(id);
+      };
+      if (this.mode === 'exercise') {
+        const ex = this.getActiveExercise();
+        const totalBeats = ex.bars * ex.beatsPerBar;
+        for (let i = 0; i < ex.beatsPerBar; i++) {
+          schedule(i * beatMs, () => {
+            if (global.PianoAudio.playClick) global.PianoAudio.playClick(i === 0 ? 'accent' : 'beat');
+            this.renderBeatDots(i);
+          });
+        }
+        const offsetMs = ex.beatsPerBar * beatMs;
+        for (let b = 0; b < totalBeats; b++) {
+          schedule(offsetMs + b * beatMs, () => {
+            if (global.PianoAudio.playClick) global.PianoAudio.playClick((b % ex.beatsPerBar) === 0 ? 'accent' : 'beat');
+            this.renderBeatDots(b % ex.beatsPerBar);
+          });
+        }
+        if (this.handMode === 'split') {
+          ex.lh.forEach(lb => schedule(offsetMs + applyFeel(lb, ex.feel) * beatMs, () => global.PianoAudio.playNotes([48], { duration: 0.35 })));
+          ex.rh.forEach(lb => schedule(offsetMs + applyFeel(lb, ex.feel) * beatMs, () => global.PianoAudio.playNotes([67], { duration: 0.32 })));
+        } else {
+          ex.any.forEach(lb => schedule(offsetMs + applyFeel(lb, ex.feel) * beatMs, () => global.PianoAudio.playNotes([67], { duration: 0.35 })));
+        }
+        schedule(offsetMs + totalBeats * beatMs + 180, () => { this.stopDemo(); this.renderBeatDots(-1); });
+        this.setFeedback(`🔊 Playing demo of "${ex.name}" at ${this.bpm} BPM...`, '');
+      } else if (this.mode === 'song') {
+        const barsToPlay = Math.min(2, this.songBars.length || 0);
+        if (!barsToPlay) {
+          this.stopDemo();
+          this.setFeedback('Add chords to a song first to hear a Song Play-Along demo.', 'warn');
+          return;
+        }
+        const totalBeats = barsToPlay * bpb;
+        for (let b = 0; b < totalBeats; b++) {
+          schedule(b * beatMs, () => {
+            if (global.PianoAudio.playClick) global.PianoAudio.playClick((b % bpb) === 0 ? 'accent' : 'beat');
+            this.renderBeatDots(b % bpb);
+          });
+        }
+        for (let barIdx = 0; barIdx < barsToPlay; barIdx++) {
+          const bar = this.songBars[barIdx];
+          if (!bar) continue;
+          const allNotes = [...(bar.lhMidis || []), ...(bar.rhMidis || [])];
+          schedule(barIdx * bpb * beatMs, () => {
+            this.renderSongPreview(barIdx * bpb);
+            global.PianoAudio.playNotes(allNotes, { duration: (bpb * beatMs / 1000) * 0.9, style: 'block' });
+          });
+        }
+        schedule(totalBeats * beatMs + 220, () => { this.stopDemo(); this.renderBeatDots(-1); });
+        this.setFeedback(`🔊 Playing 2-bar Song Play-Along demo at ${this.bpm} BPM...`, '');
+      } else {
+        const totalBeats = bpb * 2;
+        const offsets = getGridOffsets(this.subdiv, this.feel);
+        for (let b = 0; b < totalBeats; b++) {
+          schedule(b * beatMs, () => {
+            if (global.PianoAudio.playClick) global.PianoAudio.playClick((b % bpb) === 0 ? 'accent' : 'beat');
+            this.renderBeatDots(b % bpb);
+          });
+          offsets.forEach((off, idx) => {
+            if (idx === 0) return;
+            schedule((b + off) * beatMs, () => { if (global.PianoAudio.playClick) global.PianoAudio.playClick('sub'); });
+          });
+        }
+        schedule(totalBeats * beatMs + 150, () => { this.stopDemo(); this.renderBeatDots(-1); });
+        this.setFeedback(`🔊 Playing 2-bar ${this.subdiv} groove demo at ${this.bpm} BPM...`, '');
+      }
+    },
+
     syncControlsUI() {
       const isFree = this.mode === 'free';
       const isEx = this.mode === 'exercise';
@@ -968,10 +1212,27 @@
       document.getElementById('rh-song-preview').style.display = isSong ? 'grid' : 'none';
       document.getElementById('rh-song-piano-wrap').style.display = (isSong && this.songShowKeyboard) ? 'block' : 'none';
 
-      // Tap Pads visibility
+      // 3-Level Preset Pills
+      document.querySelectorAll('[data-rh-level]').forEach(btn => {
+        btn.classList.toggle('active-pill', btn.getAttribute('data-rh-level') === this.level);
+      });
+
+      // Free-Play Live Chord Readout visibility
+      const freeChordEl = document.getElementById('rh-free-chord-readout');
+      if (freeChordEl) freeChordEl.style.display = isFree ? 'flex' : 'none';
+
+      // Tap Pads visibility (Auto-Hide when MIDI connected, overrideable via manual toggle)
+      const showPads = this._shouldShowTapPads();
       const showSplitPads = (isEx && this.handMode === 'split') || isSong;
-      document.getElementById('rh-pad-any').style.display = showSplitPads ? 'none' : 'flex';
-      document.getElementById('rh-pad-split-wrap').style.display = showSplitPads ? 'grid' : 'none';
+      const padAny = document.getElementById('rh-pad-any');
+      const padSplit = document.getElementById('rh-pad-split-wrap');
+      if (padAny) padAny.style.display = (showPads && !showSplitPads) ? 'flex' : 'none';
+      if (padSplit) padSplit.style.display = (showPads && showSplitPads) ? 'grid' : 'none';
+      const padsToggleBtn = document.getElementById('rh-tap-pads-toggle');
+      if (padsToggleBtn) {
+        padsToggleBtn.classList.toggle('active-pill', showPads);
+        padsToggleBtn.textContent = showPads ? '👆 Tap Pads: ON' : '👆 Tap Pads: OFF';
+      }
 
       // BPM UI
       document.getElementById('rh-bpm-slider').value = String(this.bpm);
@@ -1052,10 +1313,11 @@
         btn.classList.toggle('active-pill', v === this.toleranceMs);
       });
 
-      // Audio Offset UI
-      document.getElementById('rh-offset-slider').value = String(this.offsetMs);
-      const offSign = this.offsetMs > 0 ? '+' : '';
-      document.getElementById('rh-offset-val').textContent = `${offSign}${this.offsetMs}ms`;
+      // Audio Offset UI (-200..+200ms)
+      const offSlider = document.getElementById('rh-offset-slider');
+      const offNum = document.getElementById('rh-offset-num');
+      if (offSlider) offSlider.value = String(this.offsetMs);
+      if (offNum && document.activeElement !== offNum) offNum.value = String(this.offsetMs);
 
       // Start / Stop & Pause / Resume Buttons
       const startBtn = document.getElementById('rh-start-stop');
@@ -1154,7 +1416,7 @@
       if (this.mode === 'song') {
         this.buildSongTimeline();
         if (!this.songBars.length) {
-          this.setBanner('This deck has no chords yet — add chords in 1. My Decks first.', 'warn');
+          this.setBanner('This deck has no chords yet — add chords in 1. Songs first.', 'warn');
           return;
         }
       } else if (this.mode === 'exercise') {
@@ -1214,6 +1476,7 @@
     },
 
     stop() {
+      this.stopDemo();
       this.running = false;
       this.paused = false;
       this.countingIn = false;
@@ -1391,14 +1654,58 @@
       if (changed) this.updateStatsUI();
     },
 
+    _updateFreeChordReadout(notesArr) {
+      const nameEl = document.getElementById('rh-free-chord-name');
+      const detailEl = document.getElementById('rh-free-chord-notes');
+      if (!nameEl || !detailEl) return;
+      const sorted = Array.from(new Set(notesArr || [])).sort((a, b) => a - b);
+      if (!sorted.length) {
+        nameEl.textContent = 'Play a chord on MIDI';
+        detailEl.textContent = 'Free-Play live chord detector (supports 5th-omitted jazz shells)';
+        return;
+      }
+      const matches = global.Theory ? global.Theory.identifyChord(sorted, global.AppState ? global.AppState.useSymbols : true) : [];
+      if (matches.length) {
+        const top = matches[0];
+        const preferFlat = global.Theory.FLAT_KEY_PCS.has(top.rootPc);
+        nameEl.textContent = top.name;
+        detailEl.textContent = `${top.role} · ${sorted.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ')}`;
+      } else if (sorted.length === 1) {
+        nameEl.textContent = global.Theory.midiToName(sorted[0], false);
+        detailEl.textContent = 'Single note';
+      } else {
+        nameEl.textContent = 'Custom Voicing';
+        detailEl.textContent = sorted.map(m => global.Theory.midiToName(m, false)).join(' – ');
+      }
+    },
+
     handleMidiEvent(evt) {
       if (evt.type === 'statechange') {
+        if (evt.connected) this.tapPadsOverride = null;
         this.syncControlsUI();
         return;
       }
       if (!global.MidiInput || !global.MidiInput.isTabActive('tab-rhythm')) return;
-      if (evt.type !== 'noteon') return;
 
+      if (this.mode === 'free') {
+        if (evt.type === 'noteon') {
+          if (this._freeChordReleased) {
+            this._freeChordHeld.clear();
+            this._freeChordReleased = false;
+          }
+          if (evt.held) evt.held.forEach(n => this._freeChordHeld.add(n));
+          this._updateFreeChordReadout(Array.from(this._freeChordHeld));
+        } else if (evt.type === 'noteoff' || evt.type === 'sustainoff') {
+          if (!evt.held || evt.held.size === 0) {
+            this._freeChordReleased = true;
+          } else {
+            this._freeChordHeld = new Set(evt.held);
+            this._updateFreeChordReadout(Array.from(this._freeChordHeld));
+          }
+        }
+      }
+
+      if (evt.type !== 'noteon') return;
       const isSplit = (this.mode === 'exercise' && this.handMode === 'split') || this.mode === 'song';
       const hand = isSplit ? (evt.note < 60 ? 'lh' : 'rh') : 'any';
       this.registerHit(performance.now(), hand, 'midi', evt.note, evt.held);
@@ -1701,7 +2008,7 @@
 
       if (!this.songBars.length) {
         if (curNameEl) curNameEl.textContent = 'Empty Deck';
-        if (curNotesEl) curNotesEl.textContent = 'Add chords in 1. My Decks';
+        if (curNotesEl) curNotesEl.textContent = 'Add chords in 1. Songs';
         if (curBarEl) curBarEl.textContent = '';
         if (nextNameEl) nextNameEl.textContent = '—';
         if (nextNotesEl) nextNotesEl.textContent = '';
@@ -1849,7 +2156,7 @@
         // 2-bar Grand Staff Sheet Music View for Song Play-Along (matches Chord Builder Treble + Bass Clefs)
         const totalBars = this.songBars.length;
         if (!totalBars) {
-          box.innerHTML = `<div class="small muted" style="text-align:center;padding:24px;color:#475569;">No chords in selected deck. Add chords in <strong>1. My Decks</strong>.</div>`;
+          box.innerHTML = `<div class="small muted" style="text-align:center;padding:24px;color:#475569;">No chords in selected deck. Add chords in <strong>1. Songs</strong>.</div>`;
           return;
         }
 

@@ -163,6 +163,7 @@
     init() {
       this.piano = new global.PianoKeyboard(document.getElementById('hm-piano'), { lowOct: 2, highOct: 5 });
       this.bindControls();
+      this.syncActiveDeckLabel();
       this.render();
     },
 
@@ -442,22 +443,40 @@
       return SINGERS.filter(s => this.activeSingers.has(s.id)).map(s => s.short).join('+');
     },
 
+    syncActiveDeckLabel() {
+      const sel = document.getElementById('hm-deck-select');
+      if (sel && typeof global.populateGroupedDeckSelect === 'function') {
+        global.populateGroupedDeckSelect(sel);
+      }
+    },
+
     addCurrentToDeck() {
       const { item, parts } = this.computeHarmonyForDegree(this.selectedDeg);
       const midis = parts.map(p => p.midi).sort((a, b) => a - b);
       const tag = this.styleId === 'gospel' ? `Gospel ${this.lineupShortLabel()}` : this.lineupShortLabel();
       const label = `${item.name} (${tag})`;
-      global.DecksModule.addCardToActiveDeck({
+      const sel = document.getElementById('hm-deck-select');
+      const chosenIdx = sel ? (Number(sel.value) || 0) : (global.AppState.activeDeckIdx || 0);
+      const beatsEl = document.getElementById('hm-add-beats');
+      const beats = beatsEl ? (Number(beatsEl.value) || 4) : 4;
+      const res = global.DecksModule.addCardToDeckIndex(chosenIdx, {
         rootPc: item.rootPc,
         chordId: item.chordId,
         bassPc: null,
-        beats: 4,
+        beats,
         customMidi: midis,
         customBass: [midis[0]],
         customLabel: label
       });
-      const activeDeck = global.AppState.decks[global.DecksModule.deckIdx];
-      document.getElementById('hm-status').textContent = `Added "${label}" to "${activeDeck.name}"!`;
+      const targetDeck = global.AppState.decks[chosenIdx];
+      const statusEl = document.getElementById('hm-status');
+      if (statusEl && targetDeck) {
+        if (res && res.duplicate) {
+          statusEl.textContent = `"${label}" is already in Flashcard Deck "${targetDeck.name}".`;
+        } else {
+          statusEl.textContent = `Added "${label}" (${beats} beats) to "${targetDeck.name}"!`;
+        }
+      }
     },
 
     sendProgressionToDeck(prog) {
