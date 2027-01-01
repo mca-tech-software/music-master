@@ -1,4 +1,4 @@
-/* Polyphonic Web Audio Piano Synthesizer (iPad Safari & MIDIWeb Browser Auto-Recovery + Master Volume + Warm Feedback Controls) */
+/* Polyphonic Web Audio Multi-Instrument Synthesizer (Piano, Guitar, Banjo, Hammered Dulcimer) (iPad Safari & MIDIWeb Browser Auto-Recovery + Master Volume + Warm Feedback Controls) */
 (function (global) {
   'use strict';
 
@@ -282,13 +282,223 @@
     return true;
   }
 
-  function playTone(c, midi, startTime, duration, volume) {
+  let cachedNoiseBuf = null;
+  let cachedNoiseCtx = null;
+
+  function getNoiseBuffer(c) {
+    if (cachedNoiseBuf && cachedNoiseCtx === c) return cachedNoiseBuf;
+    const len = Math.max(256, Math.floor(c.sampleRate * 0.06));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+    }
+    cachedNoiseBuf = buf;
+    cachedNoiseCtx = c;
+    return buf;
+  }
+
+  function addTransientBurst(c, startTime, destNode, filterFreq, qVal, gainAmt, burstSec) {
+    try {
+      const src = c.createBufferSource();
+      src.buffer = getNoiseBuffer(c);
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(filterFreq, startTime);
+      bp.Q.setValueAtTime(qVal, startTime);
+      const g = c.createGain();
+      g.gain.setValueAtTime(gainAmt, startTime);
+      g.gain.exponentialRampToValueAtTime(0.0005, startTime + burstSec);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(destNode);
+      src.start(startTime);
+      src.stop(startTime + burstSec + 0.01);
+    } catch (e) {}
+  }
+
+  function resolveVoice(options) {
+    if (options && options.voice) return options.voice;
+    const inst = global.AppState && global.AppState.instrument;
+    if (inst === 'guitar' || inst === 'banjo' || inst === 'dulcimer') return inst;
+    return 'piano';
+  }
+
+  function playTone(c, midi, startTime, duration, volume, voice) {
     const freq = global.Theory.midiToFreq(midi);
+    const out = getOutNode(c);
+    const v = voice || 'piano';
+
+    if (v === 'banjo') {
+      // 5-String Open G Banjo: sharp metallic pick snap + drum-head resonator peak (~1.9 kHz) + tight dry decay
+      const dur = Math.min(duration, 0.78);
+      const env = c.createGain();
+      env.gain.setValueAtTime(0.0001, startTime);
+      env.gain.linearRampToValueAtTime(volume * 1.15, startTime + 0.004);
+      env.gain.exponentialRampToValueAtTime(volume * 0.28, startTime + Math.min(0.14, dur * 0.25));
+      env.gain.exponentialRampToValueAtTime(0.0007, startTime + dur);
+
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(7200, freq * 11), startTime);
+      lp.frequency.exponentialRampToValueAtTime(Math.min(2200, Math.max(900, freq * 2.8)), startTime + dur * 0.65);
+
+      const head = c.createBiquadFilter();
+      head.type = 'peaking';
+      head.frequency.setValueAtTime(1900, startTime);
+      head.Q.setValueAtTime(2.3, startTime);
+      head.gain.setValueAtTime(6.5, startTime);
+
+      const osc1 = c.createOscillator();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(freq, startTime);
+      const g1 = c.createGain();
+      g1.gain.setValueAtTime(0.62, startTime);
+
+      const osc2 = c.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, startTime);
+      const g2 = c.createGain();
+      g2.gain.setValueAtTime(0.32, startTime);
+
+      const osc3 = c.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * 3, startTime);
+      const g3 = c.createGain();
+      g3.gain.setValueAtTime(0.18, startTime);
+
+      osc1.connect(g1); g1.connect(lp);
+      osc2.connect(g2); g2.connect(lp);
+      osc3.connect(g3); g3.connect(lp);
+      lp.connect(head);
+      head.connect(env);
+      env.connect(out);
+
+      addTransientBurst(c, startTime, head, 3300, 1.8, volume * 0.55, 0.018);
+
+      osc1.start(startTime); osc2.start(startTime); osc3.start(startTime);
+      osc1.stop(startTime + dur + 0.04); osc2.stop(startTime + dur + 0.04); osc3.stop(startTime + dur + 0.04);
+      return;
+    }
+
+    if (v === 'dulcimer') {
+      // 16/15 Hammered Dulcimer: wooden mallet tink + dual detuned course strings (±4 cents) + metallic shimmer & longer ring
+      const dur = Math.max(duration, 1.55);
+      const env = c.createGain();
+      env.gain.setValueAtTime(0.0001, startTime);
+      env.gain.linearRampToValueAtTime(volume * 1.05, startTime + 0.005);
+      env.gain.exponentialRampToValueAtTime(volume * 0.42, startTime + 0.24);
+      env.gain.exponentialRampToValueAtTime(0.0007, startTime + dur);
+
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(7800, freq * 10), startTime);
+      lp.frequency.exponentialRampToValueAtTime(Math.min(2600, Math.max(1100, freq * 3.2)), startTime + dur * 0.8);
+
+      const oscA = c.createOscillator();
+      oscA.type = 'triangle';
+      oscA.frequency.setValueAtTime(freq, startTime);
+      oscA.detune.setValueAtTime(-4.2, startTime);
+
+      const oscB = c.createOscillator();
+      oscB.type = 'triangle';
+      oscB.frequency.setValueAtTime(freq, startTime);
+      oscB.detune.setValueAtTime(4.2, startTime);
+      const gCourse = c.createGain();
+      gCourse.gain.setValueAtTime(0.55, startTime);
+
+      const osc2 = c.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, startTime);
+      osc2.detune.setValueAtTime(3.0, startTime);
+      const g2 = c.createGain();
+      g2.gain.setValueAtTime(0.28, startTime);
+
+      const osc3 = c.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * 3.008, startTime);
+      const g3 = c.createGain();
+      g3.gain.setValueAtTime(0.14, startTime);
+
+      oscA.connect(gCourse);
+      oscB.connect(gCourse);
+      gCourse.connect(lp);
+      osc2.connect(g2); g2.connect(lp);
+      osc3.connect(g3); g3.connect(lp);
+      lp.connect(env);
+      env.connect(out);
+
+      addTransientBurst(c, startTime, env, 4300, 3.2, volume * 0.42, 0.014);
+
+      oscA.start(startTime); oscB.start(startTime); osc2.start(startTime); osc3.start(startTime);
+      oscA.stop(startTime + dur + 0.05); oscB.stop(startTime + dur + 0.05);
+      osc2.stop(startTime + dur + 0.05); osc3.stop(startTime + dur + 0.05);
+      return;
+    }
+
+    if (v === 'guitar') {
+      // Acoustic Steel-String Guitar: crisp pick transient + bright-to-warm lowpass sweep + ~180 Hz wooden body resonance
+      const dur = Math.max(duration, 1.15);
+      const env = c.createGain();
+      env.gain.setValueAtTime(0.0001, startTime);
+      env.gain.linearRampToValueAtTime(volume * 1.08, startTime + 0.006);
+      env.gain.exponentialRampToValueAtTime(volume * 0.36, startTime + Math.min(0.28, dur * 0.32));
+      env.gain.exponentialRampToValueAtTime(0.0007, startTime + dur);
+
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(6200, freq * 9), startTime);
+      lp.frequency.exponentialRampToValueAtTime(Math.min(1400, Math.max(650, freq * 2.1)), startTime + dur * 0.72);
+
+      const body = c.createBiquadFilter();
+      body.type = 'peaking';
+      body.frequency.setValueAtTime(185, startTime);
+      body.Q.setValueAtTime(1.4, startTime);
+      body.gain.setValueAtTime(4.2, startTime);
+
+      const osc1 = c.createOscillator();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(freq, startTime);
+      const g1 = c.createGain();
+      g1.gain.setValueAtTime(0.45, startTime);
+
+      const osc2 = c.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq, startTime);
+      const g2 = c.createGain();
+      g2.gain.setValueAtTime(0.55, startTime);
+
+      const osc3 = c.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * 2, startTime);
+      const g3 = c.createGain();
+      g3.gain.setValueAtTime(0.20, startTime);
+
+      osc1.connect(g1); g1.connect(lp);
+      osc2.connect(g2); g2.connect(lp);
+      osc3.connect(g3); g3.connect(lp);
+      lp.connect(body);
+      body.connect(env);
+      env.connect(out);
+
+      addTransientBurst(c, startTime, body, 2500, 1.5, volume * 0.38, 0.016);
+
+      osc1.start(startTime); osc2.start(startTime); osc3.start(startTime);
+      osc1.stop(startTime + dur + 0.04); osc2.stop(startTime + dur + 0.04); osc3.stop(startTime + dur + 0.04);
+      return;
+    }
+
+    // Default: Warm Piano (triangle + harmonics + gentle felt-hammer lowpass sweep)
     const env = c.createGain();
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(volume, startTime + 0.015);
+    env.gain.linearRampToValueAtTime(volume, startTime + 0.012);
     env.gain.exponentialRampToValueAtTime(volume * 0.45, startTime + Math.min(0.35, duration * 0.4));
     env.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
+
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.min(5400, Math.max(1400, freq * 7)), startTime);
+    lp.frequency.exponentialRampToValueAtTime(Math.min(2000, Math.max(750, freq * 2.4)), startTime + duration * 0.8);
 
     const osc1 = c.createOscillator();
     osc1.type = 'triangle';
@@ -306,12 +516,13 @@
     const g3 = c.createGain();
     g3.gain.setValueAtTime(0.08, startTime);
 
-    osc1.connect(env);
+    osc1.connect(lp);
     osc2.connect(g2);
-    g2.connect(env);
+    g2.connect(lp);
     osc3.connect(g3);
-    g3.connect(env);
-    env.connect(getOutNode(c));
+    g3.connect(lp);
+    lp.connect(env);
+    env.connect(out);
 
     osc1.start(startTime);
     osc2.start(startTime);
@@ -325,27 +536,29 @@
     const opts = options || {};
     const style = opts.style || 'block'; // block | arp | pulse | strum
     const duration = opts.duration || 1.3;
+    const voice = resolveVoice(opts);
     const ordered = Array.from(new Set(midiNotes)).sort((a, b) => a - b);
     const vol = Math.min(0.26, 0.72 / Math.max(1, ordered.length));
     const now = c.currentTime + (opts.immediate ? 0.002 : 0.012);
 
     if (style === 'arp') {
       ordered.forEach((m, i) => {
-        playTone(c, m, now + i * 0.075, duration, vol);
+        playTone(c, m, now + i * 0.075, duration, vol, voice);
       });
     } else if (style === 'strum') {
+      const strumGap = voice === 'banjo' ? 0.028 : 0.036;
       ordered.forEach((m, i) => {
-        playTone(c, m, now + i * 0.036, duration, vol);
+        playTone(c, m, now + i * strumGap, duration, vol, voice);
       });
     } else if (style === 'pulse') {
       const hits = opts.beats || 4;
       const step = Math.max(0.22, duration / hits);
       for (let h = 0; h < hits; h++) {
         const hitVol = h === 0 ? vol : vol * 0.72;
-        ordered.forEach(m => playTone(c, m, now + h * step, step * 0.92, hitVol));
+        ordered.forEach(m => playTone(c, m, now + h * step, step * 0.92, hitVol, voice));
       }
     } else {
-      ordered.forEach(m => playTone(c, m, now, duration, vol));
+      ordered.forEach(m => playTone(c, m, now, duration, vol, voice));
     }
   }
 

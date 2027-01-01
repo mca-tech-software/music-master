@@ -2522,3 +2522,72 @@ textarea,
   background: transparent;
   border-color: transparent;
 }
+
+
+/* === v57 Interactive User Guide Modal === */
+.help-modal-box {
+  max-width: 780px;
+  width: 94vw;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.help-nav-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.help-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  padding-right: 4px;
+}
+
+.help-section-card {
+  background: var(--bg-soft, rgba(15, 23, 42, 0.25));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.help-sec-title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.help-sec-intro {
+  margin: 0 0 10px;
+}
+
+.help-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.help-item-name {
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+
+.help-item-desc {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text);
+}

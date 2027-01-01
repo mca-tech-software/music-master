@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v56';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v57';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -607,7 +607,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 56,
+        backupVersion: 57,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -1276,6 +1276,10 @@
     });
 
 
+    if (global.HelpGuideModule && typeof global.HelpGuideModule.init === 'function') {
+      try { global.HelpGuideModule.init(); } catch (e) {}
+    }
+
     // Final sync so Flashcards badge always matches the loaded active deck
     try { global.syncAllBuilderDeckPickers(); } catch (e) {}
 
@@ -1325,7 +1329,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 56) : 56;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 57) : 57;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

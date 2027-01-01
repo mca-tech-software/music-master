@@ -1,18 +1,21 @@
-/* Music Master Service Worker — v56 (Flat-Root, Offline, Reload-Fresh Precache & Strictly Opt-In Updates) */
-const CACHE_NAME = 'music-master-cache-v56';
+/* Music Master Service Worker — v57 (Flat-Root, Offline, Reload-Fresh Precache & Strictly Opt-In Updates) */
+const CACHE_NAME = 'music-master-cache-v57';
 const PRECACHE_URLS = [
   './',
   './app.js',
   './apple-touch-icon-precomposed.png',
   './apple-touch-icon.png',
   './audio.js',
+  './banjo.js',
   './circle.html',
   './circle.js',
   './deck-flashcards.js',
   './decks.js',
+  './dulcimer.js',
   './flashcards.js',
   './guitar.js',
   './harmony.js',
+  './help.js',
   './icon-152.png',
   './icon-167.png',
   './icon-180.png',
