@@ -2401,3 +2401,124 @@ textarea,
   border-color: var(--accent);
   color: var(--text);
 }
+
+
+/* === v56 16/15 Hammered Dulcimer Interactive Bridge Map === */
+.dulcimer-scroll {
+  overflow-x: auto;
+  padding: 6px 2px;
+}
+
+.dulcimer-board {
+  min-width: 520px;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(120, 72, 36, 0.28), rgba(88, 50, 24, 0.36));
+  border: 1px solid rgba(180, 128, 72, 0.45);
+}
+
+.dulcimer-header {
+  display: grid;
+  grid-template-columns: 24px 1fr 48px 1fr 1fr 42px;
+  gap: 6px;
+  align-items: center;
+  margin: 0 9% 6px 9%;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: center;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.dulcimer-header::before {
+  content: '#';
+  text-align: center;
+}
+
+.dulcimer-row {
+  display: grid;
+  grid-template-columns: 24px 1fr 22px 1fr 1fr 22px;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.dulcimer-cnum {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: right;
+  padding-right: 2px;
+}
+
+.dulcimer-pad {
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.dulcimer-pad:active {
+  transform: scale(0.96);
+}
+
+.dulcimer-pad.is-marked {
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.dulcimer-pad.active-note {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+}
+
+.dulcimer-pad.active-bass {
+  background: #d97706;
+  color: #fff;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32);
+}
+
+.dulcimer-pad.approx-oct {
+  opacity: 0.85;
+  border-style: dashed;
+}
+
+.dulcimer-pad-empty {
+  height: 28px;
+}
+
+.dulcimer-bridge-peg {
+  height: 28px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #7c4a21, #a1622e, #7c4a21);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  position: relative;
+}
+
+.dulcimer-bridge-peg.has-marker::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fef3c7;
+  border: 1.5px solid #92400e;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.dulcimer-bridge-peg.empty-peg {
+  background: transparent;
+  border-color: transparent;
+}

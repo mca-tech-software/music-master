@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v55';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v56';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -359,7 +359,7 @@
         }
         if (typeof parsed.feedbackSounds === 'boolean') this.feedbackSounds = parsed.feedbackSounds;
         if (typeof parsed.autoMuteFeedbackOnMidi === 'boolean') this.autoMuteFeedbackOnMidi = parsed.autoMuteFeedbackOnMidi;
-        if (parsed.instrument === 'guitar' || parsed.instrument === 'piano') this.instrument = parsed.instrument;
+        if (['piano', 'guitar', 'banjo', 'dulcimer'].includes(parsed.instrument)) this.instrument = parsed.instrument;
         if (typeof parsed.guitarCapo === 'number') this.guitarCapo = Math.max(0, Math.min(10, parsed.guitarCapo));
         if (typeof parsed.guitarCapoKey === 'string') this.guitarCapoKey = parsed.guitarCapoKey;
         if (typeof parsed.guitarLeftHanded === 'boolean') this.guitarLeftHanded = parsed.guitarLeftHanded;
@@ -514,7 +514,7 @@
         if (typeof global.syncAudioExtrasUI === 'function') global.syncAudioExtrasUI();
       }
 
-      if (settings.instrument === 'guitar' || settings.instrument === 'piano') {
+      if (['piano', 'guitar', 'banjo', 'dulcimer'].includes(settings.instrument)) {
         this.instrument = settings.instrument;
       }
       if (typeof settings.guitarCapo === 'number') {
@@ -607,7 +607,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 55,
+        backupVersion: 56,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -952,13 +952,18 @@
       }
     });
 
-    // Settings Modal: Instrument & Left-Handed Guitar Toggle
+    // Settings Modal: Instrument & Left-Handed Toggle (Piano, Guitar, Banjo, Hammered Dulcimer)
     const instPianoBtn = document.getElementById('btn-inst-piano');
     const instGuitarBtn = document.getElementById('btn-inst-guitar');
+    const instBanjoBtn = document.getElementById('btn-inst-banjo');
+    const instDulcimerBtn = document.getElementById('btn-inst-dulcimer');
     const guitarLhBtn = document.getElementById('btn-guitar-lh');
     const syncInstrumentUI = () => {
-      if (instPianoBtn) instPianoBtn.classList.toggle('active-pill', AppState.instrument !== 'guitar');
-      if (instGuitarBtn) instGuitarBtn.classList.toggle('active-pill', AppState.instrument === 'guitar');
+      const cur = AppState.instrument || 'piano';
+      if (instPianoBtn) instPianoBtn.classList.toggle('active-pill', cur === 'piano');
+      if (instGuitarBtn) instGuitarBtn.classList.toggle('active-pill', cur === 'guitar');
+      if (instBanjoBtn) instBanjoBtn.classList.toggle('active-pill', cur === 'banjo');
+      if (instDulcimerBtn) instDulcimerBtn.classList.toggle('active-pill', cur === 'dulcimer');
       if (guitarLhBtn) {
         guitarLhBtn.textContent = AppState.guitarLeftHanded ? 'Left-Handed Flip: ON' : 'Left-Handed Flip: OFF';
         guitarLhBtn.classList.toggle('active-pill', AppState.guitarLeftHanded);
@@ -967,16 +972,18 @@
     global.syncInstrumentUI = syncInstrumentUI;
     syncInstrumentUI();
 
-    if (instPianoBtn) {
-      instPianoBtn.addEventListener('click', () => {
-        if (global.PianoKeyboard) global.PianoKeyboard.setGlobalInstrument('piano');
-      });
-    }
-    if (instGuitarBtn) {
-      instGuitarBtn.addEventListener('click', () => {
-        if (global.PianoKeyboard) global.PianoKeyboard.setGlobalInstrument('guitar');
-      });
-    }
+    [
+      [instPianoBtn, 'piano'],
+      [instGuitarBtn, 'guitar'],
+      [instBanjoBtn, 'banjo'],
+      [instDulcimerBtn, 'dulcimer']
+    ].forEach(([btn, name]) => {
+      if (btn) {
+        btn.addEventListener('click', () => {
+          if (global.PianoKeyboard) global.PianoKeyboard.setGlobalInstrument(name);
+        });
+      }
+    });
     if (guitarLhBtn) {
       guitarLhBtn.addEventListener('click', () => {
         if (global.PianoKeyboard) global.PianoKeyboard.setGlobalLeftHanded(!AppState.guitarLeftHanded);
@@ -1318,7 +1325,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 55) : 55;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 56) : 56;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

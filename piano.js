@@ -5,9 +5,11 @@
   const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
   const GUITAR_LABEL_MODES = ['both', 'fingers', 'notes', 'off'];
 
+  const VALID_INSTRUMENTS = ['piano', 'guitar', 'banjo', 'dulcimer'];
+
   function getGlobalInstrument() {
-    if (global.AppState && global.AppState.instrument === 'guitar') return 'guitar';
-    return 'piano';
+    const cur = global.AppState && global.AppState.instrument;
+    return VALID_INSTRUMENTS.includes(cur) ? cur : 'piano';
   }
 
   function getGlobalCapo() {
@@ -63,7 +65,7 @@
     }
 
     static setGlobalInstrument(inst) {
-      const next = inst === 'guitar' ? 'guitar' : 'piano';
+      const next = VALID_INSTRUMENTS.includes(inst) ? inst : 'piano';
       if (global.AppState) {
         global.AppState.instrument = next;
         global.AppState.save();
@@ -138,7 +140,19 @@
       this.btnInstGuitar.textContent = '🎸 Guitar';
       this.btnInstGuitar.addEventListener('click', () => PianoKeyboard.setGlobalInstrument('guitar'));
 
-      instGrp.append(this.btnInstPiano, this.btnInstGuitar);
+      this.btnInstBanjo = document.createElement('button');
+      this.btnInstBanjo.type = 'button';
+      this.btnInstBanjo.className = 'inst-pill';
+      this.btnInstBanjo.textContent = '🪕 Banjo';
+      this.btnInstBanjo.addEventListener('click', () => PianoKeyboard.setGlobalInstrument('banjo'));
+
+      this.btnInstDulcimer = document.createElement('button');
+      this.btnInstDulcimer.type = 'button';
+      this.btnInstDulcimer.className = 'inst-pill';
+      this.btnInstDulcimer.textContent = '🎼 Dulcimer';
+      this.btnInstDulcimer.addEventListener('click', () => PianoKeyboard.setGlobalInstrument('dulcimer'));
+
+      instGrp.append(this.btnInstPiano, this.btnInstGuitar, this.btnInstBanjo, this.btnInstDulcimer);
 
       // Piano-only toolbar info (Always C1–C7, slide horizontally)
       this.pianoControls = document.createElement('div');
@@ -239,7 +253,7 @@
       rightGrp.className = 'piano-toolbar-group';
 
       this.lblBtn = this._mkBtn('Key Labels: ON', () => {
-        if (getGlobalInstrument() === 'guitar') {
+        if (getGlobalInstrument() === 'guitar' || getGlobalInstrument() === 'banjo') {
           PianoKeyboard.cycleGlobalGuitarLabelMode();
         } else {
           this.showLabels = !this.showLabels;
@@ -263,12 +277,17 @@
       this.keysEl.className = 'piano-keys';
       this.scrollEl.appendChild(this.keysEl);
 
-      // Scrollable Guitar Container
+      // Scrollable Guitar / Banjo Container
       this.guitarScrollEl = document.createElement('div');
       this.guitarScrollEl.className = 'guitar-scroll';
       this.guitarScrollEl.style.display = 'none';
 
-      this.wrap.append(this.toolbar, this.guitarInfoBar, this.scrollEl, this.guitarScrollEl);
+      // Scrollable Hammered Dulcimer Container
+      this.dulcimerScrollEl = document.createElement('div');
+      this.dulcimerScrollEl.className = 'dulcimer-scroll';
+      this.dulcimerScrollEl.style.display = 'none';
+
+      this.wrap.append(this.toolbar, this.guitarInfoBar, this.scrollEl, this.guitarScrollEl, this.dulcimerScrollEl);
       this.container.appendChild(this.wrap);
     }
 
@@ -393,20 +412,43 @@
       const inst = getGlobalInstrument();
       this.btnInstPiano.classList.toggle('active', inst === 'piano');
       this.btnInstGuitar.classList.toggle('active', inst === 'guitar');
+      if (this.btnInstBanjo) this.btnInstBanjo.classList.toggle('active', inst === 'banjo');
+      if (this.btnInstDulcimer) this.btnInstDulcimer.classList.toggle('active', inst === 'dulcimer');
 
       if (inst === 'guitar' && global.GuitarEngine) {
         this.pianoControls.style.display = 'none';
         this.scrollEl.style.display = 'none';
         this.guitarControls.style.display = 'flex';
         this.guitarScrollEl.style.display = 'block';
+        this.dulcimerScrollEl.style.display = 'none';
         this.guitarInfoBar.style.display = 'flex';
         this.lblBtn.textContent = guitarLabelButtonText(getGlobalGuitarLabelMode());
         this._renderGuitar();
+      } else if (inst === 'banjo' && global.BanjoEngine) {
+        this.pianoControls.style.display = 'none';
+        this.scrollEl.style.display = 'none';
+        this.guitarControls.style.display = 'flex';
+        this.guitarScrollEl.style.display = 'block';
+        this.dulcimerScrollEl.style.display = 'none';
+        this.guitarInfoBar.style.display = 'flex';
+        this.lblBtn.textContent = guitarLabelButtonText(getGlobalGuitarLabelMode());
+        this._renderBanjo();
+      } else if (inst === 'dulcimer' && global.DulcimerEngine) {
+        this.pianoControls.style.display = 'flex';
+        this.rangeBadge.textContent = '16/15 Hammered Dulcimer (D3–E6 · Traditional 5ths)';
+        this.scrollEl.style.display = 'none';
+        this.guitarControls.style.display = 'none';
+        this.guitarScrollEl.style.display = 'none';
+        this.dulcimerScrollEl.style.display = 'block';
+        this.guitarInfoBar.style.display = 'flex';
+        this.lblBtn.textContent = this.showLabels ? 'Note Labels: ON' : 'Note Labels: OFF';
+        this._renderDulcimer();
       } else {
         this.pianoControls.style.display = 'flex';
         this.scrollEl.style.display = 'block';
         this.guitarControls.style.display = 'none';
         this.guitarScrollEl.style.display = 'none';
+        this.dulcimerScrollEl.style.display = 'none';
         this.guitarInfoBar.style.display = 'none';
         this.lblBtn.textContent = this.showLabels ? 'Key Labels: ON' : 'Key Labels: OFF';
         this._renderPiano();
@@ -867,6 +909,356 @@
         });
       }
     }
+
+    _renderBanjo() {
+      const BE = global.BanjoEngine;
+      const capo = getGlobalCapo();
+      const capoKey = getGlobalCapoKey();
+      const lh = getGlobalLeftHanded();
+      const labelMode = getGlobalGuitarLabelMode();
+      const useSym = global.AppState ? global.AppState.useSymbols : true;
+
+      this.capoFretSelect.value = String(capo);
+      this.capoKeySelect.value = capoKey;
+      this.btnLeftHanded.textContent = lh ? 'LH Flip: ON' : 'LH Flip: OFF';
+      this.btnLeftHanded.classList.toggle('active-pill', lh);
+
+      const allMidis = Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
+      const bassArr = Array.from(this.bassNotes);
+      const useExact = this.currentMode === 'exact' || allMidis.length < 3;
+
+      let activeVoicing = null;
+      let exactDots = [];
+      if (!useExact && allMidis.length >= 3) {
+        this.voicings = BE.findVoicings(allMidis, bassArr.length ? bassArr : null, capo, useSym);
+        if (this.voicingIdx >= this.voicings.length) this.voicingIdx = 0;
+        activeVoicing = this.voicings[this.voicingIdx] || null;
+      } else {
+        this.voicings = [];
+        exactDots = BE.findExactNoteDots(allMidis, this.bassNotes, capo);
+      }
+
+      this.btnPrevVoicing.style.display = this.voicings.length > 1 ? '' : 'none';
+      this.btnNextVoicing.style.display = this.voicings.length > 1 ? '' : 'none';
+      this.voicingBadge.style.display = this.voicings.length > 0 ? '' : 'none';
+      if (this.voicings.length > 0) {
+        this.voicingBadge.textContent = `Shape ${this.voicingIdx + 1}/${this.voicings.length}`;
+      }
+
+      // Info Bar
+      const droneName = global.Theory.midiToName(67 + capo, this.preferFlat);
+      const capoText = capo > 0 ? ` · Capo Fret ${capo} (5th spike ${droneName})` : ' · Open G (g4–D3–G3–B3–D4)';
+      const shapeTxt = activeVoicing
+        ? `${activeVoicing.label} · 5th Drone: ${activeVoicing.droneActive ? 'ON ✔' : 'Mute ✕'}`
+        : (allMidis.length ? 'Exact Note Positions' : 'Tap any fret or open string to hear it');
+      this.guitarInfoBar.innerHTML = `<span><strong>🪕 5-String Banjo</strong>${capoText}</span><span class="small muted">${shapeTxt}</span>`;
+
+      // Build 5-string fretboard (top row = 1st string D4, bottom row = short 5th string g4 starting at fret 5)
+      this.guitarScrollEl.innerHTML = '';
+      const numFrets = BE.NUM_FRETS;
+      const fretW = 54;
+      const strGap = 28;
+      const topPad = 14;
+      const woodLeft = 58;
+      const woodW = numFrets * fretW;
+      const boardW = woodLeft + woodW + 24;
+      const boardH = topPad * 2 + 4 * strGap;
+
+      const neck = document.createElement('div');
+      neck.className = 'guitar-neck';
+      neck.style.width = boardW + 'px';
+
+      const board = document.createElement('div');
+      board.className = 'guitar-board';
+      board.style.width = boardW + 'px';
+      board.style.height = boardH + 'px';
+
+      // Fretboard wood background
+      const wood = document.createElement('div');
+      wood.className = 'guitar-wood';
+      wood.style.left = woodLeft + 'px';
+      wood.style.width = woodW + 'px';
+      wood.style.height = boardH + 'px';
+      board.appendChild(wood);
+
+      const fretLineX = (f) => lh ? (woodLeft + (numFrets - f) * fretW) : (woodLeft + f * fretW);
+      const fretCenterX = (f) => lh ? (woodLeft + (numFrets - f + 0.5) * fretW) : (woodLeft + (f - 0.5) * fretW);
+
+      // Nut & Fret wires
+      const nutX = fretLineX(0);
+      const nut = document.createElement('div');
+      nut.className = 'guitar-nut';
+      nut.style.left = (nutX - 3) + 'px';
+      nut.style.height = boardH + 'px';
+      board.appendChild(nut);
+
+      for (let f = 1; f <= numFrets; f++) {
+        const wire = document.createElement('div');
+        wire.className = 'guitar-fret-wire';
+        wire.style.left = fretLineX(f) + 'px';
+        wire.style.height = boardH + 'px';
+        board.appendChild(wire);
+      }
+
+      // Inlay markers (3, 5, 7, 10, 12)
+      [3, 5, 7, 10, 12].forEach(f => {
+        if (f > numFrets) return;
+        const cx = fretCenterX(f);
+        if (f === 12) {
+          [topPad + strGap * 1.1, topPad + strGap * 2.9].forEach(cy => {
+            const mk = document.createElement('div');
+            mk.className = 'guitar-inlay';
+            mk.style.left = (cx - 4) + 'px';
+            mk.style.top = (cy - 4) + 'px';
+            board.appendChild(mk);
+          });
+        } else {
+          const mk = document.createElement('div');
+          mk.className = 'guitar-inlay';
+          mk.style.left = (cx - 4) + 'px';
+          mk.style.top = (boardH / 2 - 4) + 'px';
+          board.appendChild(mk);
+        }
+      });
+
+      // Capo bar if capo > 0
+      if (capo > 0) {
+        const cx = fretCenterX(capo);
+        const bar = document.createElement('div');
+        bar.className = 'guitar-capo-bar';
+        bar.style.left = (cx - 6) + 'px';
+        bar.style.height = (boardH - strGap + 6) + 'px';
+        bar.style.top = '0px';
+        board.appendChild(bar);
+      }
+
+      // Build dot map keyed by `${sIdx}:${fret}`
+      const dotMap = new Map();
+      const openStatus = {};
+      if (activeVoicing) {
+        for (let s = 0; s < 5; s++) {
+          const f = activeVoicing.frets[s];
+          const minF = s === 0 ? (5 + capo) : capo;
+          if (f < 0) {
+            openStatus[s] = 'mute';
+          } else if (f === minF) {
+            openStatus[s] = 'open';
+          } else {
+            const m = s === 0 ? (67 + (f - 5)) : (BE.STANDARD_TUNING[s] + f);
+            dotMap.set(`${s}:${f}`, {
+              midi: m,
+              finger: activeVoicing.fingers[s] || 0,
+              isBass: this.bassNotes.has(m) || (s === 1)
+            });
+          }
+        }
+      } else {
+        exactDots.forEach(d => {
+          const minF = d.stringIdx === 0 ? (5 + capo) : capo;
+          if (d.fret === minF) openStatus[d.stringIdx] = 'open';
+          else dotMap.set(`${d.stringIdx}:${d.fret}`, d);
+        });
+      }
+
+      const populateDot = (el, info) => {
+        const nm = global.Theory.pcName(info.midi % 12, this.preferFlat);
+        if (labelMode === 'off') el.textContent = '';
+        else if (labelMode === 'fingers') el.textContent = info.finger ? String(info.finger) : nm;
+        else if (labelMode === 'notes') el.textContent = nm;
+        else el.textContent = info.finger ? `${nm}·${info.finger}` : nm;
+      };
+
+      // Visual rows: row 0 = 1st string (sIdx 4, D4), row 1 = 2nd (sIdx 3, B3), row 2 = 3rd (sIdx 2, G3), row 3 = 4th (sIdx 1, D3), row 4 = 5th short drone (sIdx 0, g4)
+      const visualOrder = [4, 3, 2, 1, 0];
+      visualOrder.forEach((sIdx, rowIdx) => {
+        const y = topPad + rowIdx * strGap;
+        const isFifth = (sIdx === 0);
+        const startFret = isFifth ? 5 : 0;
+
+        // String wire
+        const strEl = document.createElement('div');
+        strEl.className = 'guitar-string';
+        strEl.style.top = (y - 1) + 'px';
+        strEl.style.height = (sIdx === 1 ? 2.4 : 1.5) + 'px';
+        if (isFifth) {
+          const x5 = fretLineX(5);
+          if (lh) {
+            strEl.style.left = woodLeft + 'px';
+            strEl.style.width = (x5 - woodLeft) + 'px';
+          } else {
+            strEl.style.left = x5 + 'px';
+            strEl.style.width = (woodLeft + woodW - x5) + 'px';
+          }
+        } else {
+          strEl.style.left = woodLeft + 'px';
+          strEl.style.width = woodW + 'px';
+        }
+        board.appendChild(strEl);
+
+        // Open-string / 5th-peg button
+        const openMidi = isFifth ? (67 + capo) : (BE.STANDARD_TUNING[sIdx] + capo);
+        const openBtn = document.createElement('div');
+        openBtn.className = 'guitar-open-cell';
+        if (openStatus[sIdx] === 'open') openBtn.classList.add('is-open');
+        if (openStatus[sIdx] === 'mute') openBtn.classList.add('is-mute');
+        openBtn.style.top = (y - 12) + 'px';
+        if (isFifth) {
+          const pegX = fretCenterX(5);
+          openBtn.style.left = (lh ? (pegX + fretW * 0.5) : (pegX - fretW * 0.9)) + 'px';
+          openBtn.title = `5th Drone String (${global.Theory.midiToName(openMidi, this.preferFlat)}) — starts at Fret 5`;
+        } else {
+          openBtn.style.left = (lh ? (woodLeft + woodW + 4) : 6) + 'px';
+          openBtn.title = `Open ${BE.STRING_NAMES[sIdx]} (${global.Theory.midiToName(openMidi, this.preferFlat)})`;
+        }
+        const stSym = openStatus[sIdx] === 'open' ? 'O' : (openStatus[sIdx] === 'mute' ? '✕' : BE.STRING_NAMES[sIdx]);
+        openBtn.textContent = isFifth ? `5:${stSym}` : stSym;
+        global.bindInstantTap(openBtn, () => {
+          global.PianoAudio.playNotes([openMidi], { duration: 0.7, immediate: true });
+          if (this.onKeyClick) this.onKeyClick(openMidi);
+        });
+        board.appendChild(openBtn);
+
+        // Fretted hit zones
+        const firstPlayable = Math.max(startFret + 1, capo + 1);
+        for (let f = firstPlayable; f <= numFrets; f++) {
+          const midi = isFifth ? (67 + (f - 5)) : (BE.STANDARD_TUNING[sIdx] + f);
+          const midX = fretCenterX(f);
+          const hit = document.createElement('div');
+          hit.className = 'guitar-hit';
+          hit.style.left = (midX - fretW / 2 + 2) + 'px';
+          hit.style.top = (y - strGap / 2 + 1) + 'px';
+          hit.style.width = (fretW - 4) + 'px';
+          hit.style.height = (strGap - 2) + 'px';
+          hit.title = `${global.Theory.midiToName(midi, this.preferFlat)} (String ${5 - sIdx}, Fret ${f})`;
+
+          global.bindInstantTap(hit, () => {
+            global.PianoAudio.playNotes([midi], { duration: 0.7, immediate: true });
+            if (this.onKeyClick) this.onKeyClick(midi);
+          });
+
+          const active = dotMap.get(`${sIdx}:${f}`);
+          if (active) {
+            const dot = document.createElement('div');
+            dot.className = 'guitar-dot ' + (active.isBass ? 'bass-dot' : 'note-dot');
+            populateDot(dot, active);
+            hit.appendChild(dot);
+          }
+          board.appendChild(hit);
+        }
+      });
+
+      neck.appendChild(board);
+
+      // Fret numbers underneath
+      const numRow = document.createElement('div');
+      numRow.className = 'guitar-fret-nums';
+      numRow.style.paddingLeft = woodLeft + 'px';
+      for (let i = 1; i <= numFrets; i++) {
+        const f = lh ? (numFrets - i + 1) : i;
+        const cell = document.createElement('div');
+        cell.className = 'guitar-fret-num' + (f === capo ? ' is-capo' : '') + (f < capo ? ' behind-capo' : '');
+        cell.style.width = fretW + 'px';
+        cell.textContent = f === capo ? `▲ ${f}` : (f === 5 ? '5★' : String(f));
+        numRow.appendChild(cell);
+      }
+      neck.appendChild(numRow);
+
+      this.guitarScrollEl.appendChild(neck);
+      if (lh) {
+        requestAnimationFrame(() => {
+          this.guitarScrollEl.scrollLeft = this.guitarScrollEl.scrollWidth;
+        });
+      }
+    }
+
+    _renderDulcimer() {
+      const DE = global.DulcimerEngine;
+      const allMidis = Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
+      const matched = DE.matchZones(allMidis, this.bassNotes);
+
+      const activeNames = allMidis.length
+        ? allMidis.map(m => global.Theory.midiToName(m, this.preferFlat)).join(' · ')
+        : 'Tap any course pad on the Treble or Bass bridge to play';
+      this.guitarInfoBar.innerHTML = `<span><strong>🎼 16/15 Hammered Dulcimer</strong> · Treble Bridge (L/R 5ths) &amp; Bass Bridge (L)</span><span class="small muted">${activeNames}</span>`;
+
+      this.dulcimerScrollEl.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'dulcimer-board';
+
+      // Trapezoid layout: rows drawn top (course 16) down to bottom (course 1)
+      const header = document.createElement('div');
+      header.className = 'dulcimer-header';
+      header.innerHTML = `
+        <span class="dulcimer-col-hdr">Treble Left (+5th)</span>
+        <span class="dulcimer-bridge-hdr">TREBLE</span>
+        <span class="dulcimer-col-hdr">Treble Right</span>
+        <span class="dulcimer-col-hdr">Bass Left</span>
+        <span class="dulcimer-bridge-hdr">BASS</span>
+      `;
+      wrap.appendChild(header);
+
+      const makePad = (zoneId, midi, isMarked) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dulcimer-pad';
+        if (isMarked) btn.classList.add('is-marked');
+        const hit = matched.get(zoneId);
+        if (hit) {
+          btn.classList.add(hit.isBass ? 'active-bass' : 'active-note');
+          if (!hit.exact) btn.classList.add('approx-oct');
+        }
+        const name = global.Theory.midiToName(midi, this.preferFlat);
+        btn.textContent = this.showLabels ? name : (hit ? name : '·');
+        btn.title = `${name} (MIDI ${midi})`;
+        global.bindInstantTap(btn, () => {
+          global.PianoAudio.playNotes([midi], { duration: 0.9, immediate: true });
+          if (this.onKeyClick) this.onKeyClick(midi);
+        });
+        return btn;
+      };
+
+      // 16 courses, rendered top (16) to bottom (1) so lower notes sit closer to player
+      for (let i = 15; i >= 0; i--) {
+        const tc = DE.TREBLE_COURSES[i];
+        const bc = i < DE.BASS_COURSES.length ? DE.BASS_COURSES[i] : null;
+        const row = document.createElement('div');
+        row.className = 'dulcimer-row';
+        // Subtle trapezoid taper (narrower at top, wider toward bottom)
+        const insetPct = (i / 15) * 9;
+        row.style.marginLeft = insetPct.toFixed(1) + '%';
+        row.style.marginRight = insetPct.toFixed(1) + '%';
+
+        const cNum = document.createElement('span');
+        cNum.className = 'dulcimer-cnum';
+        cNum.textContent = String(tc.course);
+
+        const tlPad = makePad(`tl-${tc.course}`, tc.leftMidi, tc.marked);
+        const tBridge = document.createElement('span');
+        tBridge.className = 'dulcimer-bridge-peg' + (tc.marked ? ' has-marker' : '');
+        tBridge.title = `Treble Course ${tc.course}`;
+
+        const trPad = makePad(`tr-${tc.course}`, tc.rightMidi, tc.marked);
+
+        let blEl, bBridge;
+        if (bc) {
+          blEl = makePad(`bl-${bc.course}`, bc.midi, bc.marked);
+          bBridge = document.createElement('span');
+          bBridge.className = 'dulcimer-bridge-peg bass-peg' + (bc.marked ? ' has-marker' : '');
+          bBridge.title = `Bass Course ${bc.course}`;
+        } else {
+          blEl = document.createElement('span');
+          blEl.className = 'dulcimer-pad-empty';
+          bBridge = document.createElement('span');
+          bBridge.className = 'dulcimer-bridge-peg empty-peg';
+        }
+
+        row.append(cNum, tlPad, tBridge, trPad, blEl, bBridge);
+        wrap.appendChild(row);
+      }
+
+      this.dulcimerScrollEl.appendChild(wrap);
+    }
+
   }
 
   PianoKeyboard._instances = [];

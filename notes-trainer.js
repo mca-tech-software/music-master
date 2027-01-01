@@ -793,7 +793,7 @@
         return ((playedMidi % 12) + 12) % 12 === ((targetMidi % 12) + 12) % 12;
       }
       if (playedMidi === targetMidi) return true;
-      const isGuitar = global.AppState && global.AppState.instrument === 'guitar';
+      const isGuitar = global.AppState && (global.AppState.instrument === 'guitar' || global.AppState.instrument === 'banjo');
       if (isGuitar && (playedMidi + 12 === targetMidi || playedMidi - 12 === targetMidi)) {
         return true;
       }
