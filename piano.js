@@ -26,6 +26,11 @@
     return '';
   }
 
+  function getGlobalCapoMode() {
+    const m = global.AppState && global.AppState.guitarCapoMode;
+    return m === 'shapes' ? 'shapes' : 'transpose';
+  }
+
   function getGlobalLeftHanded() {
     return Boolean(global.AppState && global.AppState.guitarLeftHanded);
   }
@@ -81,6 +86,18 @@
       if (global.AppState) {
         global.AppState.guitarCapo = c;
         global.AppState.guitarCapoKey = (capoKey !== undefined && capoKey !== null) ? String(capoKey) : '';
+        global.AppState.save();
+      }
+      PianoKeyboard._instances.forEach(p => {
+        p.voicingIdx = 0;
+        p.render();
+      });
+    }
+
+    static setGlobalCapoMode(mode) {
+      const next = mode === 'shapes' ? 'shapes' : 'transpose';
+      if (global.AppState) {
+        global.AppState.guitarCapoMode = next;
         global.AppState.save();
       }
       PianoKeyboard._instances.forEach(p => {
@@ -235,17 +252,20 @@
         }
       });
 
-      this.btnStrum = this._mkBtn('🎸 Strum', () => this.strumCurrent(), true);
-      this.btnStrum.classList.add('btn-primary');
+      this.btnCapoMode = this._mkBtn('Capo: Transpose', () => {
+        const next = getGlobalCapoMode() === 'transpose' ? 'shapes' : 'transpose';
+        PianoKeyboard.setGlobalCapoMode(next);
+      });
+      this.btnCapoMode.title = 'Transpose raises chord pitch by +capo semitones (like a real capo). Easy Shapes keeps concert pitch fixed and finds easier open shapes.';
 
       this.guitarControls.append(
         keyWrap,
         fretWrap,
+        this.btnCapoMode,
         this.btnLeftHanded,
         this.btnPrevVoicing,
         this.voicingBadge,
-        this.btnNextVoicing,
-        this.btnStrum
+        this.btnNextVoicing
       );
 
       // Right group (Context-aware Labels toggle)
@@ -311,19 +331,47 @@
     shrinkHigh() {}
     resetRange() { this.centerOnMidi(60); }
 
-    strumCurrent() {
+    strumCurrent(extraOpts) {
+      const opts = Object.assign({ style: 'strum', duration: 1.5, immediate: true }, extraOpts || {});
       if (this.currentMode === 'exact') {
         const all = Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
-        if (all.length) global.PianoAudio.playNotes(all, { style: 'strum', duration: 1.5, immediate: true });
+        if (all.length) global.PianoAudio.playNotes(all, opts);
         return;
       }
       const v = this.voicings[this.voicingIdx];
       if (v && v.midis && v.midis.length) {
-        global.PianoAudio.playNotes(v.midis, { style: 'strum', duration: 1.5, immediate: true });
+        global.PianoAudio.playNotes(v.midis, opts);
       } else {
         const all = Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
-        if (all.length) global.PianoAudio.playNotes(all, { style: 'strum', duration: 1.5, immediate: true });
+        const capo = getGlobalCapo();
+        const shifted = (capo > 0 && getGlobalCapoMode() === 'transpose') ? all.map(m => m + capo) : all;
+        if (shifted.length) global.PianoAudio.playNotes(shifted, opts);
       }
+    }
+
+    playActiveChord(fallbackMidis, extraOpts) {
+      const inst = getGlobalInstrument();
+      const opts = Object.assign({ duration: 1.5, immediate: true }, extraOpts || {});
+      if (inst === 'guitar' || inst === 'banjo') {
+        const reqStyle = opts.style || 'block';
+        const fretStyle = (reqStyle === 'arp' || reqStyle === 'pulse') ? reqStyle : 'strum';
+        const v = this.voicings[this.voicingIdx];
+        if (v && v.midis && v.midis.length) {
+          global.PianoAudio.playNotes(v.midis, Object.assign({}, opts, { style: fretStyle }));
+          return;
+        }
+        const baseNotes = (fallbackMidis && fallbackMidis.length)
+          ? fallbackMidis
+          : Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
+        const capo = getGlobalCapo();
+        const notes = (capo > 0 && getGlobalCapoMode() === 'transpose') ? baseNotes.map(m => m + capo) : baseNotes;
+        if (notes.length) global.PianoAudio.playNotes(notes, Object.assign({}, opts, { style: fretStyle }));
+        return;
+      }
+      const notes = (fallbackMidis && fallbackMidis.length)
+        ? fallbackMidis
+        : Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
+      if (notes.length) global.PianoAudio.playNotes(notes, opts);
     }
 
     setNotes(midiList, bassInput, preferFlat, extraOpts) {
@@ -544,8 +592,13 @@
       const labelMode = getGlobalGuitarLabelMode();
       const useSym = global.AppState ? global.AppState.useSymbols : true;
 
+      const capoMode = getGlobalCapoMode();
       this.capoFretSelect.value = String(capo);
       this.capoKeySelect.value = capoKey;
+      if (this.btnCapoMode) {
+        this.btnCapoMode.textContent = capoMode === 'transpose' ? 'Capo: Transpose' : 'Capo: Easy Shapes';
+        this.btnCapoMode.classList.toggle('active-pill', capoMode === 'transpose');
+      }
       this.btnLeftHanded.textContent = lh ? 'LH Flip: ON' : 'LH Flip: OFF';
       this.btnLeftHanded.classList.toggle('active-pill', lh);
 
@@ -557,7 +610,26 @@
       let exactDots = [];
 
       if (!useExact && allMidis.length >= 3) {
-        this.voicings = GE.findVoicings(allMidis, bassArr.length ? bassArr : null, capo, useSym);
+        if (capo > 0 && capoMode === 'transpose') {
+          const baseVoicings = GE.findVoicings(allMidis, bassArr.length ? bassArr : null, 0, useSym);
+          const shifted = baseVoicings
+            .map(v => {
+              const newFrets = v.frets.map(f => (f < 0 ? -1 : f + capo));
+              if (newFrets.some(f => f > GE.NUM_FRETS)) return null;
+              return {
+                frets: newFrets,
+                fingers: v.fingers ? v.fingers.slice() : [0, 0, 0, 0, 0, 0],
+                midis: v.midis.map(m => m + capo),
+                bassStr: v.bassStr,
+                barre: v.barre ? Object.assign({}, v.barre, { fret: v.barre.fret + capo }) : null,
+                label: v.label || ''
+              };
+            })
+            .filter(Boolean);
+          this.voicings = shifted.length ? shifted : GE.findVoicings(allMidis.map(m => m + capo), bassArr.length ? bassArr.map(m => m + capo) : null, capo, useSym);
+        } else {
+          this.voicings = GE.findVoicings(allMidis, bassArr.length ? bassArr : null, capo, useSym);
+        }
         if (this.voicingIdx >= this.voicings.length) this.voicingIdx = 0;
         activeVoicing = this.voicings[this.voicingIdx] || null;
       } else {
@@ -579,11 +651,19 @@
       const tuningStr = effOpen.map(m => global.Theory.pcName(m % 12, this.preferFlat)).join('–');
       const infoParts = [];
       if (capo > 0) {
-        const shapeInfo = (!useExact && allMidis.length >= 3) ? GE.getCapoShapeName(allMidis, capo, useSym) : null;
-        if (shapeInfo) {
-          infoParts.push(`<span class="capo-pill">CAPO FRET ${capo}</span> <strong>Play ${shapeInfo.shape} shape</strong> <span class="muted">→ Sounds ${shapeInfo.sounding}</span>`);
+        if (capoMode === 'transpose' && !useExact && allMidis.length >= 3 && global.Theory) {
+          const origMatches = global.Theory.identifyChord(allMidis, useSym);
+          const transMatches = global.Theory.identifyChord(allMidis.map(m => m + capo), useSym);
+          const shapeNm = origMatches && origMatches.length ? origMatches[0].name : 'Chord';
+          const soundNm = transMatches && transMatches.length ? transMatches[0].name : `+${capo} st`;
+          infoParts.push(`<span class="capo-pill">CAPO FRET ${capo}</span> <strong>${shapeNm} shape</strong> <span class="muted">→ Sounds <strong>${soundNm}</strong> (Transpose)</span>`);
         } else {
-          infoParts.push(`<span class="capo-pill">CAPO FRET ${capo}</span> <span class="muted">Open strings raised +${capo} semitone${capo > 1 ? 's' : ''}</span>`);
+          const shapeInfo = (!useExact && allMidis.length >= 3) ? GE.getCapoShapeName(allMidis, capo, useSym) : null;
+          if (shapeInfo) {
+            infoParts.push(`<span class="capo-pill">CAPO FRET ${capo}</span> <strong>Play ${shapeInfo.shape} shape</strong> <span class="muted">→ Sounds ${shapeInfo.sounding} (Easy Shapes)</span>`);
+          } else {
+            infoParts.push(`<span class="capo-pill">CAPO FRET ${capo}</span> <span class="muted">Open strings raised +${capo} semitone${capo > 1 ? 's' : ''}</span>`);
+          }
         }
       } else {
         infoParts.push(`<span class="muted">Standard Tuning (No Capo)</span>`);
@@ -598,6 +678,7 @@
       if (activeVoicing && (labelMode === 'both' || labelMode === 'fingers')) {
         infoParts.push(`<span class="small muted">Fingers: <strong>1</strong>=Idx <strong>2</strong>=Mid <strong>3</strong>=Ring <strong>4</strong>=Pinky</span>`);
       }
+      infoParts.push(`<span class="small muted">🟡 Bass · 🔵 Chord · Bar = Barré</span>`);
       this.guitarInfoBar.innerHTML = infoParts.join('<span class="guitar-info-sep">·</span>');
 
       // Geometry (supports both Right-Handed and Left-Handed horizontal mirror)
@@ -918,8 +999,13 @@
       const labelMode = getGlobalGuitarLabelMode();
       const useSym = global.AppState ? global.AppState.useSymbols : true;
 
+      const capoMode = getGlobalCapoMode();
       this.capoFretSelect.value = String(capo);
       this.capoKeySelect.value = capoKey;
+      if (this.btnCapoMode) {
+        this.btnCapoMode.textContent = capoMode === 'transpose' ? 'Capo: Transpose' : 'Capo: Easy Shapes';
+        this.btnCapoMode.classList.toggle('active-pill', capoMode === 'transpose');
+      }
       this.btnLeftHanded.textContent = lh ? 'LH Flip: ON' : 'LH Flip: OFF';
       this.btnLeftHanded.classList.toggle('active-pill', lh);
 
@@ -930,7 +1016,25 @@
       let activeVoicing = null;
       let exactDots = [];
       if (!useExact && allMidis.length >= 3) {
-        this.voicings = BE.findVoicings(allMidis, bassArr.length ? bassArr : null, capo, useSym);
+        if (capo > 0 && capoMode === 'transpose') {
+          const baseVoicings = BE.findVoicings(allMidis, bassArr.length ? bassArr : null, 0, useSym);
+          const shifted = baseVoicings
+            .map(v => {
+              const newFrets = v.frets.map(f => (f < 0 ? -1 : f + capo));
+              if (newFrets.some((f, idx) => idx > 0 && f > BE.NUM_FRETS)) return null;
+              return {
+                frets: newFrets,
+                fingers: v.fingers ? v.fingers.slice() : [0, 0, 0, 0, 0],
+                midis: v.midis.map(m => m + capo),
+                droneActive: v.droneActive,
+                label: v.label || 'Open G Shape'
+              };
+            })
+            .filter(Boolean);
+          this.voicings = shifted.length ? shifted : BE.findVoicings(allMidis.map(m => m + capo), bassArr.length ? bassArr.map(m => m + capo) : null, capo, useSym);
+        } else {
+          this.voicings = BE.findVoicings(allMidis, bassArr.length ? bassArr : null, capo, useSym);
+        }
         if (this.voicingIdx >= this.voicings.length) this.voicingIdx = 0;
         activeVoicing = this.voicings[this.voicingIdx] || null;
       } else {
@@ -947,10 +1051,21 @@
 
       // Info Bar
       const droneName = global.Theory.midiToName(67 + capo, this.preferFlat);
-      const capoText = capo > 0 ? ` · Capo Fret ${capo} (5th spike ${droneName})` : ' · Open G (g4–D3–G3–B3–D4)';
+      let capoText = ' · Open G (g4–D3–G3–B3–D4)';
+      if (capo > 0) {
+        if (capoMode === 'transpose' && !useExact && allMidis.length >= 3 && global.Theory) {
+          const origMatches = global.Theory.identifyChord(allMidis, useSym);
+          const transMatches = global.Theory.identifyChord(allMidis.map(m => m + capo), useSym);
+          const shapeNm = origMatches && origMatches.length ? origMatches[0].name : 'Chord';
+          const soundNm = transMatches && transMatches.length ? transMatches[0].name : `+${capo} st`;
+          capoText = ` · <span class="capo-pill">CAPO ${capo}</span> <strong>${shapeNm} shape</strong> → Sounds <strong>${soundNm}</strong> (5th spike ${droneName})`;
+        } else {
+          capoText = ` · <span class="capo-pill">CAPO ${capo}</span> (5th spike ${droneName} · Easy Shapes)`;
+        }
+      }
       const shapeTxt = activeVoicing
-        ? `${activeVoicing.label} · 5th Drone: ${activeVoicing.droneActive ? 'ON ✔' : 'Mute ✕'}`
-        : (allMidis.length ? 'Exact Note Positions' : 'Tap any fret or open string to hear it');
+        ? `${activeVoicing.label} · 5th Drone: ${activeVoicing.droneActive ? 'ON ✔' : 'Mute ✕'} · 🟡 Bass · 🔵 Chord`
+        : (allMidis.length ? 'Exact Note Positions · 🟡 Bass · 🔵 Chord' : 'Tap any fret or open string to hear it');
       this.guitarInfoBar.innerHTML = `<span><strong>🪕 5-String Banjo</strong>${capoText}</span><span class="small muted">${shapeTxt}</span>`;
 
       // Build 5-string fretboard (top row = 1st string D4, bottom row = short 5th string g4 starting at fret 5)

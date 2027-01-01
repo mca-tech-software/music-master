@@ -868,7 +868,9 @@
     playCurrent(style) {
       if (!this.cards.length) return;
       const v = this._resolveCardVoicing(this.cards[this.idx]);
-      global.PianoAudio.playNotes(v.allMidi, { duration: style === 'arp' ? 1.8 : 1.5, style: style || 'block', immediate: true });
+      const opts = { duration: style === 'arp' ? 1.8 : 1.5, style: style || 'block', immediate: true };
+      if (this.piano && typeof this.piano.playActiveChord === 'function') this.piano.playActiveChord(v.allMidi, opts);
+      else global.PianoAudio.playNotes(v.allMidi, opts);
     },
 
     renderStaffSvg(v) {

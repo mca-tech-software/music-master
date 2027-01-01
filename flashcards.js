@@ -244,8 +244,13 @@
       const { lh, rh, all } = this.computeVoicing();
       if (which === 'lh') global.PianoAudio.playNotes(lh, { duration: 1.4, immediate: true });
       else if (which === 'rh') global.PianoAudio.playNotes(rh, { duration: 1.4, immediate: true });
-      else if (which === 'arp') global.PianoAudio.playNotes(all, { duration: 1.8, style: 'arp', immediate: true });
-      else global.PianoAudio.playNotes(all, { duration: 1.5, immediate: true });
+      else if (which === 'arp') {
+        if (this.piano && typeof this.piano.playActiveChord === 'function') this.piano.playActiveChord(all, { duration: 1.8, style: 'arp', immediate: true });
+        else global.PianoAudio.playNotes(all, { duration: 1.8, style: 'arp', immediate: true });
+      } else {
+        if (this.piano && typeof this.piano.playActiveChord === 'function') this.piano.playActiveChord(all, { duration: 1.5, immediate: true });
+        else global.PianoAudio.playNotes(all, { duration: 1.5, immediate: true });
+      }
     },
 
     renderGrandStaff(lh, rh, preferFlat) {

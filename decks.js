@@ -685,7 +685,9 @@
 
       this.render(false);
       const { midi } = this._cardDisplay(card);
-      global.PianoAudio.playNotes(midi, { duration: (totalMs / 1000) * 0.96, style: card.playStyle || this.style, beats });
+      const tickOpts = { duration: (totalMs / 1000) * 0.96, style: card.playStyle || this.style, beats };
+      if (this.piano && typeof this.piano.playActiveChord === 'function') this.piano.playActiveChord(midi, tickOpts);
+      else global.PianoAudio.playNotes(midi, tickOpts);
 
       let bIdx = 0;
       this._renderBeatDots(beats, 0);
@@ -997,7 +999,9 @@
       if (this.piano) this.piano.setNotes(midi, bass, preferFlat);
 
       if (shouldPlay) {
-        global.PianoAudio.playNotes(midi, { duration: 1.3, style: cur.playStyle || this.style, beats: cur.beats || 4 });
+        const curOpts = { duration: 1.3, style: cur.playStyle || this.style, beats: cur.beats || 4 };
+        if (this.piano && typeof this.piano.playActiveChord === 'function') this.piano.playActiveChord(midi, curOpts);
+        else global.PianoAudio.playNotes(midi, curOpts);
       }
     }
   };

@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v57';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v58';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -256,6 +256,7 @@
     instrument: 'piano',
     guitarCapo: 0,
     guitarCapoKey: '',
+    guitarCapoMode: 'transpose', // 'transpose' (default) | 'shapes'
     guitarLeftHanded: false,
     guitarLabelMode: 'both',
     notesMicSensitivity: 5,
@@ -362,6 +363,7 @@
         if (['piano', 'guitar', 'banjo', 'dulcimer'].includes(parsed.instrument)) this.instrument = parsed.instrument;
         if (typeof parsed.guitarCapo === 'number') this.guitarCapo = Math.max(0, Math.min(10, parsed.guitarCapo));
         if (typeof parsed.guitarCapoKey === 'string') this.guitarCapoKey = parsed.guitarCapoKey;
+        if (parsed.guitarCapoMode === 'transpose' || parsed.guitarCapoMode === 'shapes') this.guitarCapoMode = parsed.guitarCapoMode;
         if (typeof parsed.guitarLeftHanded === 'boolean') this.guitarLeftHanded = parsed.guitarLeftHanded;
         if (typeof parsed.guitarLabelMode === 'string') this.guitarLabelMode = parsed.guitarLabelMode;
         if (typeof parsed.notesMicSensitivity === 'number') {
@@ -432,6 +434,8 @@
           instrument: this.instrument,
           guitarCapo: this.guitarCapo,
           guitarCapoKey: this.guitarCapoKey,
+        guitarCapoMode: this.guitarCapoMode,
+      guitarCapoMode: this.guitarCapoMode,
           guitarLeftHanded: this.guitarLeftHanded,
           guitarLabelMode: this.guitarLabelMode,
           notesMicSensitivity: this.notesMicSensitivity,
@@ -523,6 +527,9 @@
       if (typeof settings.guitarCapoKey === 'string') {
         this.guitarCapoKey = settings.guitarCapoKey;
       }
+      if (settings.guitarCapoMode === 'transpose' || settings.guitarCapoMode === 'shapes') {
+        this.guitarCapoMode = settings.guitarCapoMode;
+      }
       if (typeof settings.guitarLeftHanded === 'boolean') {
         this.guitarLeftHanded = settings.guitarLeftHanded;
       }
@@ -607,7 +614,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 57,
+        backupVersion: 58,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -1329,7 +1336,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 57) : 57;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 58) : 58;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');
