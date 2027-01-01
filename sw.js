@@ -1,5 +1,5 @@
-/* Music Master Service Worker — v58 (Flat-Root, Offline, Reload-Fresh Precache & Strictly Opt-In Updates) */
-const CACHE_NAME = 'music-master-cache-v58';
+/* Music Master Service Worker — v59 (Flat-Root, Offline, Reload-Fresh Precache & Strictly Opt-In Updates) */
+const CACHE_NAME = 'music-master-cache-v59';
 const PRECACHE_URLS = [
   './',
   './app.js',

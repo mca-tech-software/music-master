@@ -186,6 +186,7 @@
       this.guitarControls.className = 'piano-toolbar-group guitar-controls';
 
       const keyWrap = document.createElement('label');
+      this.capoKeyWrap = keyWrap;
       keyWrap.className = 'guitar-ctrl-label';
       keyWrap.textContent = 'Capo Key: ';
       this.capoKeySelect = document.createElement('select');
@@ -331,8 +332,93 @@
     shrinkHigh() {}
     resetRange() { this.centerOnMidi(60); }
 
+    _clearStrumTimers() {
+      if (Array.isArray(this._strumTimers)) {
+        this._strumTimers.forEach(id => clearTimeout(id));
+      }
+      this._strumTimers = [];
+    }
+
+    _pulseString(sIdx, holdMs) {
+      if (!this.guitarScrollEl) return;
+      const ms = holdMs || 380;
+      const strEl = this.guitarScrollEl.querySelector(`.guitar-string[data-str-idx="${sIdx}"]`);
+      const dotEl = this.guitarScrollEl.querySelector(`[data-str-dot="${sIdx}"]`);
+      if (strEl) {
+        strEl.classList.remove('is-strumming');
+        void strEl.offsetWidth;
+        strEl.classList.add('is-strumming');
+        const t1 = setTimeout(() => strEl.classList.remove('is-strumming'), ms);
+        this._strumTimers.push(t1);
+      }
+      if (dotEl) {
+        dotEl.classList.remove('is-strum-dot');
+        void dotEl.offsetWidth;
+        dotEl.classList.add('is-strum-dot');
+        const t2 = setTimeout(() => dotEl.classList.remove('is-strum-dot'), ms);
+        this._strumTimers.push(t2);
+      }
+    }
+
+    animateStrum(style) {
+      const inst = getGlobalInstrument();
+      if ((inst !== 'guitar' && inst !== 'banjo') || !this.guitarScrollEl) return;
+      const board = this.guitarScrollEl.querySelector('.guitar-board');
+      if (!board) return;
+
+      this._clearStrumTimers();
+      const v = this.voicings[this.voicingIdx];
+      let order = [];
+
+      if (inst === 'guitar') {
+        if (v && Array.isArray(v.frets)) {
+          for (let s = 0; s < 6; s++) {
+            if (v.frets[s] >= 0) order.push(s);
+          }
+        } else {
+          for (let s = 0; s < 6; s++) {
+            if (this.guitarScrollEl.querySelector(`[data-str-dot="${s}"]`)) order.push(s);
+          }
+        }
+      } else {
+        // Banjo: long strings 1 (D3) -> 2 (G3) -> 3 (B3) -> 4 (D4), plus 5th drone (0) if active
+        if (v && Array.isArray(v.frets)) {
+          for (let s = 1; s < 5; s++) {
+            if (v.frets[s] >= 0) order.push(s);
+          }
+          if (v.frets[0] >= 0) order.push(0);
+        } else {
+          [1, 2, 3, 4, 0].forEach(s => {
+            if (this.guitarScrollEl.querySelector(`[data-str-dot="${s}"]`)) order.push(s);
+          });
+        }
+      }
+
+      if (!order.length) return;
+      const stepMs = style === 'arp' ? 75 : (inst === 'banjo' ? 28 : 36);
+      const totalSweepMs = Math.max(180, order.length * stepMs + 90);
+
+      // Visual pick sweep beam across the fretboard
+      const oldBeam = board.querySelector('.guitar-strum-sweep');
+      if (oldBeam) oldBeam.remove();
+      const beam = document.createElement('div');
+      beam.className = 'guitar-strum-sweep' + (style === 'arp' ? ' is-pick' : '');
+      beam.style.setProperty('--sweep-dur', `${totalSweepMs}ms`);
+      board.appendChild(beam);
+      this._strumTimers.push(setTimeout(() => { if (beam.parentNode) beam.remove(); }, totalSweepMs + 140));
+
+      // Sequentially shimmer each sounded string & pulse its active dot
+      order.forEach((sIdx, i) => {
+        const tid = setTimeout(() => {
+          this._pulseString(sIdx, style === 'arp' ? 460 : 380);
+        }, i * stepMs);
+        this._strumTimers.push(tid);
+      });
+    }
+
     strumCurrent(extraOpts) {
       const opts = Object.assign({ style: 'strum', duration: 1.5, immediate: true }, extraOpts || {});
+      this.animateStrum(opts.style);
       if (this.currentMode === 'exact') {
         const all = Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
         if (all.length) global.PianoAudio.playNotes(all, opts);
@@ -355,6 +441,7 @@
       if (inst === 'guitar' || inst === 'banjo') {
         const reqStyle = opts.style || 'block';
         const fretStyle = (reqStyle === 'arp' || reqStyle === 'pulse') ? reqStyle : 'strum';
+        this.animateStrum(fretStyle);
         const v = this.voicings[this.voicingIdx];
         if (v && v.midis && v.midis.length) {
           global.PianoAudio.playNotes(v.midis, Object.assign({}, opts, { style: fretStyle }));
@@ -470,6 +557,7 @@
         this.guitarScrollEl.style.display = 'block';
         this.dulcimerScrollEl.style.display = 'none';
         this.guitarInfoBar.style.display = 'flex';
+        if (this.capoKeyWrap) this.capoKeyWrap.style.display = '';
         this.lblBtn.textContent = guitarLabelButtonText(getGlobalGuitarLabelMode());
         this._renderGuitar();
       } else if (inst === 'banjo' && global.BanjoEngine) {
@@ -479,6 +567,7 @@
         this.guitarScrollEl.style.display = 'block';
         this.dulcimerScrollEl.style.display = 'none';
         this.guitarInfoBar.style.display = 'flex';
+        if (this.capoKeyWrap) this.capoKeyWrap.style.display = 'none';
         this.lblBtn.textContent = guitarLabelButtonText(getGlobalGuitarLabelMode());
         this._renderBanjo();
       } else if (inst === 'dulcimer' && global.DulcimerEngine) {
@@ -769,6 +858,7 @@
 
         const strLine = document.createElement('div');
         strLine.className = 'guitar-string' + (sIdx <= 2 ? ' wound' : '');
+        strLine.dataset.strIdx = String(sIdx);
         strLine.style.top = (y - thicknesses[row] / 2) + 'px';
         strLine.style.left = (woodLeft - 4) + 'px';
         strLine.style.width = (woodW + 8) + 'px';
@@ -923,6 +1013,7 @@
         openHit.style.height = '26px';
         openHit.title = `${global.Theory.midiToName(openMidi, this.preferFlat)} (Open${capo > 0 ? ' @ Capo ' + capo : ''})`;
         global.bindInstantTap(openHit, () => {
+          this._pulseString(sIdx, 320);
           global.PianoAudio.playNotes([openMidi], { duration: 0.7, immediate: true });
           if (this.onKeyClick) this.onKeyClick(openMidi);
         });
@@ -930,6 +1021,7 @@
         if (openDot) {
           const dot = document.createElement('div');
           dot.className = 'guitar-dot open-dot ' + (openDot.isBass ? 'bass-dot' : 'note-dot');
+          dot.dataset.strDot = String(sIdx);
           populateDotContent(dot, openDot);
           openHit.appendChild(dot);
         }
@@ -951,6 +1043,7 @@
           hit.title = `${global.Theory.midiToName(midi, this.preferFlat)} (String ${6 - sIdx}, Fret ${f}${fHint})`;
 
           global.bindInstantTap(hit, () => {
+            this._pulseString(sIdx, 320);
             global.PianoAudio.playNotes([midi], { duration: 0.7, immediate: true });
             if (this.onKeyClick) this.onKeyClick(midi);
           });
@@ -958,6 +1051,7 @@
           if (active) {
             const dot = document.createElement('div');
             dot.className = 'guitar-dot ' + (active.isBass ? 'bass-dot' : 'note-dot');
+            dot.dataset.strDot = String(sIdx);
             populateDotContent(dot, active);
             hit.appendChild(dot);
           }
@@ -1193,6 +1287,7 @@
         // String wire
         const strEl = document.createElement('div');
         strEl.className = 'guitar-string';
+        strEl.dataset.strIdx = String(sIdx);
         strEl.style.top = (y - 1) + 'px';
         strEl.style.height = (sIdx === 1 ? 2.4 : 1.5) + 'px';
         if (isFifth) {
@@ -1214,7 +1309,7 @@
         const openMidi = isFifth ? (67 + capo) : (BE.STANDARD_TUNING[sIdx] + capo);
         const openBtn = document.createElement('div');
         openBtn.className = 'guitar-open-cell';
-        if (openStatus[sIdx] === 'open') openBtn.classList.add('is-open');
+        if (openStatus[sIdx] === 'open') { openBtn.classList.add('is-open'); openBtn.dataset.strDot = String(sIdx); }
         if (openStatus[sIdx] === 'mute') openBtn.classList.add('is-mute');
         openBtn.style.top = (y - 12) + 'px';
         if (isFifth) {
@@ -1228,6 +1323,7 @@
         const stSym = openStatus[sIdx] === 'open' ? 'O' : (openStatus[sIdx] === 'mute' ? '✕' : BE.STRING_NAMES[sIdx]);
         openBtn.textContent = isFifth ? `5:${stSym}` : stSym;
         global.bindInstantTap(openBtn, () => {
+          this._pulseString(sIdx, 320);
           global.PianoAudio.playNotes([openMidi], { duration: 0.7, immediate: true });
           if (this.onKeyClick) this.onKeyClick(openMidi);
         });
@@ -1247,6 +1343,7 @@
           hit.title = `${global.Theory.midiToName(midi, this.preferFlat)} (String ${5 - sIdx}, Fret ${f})`;
 
           global.bindInstantTap(hit, () => {
+            this._pulseString(sIdx, 320);
             global.PianoAudio.playNotes([midi], { duration: 0.7, immediate: true });
             if (this.onKeyClick) this.onKeyClick(midi);
           });
@@ -1255,6 +1352,7 @@
           if (active) {
             const dot = document.createElement('div');
             dot.className = 'guitar-dot ' + (active.isBass ? 'bass-dot' : 'note-dot');
+            dot.dataset.strDot = String(sIdx);
             populateDot(dot, active);
             hit.appendChild(dot);
           }

@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v58';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v59';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -614,7 +614,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 58,
+        backupVersion: 59,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -967,13 +967,65 @@
     const guitarLhBtn = document.getElementById('btn-guitar-lh');
     const syncInstrumentUI = () => {
       const cur = AppState.instrument || 'piano';
+      const isGuitar = cur === 'guitar';
+      const isBanjo = cur === 'banjo';
+      const isFretted = isGuitar || isBanjo;
+      const isDulcimer = cur === 'dulcimer';
+
       if (instPianoBtn) instPianoBtn.classList.toggle('active-pill', cur === 'piano');
-      if (instGuitarBtn) instGuitarBtn.classList.toggle('active-pill', cur === 'guitar');
-      if (instBanjoBtn) instBanjoBtn.classList.toggle('active-pill', cur === 'banjo');
-      if (instDulcimerBtn) instDulcimerBtn.classList.toggle('active-pill', cur === 'dulcimer');
+      if (instGuitarBtn) instGuitarBtn.classList.toggle('active-pill', isGuitar);
+      if (instBanjoBtn) instBanjoBtn.classList.toggle('active-pill', isBanjo);
+      if (instDulcimerBtn) instDulcimerBtn.classList.toggle('active-pill', isDulcimer);
       if (guitarLhBtn) {
+        guitarLhBtn.style.display = isFretted ? '' : 'none';
         guitarLhBtn.textContent = AppState.guitarLeftHanded ? 'Left-Handed Flip: ON' : 'Left-Handed Flip: OFF';
         guitarLhBtn.classList.toggle('active-pill', AppState.guitarLeftHanded);
+      }
+
+      // 2. Flashcards playback buttons
+      const dfBlock = document.getElementById('df-play-block');
+      const dfArp = document.getElementById('df-play-arp');
+      if (dfBlock) dfBlock.textContent = isGuitar ? '🎸 Strum' : (isBanjo ? '🪕 Strum' : '▶ Play Chord');
+      if (dfArp) dfArp.textContent = isGuitar ? '🎸 Pick Strings' : (isBanjo ? '🪕 Banjo Roll' : '▶ Arpeggio');
+
+      // 5. Chord Builder playback buttons (hide LH/RH on Guitar & Banjo)
+      const fcFull = document.getElementById('fc-play-full');
+      const fcArp = document.getElementById('fc-play-arp');
+      const fcLh = document.getElementById('fc-play-lh');
+      const fcRh = document.getElementById('fc-play-rh');
+      if (fcFull) fcFull.textContent = isGuitar ? '🎸 Strum' : (isBanjo ? '🪕 Strum' : '▶ Play Chord');
+      if (fcArp) fcArp.textContent = isGuitar ? '🎸 Pick Strings' : (isBanjo ? '🪕 Banjo Roll' : '▶ Arpeggio');
+      if (fcLh) {
+        fcLh.style.display = isFretted ? 'none' : '';
+        fcLh.textContent = isDulcimer ? 'Bass Bridge' : 'LH Bass Only';
+      }
+      if (fcRh) {
+        fcRh.style.display = isFretted ? 'none' : '';
+        fcRh.textContent = isDulcimer ? 'Treble Bridge' : 'RH Treble Only';
+      }
+
+      // 6. Jazz Builder playback buttons (hide LH/RH on Guitar & Banjo)
+      const jzFull = document.getElementById('jz-play-full');
+      const jzArp = document.getElementById('jz-play-arp');
+      const jzLh = document.getElementById('jz-play-lh');
+      const jzRh = document.getElementById('jz-play-rh');
+      if (jzFull) jzFull.textContent = isGuitar ? '🎸 Strum' : (isBanjo ? '🪕 Strum' : '▶ Full Voicing');
+      if (jzArp) jzArp.textContent = isGuitar ? '🎸 Pick Strings' : (isBanjo ? '🪕 Banjo Roll' : '▶ Arpeggio');
+      if (jzLh) {
+        jzLh.style.display = isFretted ? 'none' : '';
+        jzLh.textContent = isDulcimer ? 'Bass Bridge' : 'LH Bass Only';
+      }
+      if (jzRh) {
+        jzRh.style.display = isFretted ? 'none' : '';
+        jzRh.textContent = isDulcimer ? 'Treble Bridge' : 'RH Treble Only';
+      }
+
+      // 1. Songs playback style labels
+      const dkStyle = document.getElementById('dk-style');
+      if (dkStyle && dkStyle.options && dkStyle.options.length >= 3) {
+        dkStyle.options[0].textContent = isFretted ? 'Strum Chord' : 'Block Chord';
+        dkStyle.options[1].textContent = isGuitar ? 'Pick Strings' : (isBanjo ? 'Banjo Roll' : 'Arpeggio Roll');
+        dkStyle.options[2].textContent = isFretted ? 'Rhythmic Strum' : 'Rhythmic Pulse';
       }
     };
     global.syncInstrumentUI = syncInstrumentUI;
@@ -1336,7 +1388,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 58) : 58;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 59) : 59;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

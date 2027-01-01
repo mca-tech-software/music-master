@@ -2591,3 +2591,57 @@ textarea,
   line-height: 1.45;
   color: var(--text);
 }
+
+
+/* === v59 Live Guitar & Banjo Strum / Pick Animations === */
+@keyframes guitarStrumSweep {
+  0%   { top: 100%; opacity: 0.95; }
+  80%  { top: 4%;   opacity: 0.95; }
+  100% { top: 0%;   opacity: 0; }
+}
+
+@keyframes guitarStringVibe {
+  0%   { transform: translateY(0);     filter: brightness(1.8); }
+  20%  { transform: translateY(-1.6px); filter: brightness(2.0); }
+  45%  { transform: translateY(1.4px);  filter: brightness(1.6); }
+  70%  { transform: translateY(-0.8px); filter: brightness(1.3); }
+  100% { transform: translateY(0);     filter: brightness(1); }
+}
+
+@keyframes guitarDotPulse {
+  0%   { transform: scale(1);    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.9); }
+  35%  { transform: scale(1.26); box-shadow: 0 0 14px 4px rgba(56, 189, 248, 0.85); }
+  100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+}
+
+.guitar-strum-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 9;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.15) 0%, rgba(251, 191, 36, 0.92) 35%, rgba(56, 189, 248, 0.92) 65%, rgba(56, 189, 248, 0.15) 100%);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.75);
+  animation: guitarStrumSweep var(--sweep-dur, 240ms) cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+.guitar-strum-sweep.is-pick {
+  height: 6px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.15) 0%, rgba(56, 189, 248, 0.95) 50%, rgba(56, 189, 248, 0.15) 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+}
+
+.guitar-string.is-strumming {
+  background: linear-gradient(90deg, #fde047, #38bdf8, #fde047) !important;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.95);
+  animation: guitarStringVibe 340ms ease-out;
+  z-index: 6;
+}
+
+.guitar-dot.is-strum-dot,
+.guitar-open-cell.is-strum-dot {
+  animation: guitarDotPulse 360ms ease-out;
+  z-index: 8;
+}
