@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v59';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v60';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -614,7 +614,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 59,
+        backupVersion: 60,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -1388,7 +1388,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 59) : 59;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 60) : 60;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

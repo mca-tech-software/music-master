@@ -63,6 +63,7 @@
       this.preferFlat = false;
       this.voicings = [];
       this.voicingIdx = 0;
+      this._strumTimers = [];
 
       PianoKeyboard._instances.push(this);
       this._buildShell();
@@ -341,6 +342,7 @@
 
     _pulseString(sIdx, holdMs) {
       if (!this.guitarScrollEl) return;
+      if (!Array.isArray(this._strumTimers)) this._strumTimers = [];
       const ms = holdMs || 380;
       const strEl = this.guitarScrollEl.querySelector(`.guitar-string[data-str-idx="${sIdx}"]`);
       const dotEl = this.guitarScrollEl.querySelector(`[data-str-dot="${sIdx}"]`);
@@ -418,7 +420,6 @@
 
     strumCurrent(extraOpts) {
       const opts = Object.assign({ style: 'strum', duration: 1.5, immediate: true }, extraOpts || {});
-      this.animateStrum(opts.style);
       if (this.currentMode === 'exact') {
         const all = Array.from(new Set([...this.activeNotes, ...this.bassNotes])).sort((a, b) => a - b);
         if (all.length) global.PianoAudio.playNotes(all, opts);
@@ -441,7 +442,6 @@
       if (inst === 'guitar' || inst === 'banjo') {
         const reqStyle = opts.style || 'block';
         const fretStyle = (reqStyle === 'arp' || reqStyle === 'pulse') ? reqStyle : 'strum';
-        this.animateStrum(fretStyle);
         const v = this.voicings[this.voicingIdx];
         if (v && v.midis && v.midis.length) {
           global.PianoAudio.playNotes(v.midis, Object.assign({}, opts, { style: fretStyle }));
@@ -544,6 +544,7 @@
     }
 
     render() {
+      this._clearStrumTimers();
       const inst = getGlobalInstrument();
       this.btnInstPiano.classList.toggle('active', inst === 'piano');
       this.btnInstGuitar.classList.toggle('active', inst === 'guitar');
