@@ -2695,3 +2695,77 @@ textarea,
 .builder-modal-body .tab-panel.active {
   display: block;
 }
+
+
+/* === v62 Ultra-Compact Songs Stage Header & Tighter Staff Layout === */
+.dk-main-card {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+}
+
+.dk-stage-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 4px;
+  min-height: 28px;
+}
+
+.dk-stage-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dk-chord-inline {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+.dk-sub-inline {
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+
+.dk-stage-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dk-status-inline {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.dk-status-inline:empty {
+  display: none;
+}
+
+.dk-beat-inline {
+  margin: 0;
+  min-height: 0;
+  gap: 5px;
+}
+
+.dk-beat-inline:empty {
+  display: none;
+}
+
+.dk-beat-inline .beat-dot {
+  width: 11px;
+  height: 11px;
+}
+
+.staff-box.dk-staff-compact {
+  padding: 4px 8px;
+  margin: 4px 0 6px;
+}

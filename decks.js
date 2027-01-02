@@ -712,24 +712,24 @@
       const trebleNotes = midiList.filter(m => m >= 60 && !bassSet.has(m));
       const bassNotes = midiList.filter(m => m < 60 || bassSet.has(m));
 
-      const W = 540, H = 196;
-      const trebleBottomY = 82;  // E4 (step 30)
-      const bassBottomY   = 168; // G2 (step 18)
-      const stepPx = 5.0;
+      const W = 540, H = 166;
+      const trebleBottomY = 68;  // E4 (step 30)
+      const bassBottomY   = 144; // G2 (step 18)
+      const stepPx = 4.6;
       const yT = (st) => trebleBottomY - (st - 30) * stepPx;
       const yB = (st) => bassBottomY   - (st - 18) * stepPx;
 
-      let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:540px;height:auto;display:block;margin:0 auto;">`;
-      s += `<line x1="42" y1="${trebleBottomY - 40}" x2="42" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.4"/>`;
-      s += `<line x1="${W - 22}" y1="${trebleBottomY - 40}" x2="${W - 22}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2"/>`;
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:480px;height:auto;display:block;margin:0 auto;">`;
+      s += `<line x1="42" y1="${trebleBottomY - 37}" x2="42" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.4"/>`;
+      s += `<line x1="${W - 22}" y1="${trebleBottomY - 37}" x2="${W - 22}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2"/>`;
       for (let i = 0; i < 5; i++) {
         const yt = trebleBottomY - i * (stepPx * 2);
         const yb = bassBottomY - i * (stepPx * 2);
         s += `<line x1="42" y1="${yt}" x2="${W - 22}" y2="${yt}" stroke="#334155" stroke-width="1.2"/>`;
         s += `<line x1="42" y1="${yb}" x2="${W - 22}" y2="${yb}" stroke="#334155" stroke-width="1.2"/>`;
       }
-      s += `<text x="52" y="${trebleBottomY - 5}" font-size="48" fill="#0f172a" font-family="serif">𝄞</text>`;
-      s += `<text x="52" y="${bassBottomY - 10}" font-size="38" fill="#0f172a" font-family="serif">𝄢</text>`;
+      s += `<text x="52" y="${trebleBottomY - 5}" font-size="44" fill="#0f172a" font-family="serif">𝄞</text>`;
+      s += `<text x="52" y="${bassBottomY - 9}" font-size="35" fill="#0f172a" font-family="serif">𝄢</text>`;
 
       const drawHand = (notes, clef, color) => {
         const baseX = 270;
@@ -1197,12 +1197,12 @@
       const preferFlat = global.Theory.FLAT_KEY_PCS.has(cur.rootPc);
 
       const invNames = ['', '1st Inv', '2nd Inv', '3rd Inv'];
-      const invTag = cur.inversion ? `  ·  ${invNames[cur.inversion] || ''}` : '';
-      const octTag = cur.octaveOffset ? `  ·  ${cur.octaveOffset > 0 ? '+1 Oct' : '−1 Oct'}` : '';
+      const invTag = cur.inversion ? ` · ${invNames[cur.inversion] || ''}` : '';
+      const octTag = cur.octaveOffset ? ` · ${cur.octaveOffset > 0 ? '+1 Oct' : '−1 Oct'}` : '';
 
       this._midiMatchedLatch = false;
-      titleEl.textContent = `${this.cardIdx + 1}/${deck.cards.length}:  ${name}`;
-      subEl.textContent = `${cur.beats || 4} beats${invTag}${octTag}  ·  Notes: ${midi.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ')}`;
+      titleEl.textContent = name;
+      subEl.textContent = `${this.cardIdx + 1}/${deck.cards.length} · ${cur.beats || 4}b${invTag}${octTag} · ${midi.map(m => global.Theory.midiToName(m, preferFlat)).join('–')}`;
       this._renderSongStaff(midi, bass, preferFlat);
       if (this.piano) this.piano.setNotes(midi, bass, preferFlat);
 
