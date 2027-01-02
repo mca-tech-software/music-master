@@ -20,6 +20,9 @@
     loop: true,
     autoStep: true,
     editingOpen: false,
+    editingInversion: 0,
+    editingOctOffset: 0,
+    showStaff: true,
     piano: null,
     _dragTimer: null,
     _dragState: null,
@@ -52,6 +55,9 @@
         ? Math.min(global.AppState.activeDeckIdx, Math.max(0, global.AppState.decks.length - 1))
         : 0;
       this._ensureValidSongIdx();
+      this.showStaff = (global.AppState && typeof global.AppState.songsShowStaff === 'boolean')
+        ? global.AppState.songsShowStaff
+        : true;
       this.piano = new global.PianoKeyboard(document.getElementById('dk-piano'));
       this.populateAddControls();
       this.bindControls();
@@ -231,6 +237,7 @@
     populateAddControls() {
       const rSel = document.getElementById('dk-add-root');
       const bSel = document.getElementById('dk-add-bass');
+      if (!rSel || !bSel) return;
       rSel.innerHTML = '';
       bSel.innerHTML = '<option value="">No Slash Bass</option>';
       global.Theory.DISPLAY_KEYS.forEach((k, i) => {
@@ -242,6 +249,7 @@
 
     refreshTypeDropdown() {
       const tSel = document.getElementById('dk-add-type');
+      if (!tSel) return;
       const prev = tSel.value || 'maj';
       tSel.innerHTML = '';
       global.Theory.CHORD_TYPES.forEach(c => {
@@ -333,6 +341,56 @@
       if (dupCardBtn) {
         dupCardBtn.addEventListener('click', () => this.duplicateCardAt(this.cardIdx));
       }
+      const buildChordBtn = document.getElementById('dk-build-chord-btn');
+      if (buildChordBtn) {
+        buildChordBtn.addEventListener('click', () => {
+          this.stopSong();
+          this.closeEditPanel();
+          if (global.BuilderModal) global.BuilderModal.open('standard', this.deckIdx);
+        });
+      }
+      const staffToggleBtn = document.getElementById('dk-staff-toggle');
+      if (staffToggleBtn) {
+        staffToggleBtn.addEventListener('click', () => {
+          this.showStaff = !this.showStaff;
+          if (global.AppState) {
+            global.AppState.songsShowStaff = this.showStaff;
+            global.AppState.save();
+          }
+          this._syncStaffVisibility();
+          this.render(false);
+        });
+      }
+      const editDelBtn = document.getElementById('dk-edit-delete');
+      if (editDelBtn) {
+        editDelBtn.addEventListener('click', () => {
+          const deck = global.AppState.decks[this.deckIdx];
+          if (!deck || !deck.cards.length) return;
+          deck.cards.splice(this.cardIdx, 1);
+          this.cardIdx = Math.max(0, Math.min(this.cardIdx, deck.cards.length - 1));
+          this.closeEditPanel();
+          global.AppState.save();
+          this.render(false);
+        });
+      }
+      document.querySelectorAll('.dk-inv-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.editingInversion = Number(btn.getAttribute('data-inv')) || 0;
+          this._syncEditOptionButtons();
+          this._previewEditedCard(true);
+        });
+      });
+      document.querySelectorAll('.dk-oct-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.editingOctOffset = Number(btn.getAttribute('data-oct')) || 0;
+          this._syncEditOptionButtons();
+          this._previewEditedCard(true);
+        });
+      });
+      ['dk-edit-root', 'dk-edit-type', 'dk-edit-bass'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => this._previewEditedCard(true));
+      });
 
       const setDeckBpm = (val) => {
         this.bpm = Math.max(40, Math.min(180, Number(val) || 90));
@@ -356,14 +414,17 @@
         e.target.textContent = this.autoStep ? 'Auto-play Step: ON' : 'Auto-play Step: OFF';
       });
 
-      document.getElementById('dk-add-btn').addEventListener('click', () => {
-        const rootPc = Number(document.getElementById('dk-add-root').value);
-        const chordId = document.getElementById('dk-add-type').value;
-        const bassVal = document.getElementById('dk-add-bass').value;
-        const bassPc = bassVal === '' ? null : Number(bassVal);
-        const beats = Number(document.getElementById('dk-add-beats').value) || 4;
-        this.addCardToActiveDeck({ rootPc, chordId, bassPc: bassPc === rootPc ? null : bassPc, beats });
-      });
+      const dkAddBtn = document.getElementById('dk-add-btn');
+      if (dkAddBtn) {
+        dkAddBtn.addEventListener('click', () => {
+          const rootPc = Number(document.getElementById('dk-add-root').value);
+          const chordId = document.getElementById('dk-add-type').value;
+          const bassVal = document.getElementById('dk-add-bass').value;
+          const bassPc = bassVal === '' ? null : Number(bassVal);
+          const beats = Number(document.getElementById('dk-add-beats').value) || 4;
+          this.addCardToActiveDeck({ rootPc, chordId, bassPc: bassPc === rootPc ? null : bassPc, beats });
+        });
+      }
 
       const capToggle = document.getElementById('dk-midi-capture-toggle');
       const capBeats = document.getElementById('dk-capture-beats');
@@ -551,11 +612,193 @@
       return { added: true, duplicate: false };
     },
 
+    _applyInversionAndOctave(notes, inv, octOffset, hasSlashBass) {
+      let arr = Array.from(new Set(notes || [])).sort((a, b) => a - b);
+      if (!arr.length) return arr;
+      let bassNote = null;
+      if (hasSlashBass && arr.length > 1) {
+        bassNote = arr.shift();
+      }
+      const nInv = Math.max(0, Math.min(3, Number(inv) || 0));
+      for (let k = 0; k < nInv && arr.length > 1; k++) {
+        const low = arr.shift();
+        arr.push(low + 12);
+        arr.sort((a, b) => a - b);
+      }
+      // Keep inverted chord centered near Middle C (avoid jumping way up)
+      while (arr.length && arr[0] >= 69 && (arr[arr.length - 1] - 12) >= 55) {
+        arr = arr.map(m => m - 12);
+      }
+      const shift = Math.max(-1, Math.min(1, Number(octOffset) || 0)) * 12;
+      if (shift !== 0) {
+        arr = arr.map(m => m + shift);
+        if (bassNote !== null) bassNote += shift;
+      }
+      if (bassNote !== null) {
+        while (arr.length && bassNote >= arr[0]) bassNote -= 12;
+        arr.unshift(bassNote);
+      }
+      return Array.from(new Set(arr)).sort((a, b) => a - b);
+    },
+
     _cardDisplay(c) {
       const name = c.customLabel || global.Theory.formatChordName(c.rootPc, c.chordId, c.bassPc, global.AppState.useSymbols);
-      const midi = c.customMidi ? c.customMidi : global.Theory.buildChordMidi(c.rootPc, c.chordId, 4, c.bassPc, 3);
-      const bass = c.customBass ? c.customBass : ((c.bassPc !== null && c.bassPc !== undefined) ? midi[0] : null);
+      const inv = Number(c.inversion) || 0;
+      const octOff = Number(c.octaveOffset) || 0;
+
+      if (Array.isArray(c.customMidi) && c.customMidi.length) {
+        const shift = Math.max(-1, Math.min(1, octOff)) * 12;
+        let midi = c.customMidi.map(m => m + shift).sort((a, b) => a - b);
+        let bass = Array.isArray(c.customBass) && c.customBass.length
+          ? c.customBass.map(m => m + shift)
+          : (c.customBass ? [c.customBass + shift] : null);
+        if (inv > 0) {
+          const bassSet = new Set(Array.isArray(bass) ? bass : []);
+          const upper = midi.filter(m => !bassSet.has(m));
+          const invUpper = this._applyInversionAndOctave(upper.length ? upper : midi, inv, 0, false);
+          midi = Array.from(new Set([...(Array.isArray(bass) ? bass : []), ...invUpper])).sort((a, b) => a - b);
+        }
+        return { name, midi, bass };
+      }
+
+      // Consistent octave window: roots G..B (pc >= 7) anchor at Octave 3 so progressions stay centered near Middle C
+      const rootPc = ((Number(c.rootPc) || 0) % 12 + 12) % 12;
+      const defaultOct = rootPc >= 7 ? 3 : 4;
+      const hasSlash = c.bassPc !== null && c.bassPc !== undefined && c.bassPc !== rootPc;
+      const rawMidi = global.Theory.buildChordMidi(rootPc, c.chordId, defaultOct, hasSlash ? c.bassPc : null, defaultOct - 1);
+      const midi = this._applyInversionAndOctave(rawMidi, inv, octOff, hasSlash);
+      const bass = hasSlash ? midi[0] : null;
       return { name, midi, bass };
+    },
+
+    _syncStaffVisibility() {
+      const box = document.getElementById('dk-staff-svg');
+      const btn = document.getElementById('dk-staff-toggle');
+      if (box) box.style.display = this.showStaff ? '' : 'none';
+      if (btn) {
+        btn.classList.toggle('active-pill', this.showStaff);
+        btn.textContent = this.showStaff ? '🎼 Staff: ON' : '🎼 Staff: OFF';
+      }
+    },
+
+    _renderSongStaff(midiList, bassInput, preferFlat) {
+      const svgEl = document.getElementById('dk-staff-svg');
+      if (!svgEl) return;
+      this._syncStaffVisibility();
+      if (!this.showStaff) return;
+      if (!midiList || !midiList.length) {
+        svgEl.innerHTML = '';
+        return;
+      }
+
+      const SHARP_MAP = [
+        { letter: 0, acc: '' },  { letter: 0, acc: '♯' }, { letter: 1, acc: '' },  { letter: 1, acc: '♯' },
+        { letter: 2, acc: '' },  { letter: 3, acc: '' },  { letter: 3, acc: '♯' }, { letter: 4, acc: '' },
+        { letter: 4, acc: '♯' }, { letter: 5, acc: '' },  { letter: 5, acc: '♯' }, { letter: 6, acc: '' }
+      ];
+      const FLAT_MAP = [
+        { letter: 0, acc: '' },  { letter: 1, acc: '♭' }, { letter: 1, acc: '' },  { letter: 2, acc: '♭' },
+        { letter: 2, acc: '' },  { letter: 3, acc: '' },  { letter: 4, acc: '♭' }, { letter: 4, acc: '' },
+        { letter: 5, acc: '♭' }, { letter: 5, acc: '' },  { letter: 6, acc: '♭' }, { letter: 6, acc: '' }
+      ];
+      const toPos = (midi) => {
+        const oct = Math.floor(midi / 12) - 1;
+        const pc = ((midi % 12) + 12) % 12;
+        const info = (preferFlat ? FLAT_MAP : SHARP_MAP)[pc];
+        return { step: oct * 7 + info.letter, acc: info.acc, midi };
+      };
+
+      const bassSet = new Set(Array.isArray(bassInput) ? bassInput : (bassInput !== null && bassInput !== undefined ? [bassInput] : []));
+      const trebleNotes = midiList.filter(m => m >= 60 && !bassSet.has(m));
+      const bassNotes = midiList.filter(m => m < 60 || bassSet.has(m));
+
+      const W = 540, H = 196;
+      const trebleBottomY = 82;  // E4 (step 30)
+      const bassBottomY   = 168; // G2 (step 18)
+      const stepPx = 5.0;
+      const yT = (st) => trebleBottomY - (st - 30) * stepPx;
+      const yB = (st) => bassBottomY   - (st - 18) * stepPx;
+
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:540px;height:auto;display:block;margin:0 auto;">`;
+      s += `<line x1="42" y1="${trebleBottomY - 40}" x2="42" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2.4"/>`;
+      s += `<line x1="${W - 22}" y1="${trebleBottomY - 40}" x2="${W - 22}" y2="${bassBottomY}" stroke="#0f172a" stroke-width="2"/>`;
+      for (let i = 0; i < 5; i++) {
+        const yt = trebleBottomY - i * (stepPx * 2);
+        const yb = bassBottomY - i * (stepPx * 2);
+        s += `<line x1="42" y1="${yt}" x2="${W - 22}" y2="${yt}" stroke="#334155" stroke-width="1.2"/>`;
+        s += `<line x1="42" y1="${yb}" x2="${W - 22}" y2="${yb}" stroke="#334155" stroke-width="1.2"/>`;
+      }
+      s += `<text x="52" y="${trebleBottomY - 5}" font-size="48" fill="#0f172a" font-family="serif">𝄞</text>`;
+      s += `<text x="52" y="${bassBottomY - 10}" font-size="38" fill="#0f172a" font-family="serif">𝄢</text>`;
+
+      const drawHand = (notes, clef, color) => {
+        const baseX = 270;
+        const items = notes.map(toPos).sort((a, b) => a.step - b.step);
+        let prevStep = -999, shifted = false, accCol = 0;
+        items.forEach(it => {
+          const y = clef === 'treble' ? yT(it.step) : yB(it.step);
+          shifted = (it.step - prevStep === 1 && !shifted);
+          const nx = baseX + (shifted ? 13 : 0);
+          prevStep = it.step;
+          const minL = clef === 'treble' ? 30 : 18;
+          const maxL = clef === 'treble' ? 38 : 26;
+          if (it.step < minL) {
+            for (let st = minL - 2; st >= it.step; st -= 2) {
+              const ly = clef === 'treble' ? yT(st) : yB(st);
+              s += `<line x1="${nx - 11}" y1="${ly}" x2="${nx + 11}" y2="${ly}" stroke="#0f172a" stroke-width="1.3"/>`;
+            }
+          } else if (it.step > maxL) {
+            for (let st = maxL + 2; st <= it.step; st += 2) {
+              const ly = clef === 'treble' ? yT(st) : yB(st);
+              s += `<line x1="${nx - 11}" y1="${ly}" x2="${nx + 11}" y2="${ly}" stroke="#0f172a" stroke-width="1.3"/>`;
+            }
+          }
+          if (it.acc) {
+            const ax = baseX - 20 - (accCol % 2) * 13;
+            accCol++;
+            s += `<text x="${ax}" y="${y + 5}" font-size="15" font-weight="800" fill="${color}">${it.acc}</text>`;
+          }
+          s += `<ellipse cx="${nx}" cy="${y}" rx="6.8" ry="4.8" transform="rotate(-18 ${nx} ${y})" fill="${color}"/>`;
+        });
+      };
+
+      drawHand(trebleNotes, 'treble', '#0284c7');
+      drawHand(bassNotes, 'bass', '#d97706');
+      s += '</svg>';
+      svgEl.innerHTML = s;
+    },
+
+    _syncEditOptionButtons() {
+      document.querySelectorAll('.dk-inv-btn').forEach(b => {
+        b.classList.toggle('active-pill', Number(b.getAttribute('data-inv')) === this.editingInversion);
+      });
+      document.querySelectorAll('.dk-oct-btn').forEach(b => {
+        b.classList.toggle('active-pill', Number(b.getAttribute('data-oct')) === this.editingOctOffset);
+      });
+    },
+
+    _previewEditedCard(shouldPlay) {
+      const rootPc = Number(document.getElementById('dk-edit-root').value) || 0;
+      const chordId = document.getElementById('dk-edit-type').value || 'maj';
+      const bassVal = document.getElementById('dk-edit-bass').value;
+      const rawBass = bassVal === '' ? null : Number(bassVal);
+      const bassPc = (rawBass === rootPc) ? null : rawBass;
+      const previewCard = {
+        rootPc,
+        chordId,
+        bassPc,
+        inversion: this.editingInversion,
+        octaveOffset: this.editingOctOffset
+      };
+      const { midi, bass } = this._cardDisplay(previewCard);
+      const preferFlat = global.Theory.FLAT_KEY_PCS.has(rootPc);
+      this._renderSongStaff(midi, bass, preferFlat);
+      if (this.piano) this.piano.setNotes(midi, bass, preferFlat);
+      if (shouldPlay) {
+        const opts = { duration: 1.2, style: this.style, immediate: true };
+        if (this.piano && typeof this.piano.playActiveChord === 'function') this.piano.playActiveChord(midi, opts);
+        else global.PianoAudio.playNotes(midi, opts);
+      }
     },
 
     closeEditPanel() {
@@ -603,6 +846,12 @@
       const hasBass = card.bassPc !== null && card.bassPc !== undefined && card.bassPc !== card.rootPc;
       document.getElementById('dk-edit-bass').value = hasBass ? String(card.bassPc) : '';
       document.getElementById('dk-edit-beats').value = String(card.beats || 4);
+      const styleSel = document.getElementById('dk-edit-style');
+      if (styleSel) styleSel.value = card.playStyle || '';
+
+      this.editingInversion = Number(card.inversion) || 0;
+      this.editingOctOffset = Number(card.octaveOffset) || 0;
+      this._syncEditOptionButtons();
 
       const heading = document.getElementById('dk-edit-heading');
       if (heading) heading.textContent = `✏️ Edit Card #${this.cardIdx + 1} (${name})`;
@@ -630,8 +879,15 @@
       const rawBass = bassVal === '' ? null : Number(bassVal);
       const bassPc = (rawBass === rootPc) ? null : rawBass;
       const beats = Number(document.getElementById('dk-edit-beats').value) || 4;
+      const styleSel = document.getElementById('dk-edit-style');
+      const playStyle = styleSel ? styleSel.value : '';
 
-      deck.cards[this.cardIdx] = { rootPc, chordId, bassPc, beats };
+      const updated = { rootPc, chordId, bassPc, beats };
+      if (this.editingInversion) updated.inversion = this.editingInversion;
+      if (this.editingOctOffset) updated.octaveOffset = this.editingOctOffset;
+      if (playStyle) updated.playStyle = playStyle;
+
+      deck.cards[this.cardIdx] = updated;
       global.AppState.save();
       this.closeEditPanel();
       this.render(this.autoStep);
@@ -906,15 +1162,9 @@
       deck.cards.forEach((c, i) => {
         const { name } = this._cardDisplay(c);
         const div = document.createElement('div');
-        div.className = 'seq-card' + (i === this.cardIdx ? ' active' : '');
-        div.title = 'Tap to select · Hold and drag to reorder';
-        div.innerHTML = `
-          <div class="seq-card-top">
-            <div class="seq-card-name">${i + 1}. ${name}</div>
-            <span class="seq-drag-grip" aria-hidden="true">⋮⋮</span>
-          </div>
-          <div class="small muted">${c.beats || 4} beats</div>
-        `;
+        div.className = 'seq-card seq-pill' + (i === this.cardIdx ? ' active' : '');
+        div.title = `#${i + 1} ${name} (${c.beats || 4} beats) — Tap to select · Hold and drag to reorder`;
+        div.innerHTML = `<span class="seq-card-name">${name}</span>`;
         div.addEventListener('click', () => {
           if (Date.now() < this._suppressClickUntil) return;
           this.cardIdx = i;
@@ -922,54 +1172,6 @@
           this.render(this.autoStep);
         });
         div.addEventListener('contextmenu', (e) => e.preventDefault());
-
-        const acts = document.createElement('div');
-        acts.className = 'seq-card-actions';
-
-        const mkMini = (txt, fn, title) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'mini-btn';
-          b.textContent = txt;
-          if (title) b.title = title;
-          b.addEventListener('pointerdown', (e) => e.stopPropagation());
-          b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
-          return b;
-        };
-
-        acts.append(
-          mkMini('⧉', () => {
-            this.duplicateCardAt(i);
-          }, 'Duplicate this chord in the song')
-        );
-        const styleTag = c.playStyle === 'block' ? 'Blk' : (c.playStyle === 'arp' ? 'Arp' : 'Def');
-        const styleBtn = mkMini(styleTag, () => {
-          const order = [null, 'block', 'arp'];
-          const curIdx = order.indexOf(c.playStyle || null);
-          const nextStyle = order[(curIdx + 1) % order.length];
-          if (nextStyle) c.playStyle = nextStyle;
-          else delete c.playStyle;
-          global.AppState.save();
-          this.render();
-        }, 'Per-chord playback style: Def (Song Default) / Blk (Block) / Arp (Arpeggio)');
-        if (c.playStyle) styleBtn.classList.add('style-override');
-        acts.append(
-          styleBtn,
-          mkMini(`${c.beats || 4}b`, () => {
-            const cycle = [2, 4, 6, 8];
-            c.beats = cycle[(cycle.indexOf(c.beats || 4) + 1) % cycle.length];
-            global.AppState.save();
-            this.render();
-          }, 'Tap to cycle beats (2 / 4 / 6 / 8)'),
-          mkMini('✕', () => {
-            deck.cards.splice(i, 1);
-            this.cardIdx = Math.max(0, Math.min(this.cardIdx, deck.cards.length - 1));
-            global.AppState.save();
-            this.render();
-          }, 'Remove card from deck')
-        );
-
-        div.appendChild(acts);
         this._attachLongPressDrag(div, strip, deck, i);
         strip.appendChild(div);
       });
@@ -983,7 +1185,8 @@
       if (!deck.cards.length) {
         this.closeEditPanel();
         titleEl.textContent = 'Song is empty';
-        subEl.textContent = 'Use Append Chord below, or send chords from Chord Builder, Jazz Builder, or Harmony.';
+        subEl.textContent = 'Tap + Build Chord above (or 🎹 MIDI Capture) to add chords to this song.';
+        this._renderSongStaff([], null, false);
         if (this.piano) this.piano.setNotes([], null, false);
         return;
       }
@@ -993,9 +1196,14 @@
       const { name, midi, bass } = this._cardDisplay(cur);
       const preferFlat = global.Theory.FLAT_KEY_PCS.has(cur.rootPc);
 
+      const invNames = ['', '1st Inv', '2nd Inv', '3rd Inv'];
+      const invTag = cur.inversion ? `  ·  ${invNames[cur.inversion] || ''}` : '';
+      const octTag = cur.octaveOffset ? `  ·  ${cur.octaveOffset > 0 ? '+1 Oct' : '−1 Oct'}` : '';
+
       this._midiMatchedLatch = false;
       titleEl.textContent = `${this.cardIdx + 1}/${deck.cards.length}:  ${name}`;
-      subEl.textContent = `${cur.beats || 4} beats  ·  Notes: ${midi.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ')}`;
+      subEl.textContent = `${cur.beats || 4} beats${invTag}${octTag}  ·  Notes: ${midi.map(m => global.Theory.midiToName(m, preferFlat)).join(' – ')}`;
+      this._renderSongStaff(midi, bass, preferFlat);
       if (this.piano) this.piano.setNotes(midi, bass, preferFlat);
 
       if (shouldPlay) {

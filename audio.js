@@ -542,8 +542,15 @@
     const now = c.currentTime + (opts.immediate ? 0.002 : 0.012);
 
     if (style === 'arp') {
+      let arpStep = 0.075;
+      if (voice === 'guitar' || voice === 'banjo') {
+        const sp = (global.AppState && global.AppState.pickSpeed) || 'normal';
+        if (sp === 'slow') arpStep = 0.165;
+        else if (sp === 'practice') arpStep = 0.275;
+      }
+      const noteDur = Math.max(duration, ordered.length * arpStep + 0.55);
       ordered.forEach((m, i) => {
-        playTone(c, m, now + i * 0.075, duration, vol, voice);
+        playTone(c, m, now + i * arpStep, noteDur, vol, voice);
       });
     } else if (style === 'strum') {
       const strumGap = voice === 'banjo' ? 0.028 : 0.036;

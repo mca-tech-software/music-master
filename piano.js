@@ -4,6 +4,7 @@
 
   const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
   const GUITAR_LABEL_MODES = ['both', 'fingers', 'notes', 'off'];
+  const PICK_SPEEDS = ['normal', 'slow', 'practice'];
 
   const VALID_INSTRUMENTS = ['piano', 'guitar', 'banjo', 'dulcimer'];
 
@@ -29,6 +30,18 @@
   function getGlobalCapoMode() {
     const m = global.AppState && global.AppState.guitarCapoMode;
     return m === 'shapes' ? 'shapes' : 'transpose';
+  }
+
+  function getGlobalPickSpeed() {
+    const s = global.AppState && global.AppState.pickSpeed;
+    return PICK_SPEEDS.includes(s) ? s : 'normal';
+  }
+
+  function pickSpeedLabel(inst, speed) {
+    const prefix = inst === 'banjo' ? 'Roll' : 'Pick';
+    if (speed === 'slow') return `${prefix}: Slow`;
+    if (speed === 'practice') return `${prefix}: Practice`;
+    return `${prefix}: Normal`;
   }
 
   function getGlobalLeftHanded() {
@@ -124,6 +137,16 @@
       const next = GUITAR_LABEL_MODES[(GUITAR_LABEL_MODES.indexOf(cur) + 1) % GUITAR_LABEL_MODES.length];
       if (global.AppState) {
         global.AppState.guitarLabelMode = next;
+        global.AppState.save();
+      }
+      PianoKeyboard._instances.forEach(p => p.render());
+    }
+
+    static cycleGlobalPickSpeed() {
+      const cur = getGlobalPickSpeed();
+      const next = PICK_SPEEDS[(PICK_SPEEDS.indexOf(cur) + 1) % PICK_SPEEDS.length];
+      if (global.AppState) {
+        global.AppState.pickSpeed = next;
         global.AppState.save();
       }
       PianoKeyboard._instances.forEach(p => p.render());
@@ -260,10 +283,16 @@
       });
       this.btnCapoMode.title = 'Transpose raises chord pitch by +capo semitones (like a real capo). Easy Shapes keeps concert pitch fixed and finds easier open shapes.';
 
+      this.btnPickSpeed = this._mkBtn('Pick: Normal', () => {
+        PianoKeyboard.cycleGlobalPickSpeed();
+      });
+      this.btnPickSpeed.title = 'Adjust note-by-note speed for Pick Strings / Banjo Roll (Normal 75ms · Slow 165ms · Practice 275ms)';
+
       this.guitarControls.append(
         keyWrap,
         fretWrap,
         this.btnCapoMode,
+        this.btnPickSpeed,
         this.btnLeftHanded,
         this.btnPrevVoicing,
         this.voicingBadge,
@@ -689,6 +718,11 @@
         this.btnCapoMode.textContent = capoMode === 'transpose' ? 'Capo: Transpose' : 'Capo: Easy Shapes';
         this.btnCapoMode.classList.toggle('active-pill', capoMode === 'transpose');
       }
+      if (this.btnPickSpeed) {
+        const sp = getGlobalPickSpeed();
+        this.btnPickSpeed.textContent = pickSpeedLabel(getGlobalInstrument(), sp);
+        this.btnPickSpeed.classList.toggle('active-pill', sp !== 'normal');
+      }
       this.btnLeftHanded.textContent = lh ? 'LH Flip: ON' : 'LH Flip: OFF';
       this.btnLeftHanded.classList.toggle('active-pill', lh);
 
@@ -1100,6 +1134,11 @@
       if (this.btnCapoMode) {
         this.btnCapoMode.textContent = capoMode === 'transpose' ? 'Capo: Transpose' : 'Capo: Easy Shapes';
         this.btnCapoMode.classList.toggle('active-pill', capoMode === 'transpose');
+      }
+      if (this.btnPickSpeed) {
+        const sp = getGlobalPickSpeed();
+        this.btnPickSpeed.textContent = pickSpeedLabel(getGlobalInstrument(), sp);
+        this.btnPickSpeed.classList.toggle('active-pill', sp !== 'normal');
       }
       this.btnLeftHanded.textContent = lh ? 'LH Flip: ON' : 'LH Flip: OFF';
       this.btnLeftHanded.classList.toggle('active-pill', lh);

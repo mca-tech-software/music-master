@@ -8,7 +8,7 @@
 
   function buildDiagnosticReport() {
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v60';
+    const ver = verMeta ? ('v' + verMeta.getAttribute('content')) : 'v61';
     const activeTabBtn = document.querySelector('.tab-btn.active');
     const activeTab = activeTabBtn ? activeTabBtn.textContent.trim() : 'Unknown';
     const inst = (global.AppState && global.AppState.instrument) ? global.AppState.instrument : 'piano';
@@ -257,6 +257,8 @@
     guitarCapo: 0,
     guitarCapoKey: '',
     guitarCapoMode: 'transpose', // 'transpose' (default) | 'shapes'
+    pickSpeed: 'normal', // 'normal' | 'slow' | 'practice'
+    songsShowStaff: true,
     guitarLeftHanded: false,
     guitarLabelMode: 'both',
     notesMicSensitivity: 5,
@@ -364,6 +366,8 @@
         if (typeof parsed.guitarCapo === 'number') this.guitarCapo = Math.max(0, Math.min(10, parsed.guitarCapo));
         if (typeof parsed.guitarCapoKey === 'string') this.guitarCapoKey = parsed.guitarCapoKey;
         if (parsed.guitarCapoMode === 'transpose' || parsed.guitarCapoMode === 'shapes') this.guitarCapoMode = parsed.guitarCapoMode;
+        if (['normal', 'slow', 'practice'].includes(parsed.pickSpeed)) this.pickSpeed = parsed.pickSpeed;
+        if (typeof parsed.songsShowStaff === 'boolean') this.songsShowStaff = parsed.songsShowStaff;
         if (typeof parsed.guitarLeftHanded === 'boolean') this.guitarLeftHanded = parsed.guitarLeftHanded;
         if (typeof parsed.guitarLabelMode === 'string') this.guitarLabelMode = parsed.guitarLabelMode;
         if (typeof parsed.notesMicSensitivity === 'number') {
@@ -435,6 +439,10 @@
           guitarCapo: this.guitarCapo,
           guitarCapoKey: this.guitarCapoKey,
         guitarCapoMode: this.guitarCapoMode,
+        pickSpeed: this.pickSpeed,
+        songsShowStaff: this.songsShowStaff,
+      pickSpeed: this.pickSpeed,
+      songsShowStaff: this.songsShowStaff,
       guitarCapoMode: this.guitarCapoMode,
           guitarLeftHanded: this.guitarLeftHanded,
           guitarLabelMode: this.guitarLabelMode,
@@ -530,6 +538,12 @@
       if (settings.guitarCapoMode === 'transpose' || settings.guitarCapoMode === 'shapes') {
         this.guitarCapoMode = settings.guitarCapoMode;
       }
+      if (['normal', 'slow', 'practice'].includes(settings.pickSpeed)) {
+        this.pickSpeed = settings.pickSpeed;
+      }
+      if (typeof settings.songsShowStaff === 'boolean') {
+        this.songsShowStaff = settings.songsShowStaff;
+      }
       if (typeof settings.guitarLeftHanded === 'boolean') {
         this.guitarLeftHanded = settings.guitarLeftHanded;
       }
@@ -614,7 +628,7 @@
       };
       return {
         type: 'full_backup',
-        backupVersion: 60,
+        backupVersion: 61,
         exportedAt: new Date().toISOString(),
         decks: this.decks,
         reviewPile: this.reviewPile,
@@ -1257,9 +1271,10 @@
 
     // Tabs (Drawer Navigation + Section Title Sync)
     const tabBtns = document.querySelectorAll('.tab-btn');
-    const panels = document.querySelectorAll('.tab-panel');
+    const panels = document.querySelectorAll('main > .tab-panel');
 
     const switchToTab = (target, persist) => {
+      if (target === 'tab-flashcards' || target === 'tab-jazz') target = 'tab-decks';
       let matchedBtn = null;
       tabBtns.forEach(b => {
         const isMatch = b.getAttribute('data-tab') === target;
@@ -1306,6 +1321,97 @@
       }
     };
     global.switchToTab = switchToTab;
+
+    // Unified Chord & Jazz Builder Overlay (launched from 1. Songs or 2. Flashcards)
+    const BuilderModal = {
+      mode: 'standard', // 'standard' | 'jazz'
+      targetDeckIdx: 0,
+
+      init() {
+        const modal = document.getElementById('builder-modal');
+        const closeBtn = document.getElementById('builder-modal-close');
+        const stdBtn = document.getElementById('builder-mode-standard');
+        const jazzBtn = document.getElementById('builder-mode-jazz');
+        if (closeBtn) closeBtn.addEventListener('click', () => this.close());
+        if (modal) {
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) this.close();
+          });
+        }
+        if (stdBtn) stdBtn.addEventListener('click', () => this.switchMode('standard'));
+        if (jazzBtn) jazzBtn.addEventListener('click', () => this.switchMode('jazz'));
+      },
+
+      open(mode, deckIdx) {
+        const modal = document.getElementById('builder-modal');
+        if (!modal) return;
+        const idx = (typeof deckIdx === 'number' && !Number.isNaN(deckIdx) && AppState.decks[deckIdx])
+          ? deckIdx
+          : (AppState.activeDeckIdx || 0);
+        this.targetDeckIdx = idx;
+
+        if (typeof global.syncAllBuilderDeckPickers === 'function') {
+          global.syncAllBuilderDeckPickers();
+        }
+        const fcSel = document.getElementById('fc-deck-select');
+        const jzSel = document.getElementById('jz-deck-select');
+        if (fcSel) fcSel.value = String(idx);
+        if (jzSel) jzSel.value = String(idx);
+
+        const targetDeck = AppState.decks[idx];
+        const targetBadge = document.getElementById('builder-target-badge');
+        if (targetBadge) {
+          const kind = (targetDeck && targetDeck.deckType === 'flashcard') ? 'Flashcard Deck' : 'Song';
+          targetBadge.textContent = targetDeck ? `Saving to ${kind}: ${targetDeck.name}` : 'Saving to Active Deck';
+        }
+
+        const fcStatus = document.getElementById('fc-status');
+        const jzStatus = document.getElementById('jz-status');
+        if (fcStatus) fcStatus.textContent = '';
+        if (jzStatus) jzStatus.textContent = '';
+
+        modal.classList.add('open');
+        this.switchMode(mode === 'jazz' ? 'jazz' : 'standard');
+      },
+
+      switchMode(nextMode) {
+        this.mode = nextMode === 'jazz' ? 'jazz' : 'standard';
+        const fcPanel = document.getElementById('tab-flashcards');
+        const jzPanel = document.getElementById('tab-jazz');
+        const stdBtn = document.getElementById('builder-mode-standard');
+        const jazzBtn = document.getElementById('builder-mode-jazz');
+
+        if (fcPanel) fcPanel.classList.toggle('active', this.mode === 'standard');
+        if (jzPanel) jzPanel.classList.toggle('active', this.mode === 'jazz');
+        if (stdBtn) stdBtn.classList.toggle('active-pill', this.mode === 'standard');
+        if (jazzBtn) jazzBtn.classList.toggle('active-pill', this.mode === 'jazz');
+
+        if (this.mode === 'standard' && global.FlashcardsModule) {
+          global.FlashcardsModule.render();
+          if (global.FlashcardsModule.piano) global.FlashcardsModule.piano.centerOnMidi(60);
+        } else if (this.mode === 'jazz' && global.JazzModule) {
+          global.JazzModule.render();
+          if (global.JazzModule.piano) global.JazzModule.piano.centerOnMidi(60);
+        }
+      },
+
+      close() {
+        const modal = document.getElementById('builder-modal');
+        if (modal) modal.classList.remove('open');
+        const fcPanel = document.getElementById('tab-flashcards');
+        const jzPanel = document.getElementById('tab-jazz');
+        if (fcPanel) fcPanel.classList.remove('active');
+        if (jzPanel) jzPanel.classList.remove('active');
+
+        if (global.DecksModule) global.DecksModule.render(false);
+        if (global.DeckFlashcardsModule && global.DeckFlashcardsModule.initialized) {
+          global.DeckFlashcardsModule.syncDecks(false);
+        }
+      }
+    };
+    BuilderModal.init();
+    global.BuilderModal = BuilderModal;
+
 
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1388,7 +1494,7 @@
 
     // Auto-Detection for New GitHub Pages Builds + Service Worker Sync (iPadOS / iOS / Android)
     const verMeta = document.querySelector('meta[name="app-version"]');
-    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 60) : 60;
+    const LOCAL_VERSION = verMeta ? (parseInt(verMeta.getAttribute('content'), 10) || 61) : 61;
 
     const updateBanner = document.getElementById('pwa-update-banner');
     const updateBannerText = document.getElementById('pwa-update-banner-text');

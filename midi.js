@@ -28,6 +28,13 @@
   }
 
   function isTabActive(tabId) {
+    const builderModal = document.getElementById('builder-modal');
+    const modalOpen = Boolean(builderModal && builderModal.classList.contains('open'));
+    if (modalOpen) {
+      if (tabId !== 'tab-flashcards' && tabId !== 'tab-jazz') return false;
+    } else {
+      if (tabId === 'tab-flashcards' || tabId === 'tab-jazz') return false;
+    }
     const el = document.getElementById(tabId);
     return Boolean(el && el.classList.contains('active'));
   }

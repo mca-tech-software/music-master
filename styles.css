@@ -2645,3 +2645,53 @@ textarea,
   animation: guitarDotPulse 360ms ease-out;
   z-index: 8;
 }
+
+
+/* === v61 Compact Song Sequence Pills & Unified Builder Overlay === */
+.seq-card.seq-pill {
+  min-width: 58px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.seq-card.seq-pill .seq-card-name {
+  font-size: 0.96rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.builder-modal-box {
+  max-width: 980px;
+  width: 96vw;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.builder-modal-header {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+
+.builder-modal-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  padding-right: 4px;
+}
+
+.builder-modal-body .tab-panel {
+  display: none;
+}
+
+.builder-modal-body .tab-panel.active {
+  display: block;
+}

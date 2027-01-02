@@ -20,7 +20,7 @@
       icon: '🚀',
       intro: 'Everything in Music Master runs offline on your iPad, phone, or computer with automatic localStorage saving.',
       items: [
-        { name: '☰ Navigation Drawer', desc: 'Tap the top-left menu button to switch between all 8 tabs, open Circle of Fifths, or open this User Guide.' },
+        { name: '☰ Navigation Drawer', desc: 'Tap the top-left menu button to switch between all 6 tabs, open Circle of Fifths, or open this User Guide.' },
         { name: 'Chord Symbol Legend (° ø + Δ)', desc: 'Quick header reference: ° = Diminished, ø = Half-Diminished (m7♭5), + = Augmented, Δ = Major 7/9.' },
         { name: '🎹 MIDI Pill', desc: 'Appears in green whenever your USB-C MIDI keyboard is connected. Tap it to jump straight to MIDI settings.' },
         { name: '❓ User Guide Button', desc: 'Opens this guide directly to the tab you are currently using. Use the Search box at the top to find any control fast.' },
@@ -34,8 +34,8 @@
       intro: 'Switch between 4 interactive instruments anytime from any tab toolbar or ⚙️ Settings. Each instrument now uses its own synthesized audio voice.',
       items: [
         { name: '🎹 Piano (C1–C7)', desc: 'Full scrollable 6-octave touch keyboard centered on Middle C (C4). Warm felt-hammer piano tone. Highlighted orange keys show bass/root notes; blue keys show upper chord tones.' },
-        { name: '🎸 Guitar (Standard EADGBE)', desc: 'Interactive 6-string fretboard with curated open & barré shapes, Capo (0–10) with Transpose (default — raises pitch by +capo semitones like a real capo) or Easy Shapes mode, Left-Handed Flip, finger numbers (1–4), and voicing cycling (◀ / ▶). 🎸 Strum and 🎸 Pick Strings play the active voicing with Capo applied (tap any individual fret or open string to highlight and hear that single string).' },
-        { name: '🪕 5-String Open G Banjo (g4–D3–G3–B3–D4)', desc: 'Authentic 5-string fretboard with the short 5th drone string starting at Fret 5. Automatically marks whether the open 5th drone belongs to the chord (O = active, ✕ = mute). Supports Capo/5th-string spike (Transpose or Easy Shapes), Left-Handed Flip, voicing cycling, and 🪕 Strum & 🪕 Banjo Roll playback across the 5 strings (tap any individual fret or open string to highlight and hear that single string). Non-applicable piano controls automatically hide when Banjo or Guitar is selected.' },
+        { name: '🎸 Guitar (Standard EADGBE)', desc: 'Interactive 6-string fretboard with curated open & barré shapes, Capo (0–10) with Transpose or Easy Shapes mode, Pick Speed (Normal 75ms · Slow 165ms · Practice 275ms), Left-Handed Flip, finger numbers (1–4), and voicing cycling (◀ / ▶).' },
+        { name: '🪕 5-String Open G Banjo (g4–D3–G3–B3–D4)', desc: 'Authentic 5-string fretboard with the short 5th drone string starting at Fret 5 (O = active, ✕ = mute). Supports Capo/5th-string spike (Transpose or Easy Shapes), Roll Speed (Normal · Slow · Practice), Left-Handed Flip, and voicing cycling.' },
         { name: '🎼 16/15 Hammered Dulcimer (D3–E6)', desc: 'Interactive trapezoid soundboard in traditional 5th-interval tuning. The Treble Bridge (16 courses) is playable on both Left (+5th) and Right sides; the Bass Bridge (15 courses) is playable on the Left side. White bridge dots mark traditional root courses. Uses dual-string shimmer synthesis.' },
         { name: '🟡 Bass · 🔵 Chord · Bar = Barré', desc: 'Yellow/gold marks the lowest bass/root note, blue marks upper chord tones, and a light-blue vertical bar connects strings held flat by Finger 1 (barré). Hollow circles on the capo bar are held by the capo itself (no finger needed).' },
         { name: 'Show: Notes / Fingers / Labels', desc: 'Tap the right-side label button on the instrument toolbar to toggle note names, finger numbers, or clean unmarked view.' }
@@ -62,8 +62,8 @@
       items: [
         { name: 'Song Deck Picker & + New Song', desc: 'Switch between saved songs, create a new song, rename, duplicate, or delete decks.' },
         { name: '▶ Play Song / Tempo / Style', desc: 'Hear your entire chord progression in Block, Arpeggio, Strum, or Pulse style at your chosen BPM.' },
-        { name: 'Long-Press Reorder & Edit', desc: 'Drag or use card arrows to reorder chords, edit any card’s voicing/beats, or tap a card to view it on the Grand Staff and active instrument.' },
-        { name: 'Save from Builders', desc: 'Any chord you build in 5. Chord Builder or 6. Jazz Builder can be saved directly into the active Song or Flashcard Deck.' }
+        { name: 'Compact Sequence Pills & ✏️ Edit Chord', desc: 'Sequence pills show just the chord name so you can see more of your song at once—tap to jump, or hold and drag to reorder. Tap ✏️ Edit Chord to change Root, Type, Slash Bass, Live Inversions (Root / 1st / 2nd / 3rd), Octave Nudge (−1 Oct / Auto / +1 Oct), Beats, Play Style, or Delete.' },
+        { name: '+ Build Chord & 🎼 Staff Toggle', desc: 'Tap + Build Chord in the main bar to launch the unified Standard & Jazz Chord Builder overlay (saves straight into your active Song). Use 🎼 Staff: ON / OFF to show or hide the Grand Staff above the instrument.' }
       ]
     },
     {
@@ -75,7 +75,7 @@
         { name: '✨ Generate Deck', desc: 'Instantly build a sight-reading inversion or diatonic chord deck in any of the 12 keys.' },
         { name: 'Key Sig Lock', desc: 'Lock the deck to one song key signature, or leave on Auto (Per Chord) to display accidentals per card.' },
         { name: 'Flip / Shuffle / Review Pile', desc: 'Tap the card to reveal the voicing, shuffle order, or flag tough chords into your Review Pile for focused practice.' },
-        { name: '🎹 Keyboard: ON / OFF', desc: 'Hides the on-screen keyboard and expands the Grand Staff for clean sight-reading (auto-hides when USB-C MIDI connects).' },
+        { name: 'Staff: Grand (LH + RH) / Treble Only & + Build Chord', desc: 'Switch cleanly between the full Grand Staff and Treble-only notes on every deck (including Generated & Jazz decks), or tap + Build Chord to add Standard or Jazz chords straight to your active Flashcard Deck.' },
         { name: 'Reverse Chord Finder', desc: 'Switch to Reverse Finder mode to tap keys (or play MIDI notes) and identify the exact chord name, slash bass, and jazz extensions.' }
       ]
     },
@@ -106,7 +106,7 @@
     },
     {
       id: 'builders',
-      title: '5. Chord & 6. Jazz Builders',
+      title: 'Chord & Jazz Builder Overlay',
       icon: '🧩',
       intro: 'Explore triad, 7th, slash, and smooth jazz voicings on the Grand Staff and any instrument.',
       items: [
@@ -117,7 +117,7 @@
     },
     {
       id: 'harmony',
-      title: '7. Harmony',
+      title: '5. Harmony',
       icon: '🎶',
       intro: 'Arrange multi-part vocal harmonies (Duets, Trios, and Barbershop/Gospel Quartets) over any chord.',
       items: [
@@ -127,7 +127,7 @@
     },
     {
       id: 'vocal',
-      title: '8. Vocal Coach',
+      title: '6. Vocal Coach',
       icon: '🎤',
       intro: 'Real-time singing pitch analyzer, scale warmups, and passaggio/register control drills.',
       items: [

@@ -296,9 +296,24 @@
       document.getElementById('df-voicing-mode').addEventListener('click', (e) => {
         this.includeBassRoot = !this.includeBassRoot;
         e.target.classList.toggle('active-pill', this.includeBassRoot);
-        e.target.textContent = this.includeBassRoot ? 'Staff: Grand (LH + RH)' : 'Staff: Chord Notes Only';
+        e.target.textContent = this.includeBassRoot ? 'Staff: Grand (LH + RH)' : 'Staff: Treble Only';
         this.renderCard();
       });
+
+      const dfBuildBtn = document.getElementById('df-build-chord-btn');
+      if (dfBuildBtn) {
+        dfBuildBtn.addEventListener('click', () => {
+          if (!global.BuilderModal) return;
+          let targetIdx = 0;
+          if (this.sourceKey && this.sourceKey.startsWith('deck:')) {
+            targetIdx = Number(this.sourceKey.split(':')[1]) || 0;
+          } else {
+            const firstFc = global.AppState.decks.findIndex(d => d && d.deckType === 'flashcard');
+            targetIdx = firstFc >= 0 ? firstFc : (global.AppState.activeDeckIdx || 0);
+          }
+          global.BuilderModal.open('standard', targetIdx);
+        });
+      }
 
       document.getElementById('df-keysig-label-toggle').addEventListener('click', (e) => {
         this.showKeySigLabel = !this.showKeySigLabel;
@@ -843,12 +858,25 @@
         bassMidi = Array.isArray(card.customBass) && card.customBass.length
           ? card.customBass.slice()
           : allMidi.filter(m => m < 60);
+        if (!this.includeBassRoot) {
+          const trebleOnly = allMidi.filter(m => m >= 60);
+          if (trebleOnly.length) {
+            allMidi = trebleOnly;
+            bassMidi = [];
+          }
+        }
       } else {
         const hasSlash = card.bassPc !== null && card.bassPc !== undefined && card.bassPc !== card.rootPc;
         const baseNotes = global.Theory.buildChordMidi(card.rootPc, card.chordId, 4, card.bassPc, 3);
         if (hasSlash) {
-          allMidi = baseNotes;
-          bassMidi = [baseNotes[0]];
+          if (!this.includeBassRoot) {
+            const trebleOnly = baseNotes.filter(m => m >= 60);
+            allMidi = trebleOnly.length ? trebleOnly : baseNotes;
+            bassMidi = [];
+          } else {
+            allMidi = baseNotes;
+            bassMidi = [baseNotes[0]];
+          }
         } else if (this.includeBassRoot) {
           const lhRoot = 48 + card.rootPc; // C3..B3
           allMidi = Array.from(new Set([lhRoot, ...baseNotes])).sort((a, b) => a - b);
